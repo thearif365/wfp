@@ -1,0 +1,121 @@
+import argon2 from 'argon2';
+import { passwordProblem, type Me, type UserRole } from '@wfp/shared';
+import { prisma, withContext, type Tx } from '../../db/prisma';
+import { signToken, type AuthCtx } from '../../middleware/auth';
+import { loadAccess } from '../../services/access';
+import { audit } from '../../services/audit';
+import { getPlatformSettings, getSettings, signInRules } from '../../services/settings';
+import { AppError, badRequest } from '../../utils/errors';
+
+interface FoundUser {
+  id: string; tenant_id: string | null; password_hash: string; role: string; is_active: boolean;
+  locked_until: Date | null; failed_logins: number; token_version: number; company_status: string | null;
+}
+
+const wrongLogin = () => new AppError(401, 'wrong_login', 'User ID or password is wrong.');
+
+/** Finds the user through the sign-in function (the only way to read a user before anyone is signed in). */
+export async function findLogin(loginId: string): Promise<FoundUser | undefined> {
+  const rows = await prisma.$queryRaw<FoundUser[]>`SELECT * FROM auth_find_user(${loginId})`;
+  return rows[0];
+}
+
+/** Signs in with User ID + password. Locks the account for a while after too many wrong passwords. */
+export async function login(loginId: string, password: string) {
+  const u = await findLogin(loginId);
+  if (!u) throw wrongLogin();
+  const ctx = { userId: u.id, tenantId: u.tenant_id ?? undefined, platform: u.role === 'platform_owner' };
+
+  if (u.locked_until && u.locked_until > new Date()) {
+    const mins = Math.ceil((u.locked_until.getTime() - Date.now()) / 60000);
+    throw new AppError(423, 'locked', `Too many wrong passwords. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`);
+  }
+  if (!(await argon2.verify(u.password_hash, password))) {
+    const failed = u.failed_logins + 1;
+    await withContext(ctx, async (tx) => {
+      const rules = await signInRules(tx, u.tenant_id);
+      const lock = failed >= rules.attempts;
+      await tx.user.update({
+        where: { id: u.id },
+        data: { failedLogins: lock ? 0 : failed, lockedUntil: lock ? new Date(Date.now() + rules.minutes * 60000) : undefined },
+      });
+      await audit(tx, ctx, { action: 'login_failed', entity: 'user', recordId: u.id });
+    });
+    throw wrongLogin();
+  }
+  if (!u.is_active) throw new AppError(403, 'inactive', 'This account is switched off. Please ask your administrator.');
+  if (u.company_status && u.company_status !== 'active') throw new AppError(403, 'company_suspended', 'Your company account is suspended. Please contact the platform owner.');
+
+  await withContext(ctx, async (tx) => {
+    await tx.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
+    await audit(tx, ctx, { action: 'login', entity: 'user', recordId: u.id });
+  });
+  return { token: signToken(u.id, u.token_version) };
+}
+
+/** Signing out ends every session of this user (all devices), by raising the token version. */
+export async function logout(tx: Tx, ctx: AuthCtx) {
+  await tx.user.update({ where: { id: ctx.userId }, data: { tokenVersion: { increment: 1 } } });
+  await audit(tx, ctx, { action: 'logout', entity: 'user', recordId: ctx.userId });
+}
+
+/** Everything the app needs after sign-in: user, company, settings, theme, sites and permissions. */
+export async function me(tx: Tx, ctx: AuthCtx): Promise<Me> {
+  const user = await tx.user.findUniqueOrThrow({ where: { id: ctx.userId } });
+  const company = ctx.tenantId ? await tx.company.findUnique({ where: { id: ctx.tenantId } }) : null;
+  const settings = ctx.tenantId ? await getSettings(tx, ctx.tenantId) : await getPlatformSettings(tx);
+  const { enabledModules, sites } = await loadAccess(tx, ctx);
+
+  // Theme: the user's own choice, else the company default, else Light.
+  const themes = await tx.theme.findMany({ where: { isActive: true }, orderBy: { sort: 'asc' } });
+  const theme = themes.find((t) => t.key === user.themeKey) ?? themes.find((t) => t.key === settings.defaultTheme) ?? themes[0];
+
+  return {
+    role: user.role as UserRole,
+    enabledModules,
+    sites,
+    user: { id: user.id, loginId: user.loginId, name: user.name, role: user.role as UserRole, themeKey: user.themeKey, screenSize: user.screenSize, favorites: user.navFavorites, createMenu: user.createMenu },
+    company: company ? { id: company.id, code: company.code, name: company.name } : null,
+    settings,
+    theme: theme ? { key: theme.key, name: theme.name, tokens: theme.tokens as Record<string, string> } : { key: 'light', name: 'Light', tokens: {} },
+  };
+}
+
+export async function setTheme(tx: Tx, ctx: AuthCtx, themeKey: string) {
+  const theme = await tx.theme.findUnique({ where: { key: themeKey } });
+  if (!theme || !theme.isActive) throw badRequest('That theme is not available.');
+  await tx.user.update({ where: { id: ctx.userId }, data: { themeKey } });
+}
+
+/** Your screen size (Normal, Compact or Large), saved on your account. */
+export async function setScreenSize(tx: Tx, ctx: AuthCtx, screenSize: string) {
+  await tx.user.update({ where: { id: ctx.userId }, data: { screenSize } });
+}
+
+/** Your starred menu pages, in order (Favourites at the top of the menu). Unknown pages are simply not shown. */
+export async function setFavorites(tx: Tx, ctx: AuthCtx, paths: string[]) {
+  const clean = [...new Set(paths)];
+  await tx.user.update({ where: { id: ctx.userId }, data: { navFavorites: clean } });
+  return clean;
+}
+
+/** The actions you picked for the Create menu (empty = everything you may make). */
+export async function setCreateMenu(tx: Tx, ctx: AuthCtx, keys: string[]) {
+  const clean = [...new Set(keys)];
+  await tx.user.update({ where: { id: ctx.userId }, data: { createMenu: clean } });
+  return clean;
+}
+
+/** Changes your own password. Other devices are signed out; this one gets a fresh token. */
+export async function changePassword(tx: Tx, ctx: AuthCtx, current: string, next: string) {
+  const user = await tx.user.findUniqueOrThrow({ where: { id: ctx.userId } });
+  if (!(await argon2.verify(user.passwordHash, current))) throw badRequest('Your current password is wrong.');
+  const problem = passwordProblem(next, (await signInRules(tx, ctx.tenantId)).minLength);
+  if (problem) throw badRequest(problem);
+  const updated = await tx.user.update({
+    where: { id: ctx.userId },
+    data: { passwordHash: await argon2.hash(next), tokenVersion: { increment: 1 } },
+  });
+  await audit(tx, ctx, { action: 'password', entity: 'user', recordId: ctx.userId });
+  return { token: signToken(updated.id, updated.tokenVersion) };
+}

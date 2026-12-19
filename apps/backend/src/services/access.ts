@@ -1,0 +1,42 @@
+import { can, MODULES, MODULE_KEYS, permissionsFor, type AccessInfo, type ModuleKey, type PermissionAction, type UserRole } from '@wfp/shared';
+import type { Tx } from '../db/prisma';
+import type { AuthCtx } from '../middleware/auth';
+import { forbidden } from '../utils/errors';
+
+/**
+ * What the signed-in user may do: company modules switched on, and per active site the permission keys.
+ * Super Administrators get every site with every key of the switched-on modules.
+ * Used by GET /auth/me (for the screens) and by every route that checks a permission (for the API).
+ */
+export async function loadAccess(tx: Tx, ctx: AuthCtx): Promise<AccessInfo> {
+  const company = ctx.tenantId ? await tx.company.findUnique({ where: { id: ctx.tenantId } }) : null;
+  const enabledModules = company ? company.enabledModules : [...MODULE_KEYS];
+  let sites: AccessInfo['sites'] = [];
+  if (company) {
+    const all = await tx.site.findMany({ where: { tenantId: company.id, isActive: true }, orderBy: { code: 'asc' } });
+    const allowed = permissionsFor(enabledModules) as string[];
+    if (ctx.role === 'company_owner') {
+      sites = all.map((b) => ({ id: b.id, code: b.code, name: b.name, permissions: allowed }));
+    } else {
+      const access = await tx.userSite.findMany({ where: { tenantId: company.id, userId: ctx.userId } });
+      sites = all
+        .map((b) => ({ b, a: access.find((x) => x.siteId === b.id) }))
+        .filter((x) => x.a)
+        .map(({ b, a }) => ({ id: b.id, code: b.code, name: b.name, permissions: a!.permissions.filter((p) => allowed.includes(p)) }));
+    }
+  }
+  return { role: ctx.role as UserRole, enabledModules, sites };
+}
+
+/** Ids of the sites where the user may do `action` in `module`. */
+export const sitesWith = (a: AccessInfo, module: ModuleKey, action: PermissionAction) =>
+  a.sites.filter((b) => can(a, module, action, b.id)).map((b) => b.id);
+
+/** Throws 403 unless the user may do `action` in `module` (in `siteId` when given). */
+export function assertCan(a: AccessInfo, module: ModuleKey, action: PermissionAction, siteId?: string) {
+  if (can(a, module, action, siteId)) return;
+  const name = MODULES.find((m) => m.key === module)?.name ?? module;
+  if (action === 'change') throw forbidden(`You cannot change saved entries in ${name}. Ask your administrator to give you Change.`);
+  if (action === 'delete') throw forbidden(`You cannot delete entries in ${name}. Ask your administrator to give you Delete.`);
+  throw forbidden();
+}

@@ -1,0 +1,89 @@
+/**
+ * Settings registry. Settings are DATA (stored in `platform_settings` and `company_settings`);
+ * this file only lists which settings exist, who may change them, and their defaults.
+ * Code reads a setting through the settings service, never a constant.
+ */
+export type SettingType = 'text' | 'number' | 'boolean' | 'select';
+
+export interface SettingDef {
+  key: string;
+  label: string;
+  type: SettingType;
+  /**
+   * Who changes it: the platform owner (assigned to a company: `platform`), the platform owner for the whole
+   * installation (`system`, e.g. backups), or the Super Administrator (`company`).
+   */
+  scope: 'platform' | 'company' | 'system';
+  options?: { value: string; label: string }[];
+  default: string | number | boolean;
+  /** Shown under the control. Keep `label` short (one line); put detail here. */
+  help?: string;
+  /** "rules": a business rule, shown under Business rules on the Company page. */
+  group?: 'general' | 'rules';
+  /** Heading the setting is listed under on the settings screens. */
+  section?: string;
+  /** Number settings: the smallest and largest value allowed (0 and no limit when left out). */
+  min?: number;
+  max?: number;
+  /** May be left empty (text settings only). */
+  optional?: boolean;
+}
+
+export const DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'DD-MMM-YYYY'] as const;
+
+export const SETTINGS: SettingDef[] = [
+  // Assigned to each company by the platform owner (defaults come from platform_settings).
+  { key: 'currency', label: 'Currency', type: 'text', scope: 'platform', section: 'Money, dates and time', default: 'PKR', help: 'Code shown on reports, e.g. PKR' },
+  { key: 'currencySymbol', label: 'Currency symbol', type: 'text', scope: 'platform', section: 'Money, dates and time', default: 'Rs', help: 'Shown before amounts, e.g. Rs' },
+  { key: 'dateFormat', label: 'Date format', type: 'select', scope: 'platform', section: 'Money, dates and time', default: 'DD/MM/YYYY',
+    options: DATE_FORMATS.map((f) => ({ value: f, label: f })), help: 'How dates show on screens and paper' },
+  { key: 'timezone', label: 'Time zone', type: 'text', scope: 'platform', section: 'Money, dates and time', default: 'Asia/Karachi', help: 'Decides "today" and the business day, e.g. Asia/Karachi' },
+  { key: 'defaultTheme', label: 'Default theme', type: 'text', scope: 'platform', section: 'Look', default: 'light', help: 'For users who have not picked one' },
+  { key: 'viewLock', label: 'Lock the view', type: 'boolean', scope: 'platform', section: 'Look', default: false,
+    help: 'On: the Super Administrator cannot change the view (Classic or Modern) or where the menu sits.' },
+  { key: 'maxSites', label: 'Site limit', type: 'number', scope: 'platform', section: 'Limits', default: 0, help: '0 = no limit' },
+  { key: 'maxUsers', label: 'Active user limit', type: 'number', scope: 'platform', section: 'Limits', default: 0, help: 'Active users a company may have. 0 = no limit' },
+
+  // The whole installation (platform owner): backups (Phase 9).
+  { key: 'backupDaily', label: 'Daily backup', type: 'boolean', scope: 'system', section: 'Backups', default: true,
+    help: 'Every day the API saves a full database backup and a backup file of each company.' },
+  { key: 'backupTime', label: 'Backup time', type: 'text', scope: 'system', section: 'Backups', default: '02:00', help: 'Hour and minute, 24-hour clock, in the platform time zone' },
+  { key: 'backupKeepDays', label: 'Keep backups for', type: 'number', scope: 'system', section: 'Backups', default: 14, help: 'Days. Older automatic backups are removed; backups made by hand are kept.' },
+
+  // The whole installation (platform owner): branding. The logo is kept apart (platform_settings "brandLogo").
+  { key: 'brandName', label: 'Product name', type: 'text', scope: 'system', section: 'Branding', default: 'Workforce & Payroll', help: 'Shown on the sign-in page, the menu and the browser tab' },
+  { key: 'brandTagline', label: 'Tagline', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true, help: 'A short line under the name on the sign-in page' },
+  { key: 'brandColor', label: 'Brand colour', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true, help: 'Like #10a37f. Buttons and links in the default theme. Empty = the theme\'s own colour' },
+  { key: 'supportPhone', label: 'Support phone', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true },
+  { key: 'supportEmail', label: 'Support email', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true },
+  { key: 'supportWebsite', label: 'Website', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true },
+  { key: 'printFooter', label: 'Footer on printouts', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true, help: 'A small line at the bottom of printed pages and PDFs. Empty = none' },
+
+  // Changed by the company's Super Administrator.
+  { key: 'fiscalYearStartMonth', label: 'Financial year start month', type: 'number', scope: 'company', default: 7,
+    help: '1-12 (7 = July). Document numbers restart each financial year.' },
+  { key: 'phoneCountryCode', label: 'Phone country code', type: 'text', scope: 'company', default: '92',
+    help: 'Digits only, e.g. 92 for Pakistan. Used to open WhatsApp for numbers saved like 0300-1234567.' },
+  { key: 'passwordMinLength', label: 'Shortest password', type: 'number', scope: 'company', section: 'Sign-in', default: 8, min: 8, max: 64,
+    help: 'Characters, 8 or more. Applies when a password is next set; passwords in use keep working.' },
+  { key: 'lockoutAttempts', label: 'Wrong passwords before locking', type: 'number', scope: 'company', section: 'Sign-in', default: 5, min: 3, max: 20,
+    help: 'In a row, 3 to 20. Then the account is locked for a while.' },
+  { key: 'lockoutMinutes', label: 'Locked for', type: 'number', scope: 'company', section: 'Sign-in', default: 15, min: 1, max: 1440,
+    help: 'Minutes. A Super Administrator can unlock sooner by setting a new password.' },
+  { key: 'viewStyle', label: 'View', type: 'select', scope: 'company', section: 'Look', default: 'classic',
+    options: [{ value: 'classic', label: 'Classic: plain and simple' }, { value: 'modern', label: 'Modern: cards and colour' }],
+    help: 'How screens look for everyone in the company. Same fields and keys in both; each user keeps their own colours.' },
+  { key: 'menuPlace', label: 'Menu', type: 'select', scope: 'company', section: 'Look', default: 'side',
+    options: [{ value: 'side', label: 'On the left side' }, { value: 'top', label: 'Across the top' }],
+    help: 'Where the menu sits on a computer, with either view. Phones always use the slide-in menu.' },
+  { key: 'decimals', label: 'Money decimals', type: 'number', scope: 'company', default: 2, help: 'Decimal places shown for amounts' },
+
+];
+
+export const settingDef = (key: string) => SETTINGS.find((s) => s.key === key);
+export const PLATFORM_ASSIGNED_SETTINGS = SETTINGS.filter((s) => s.scope === 'platform');
+export const COMPANY_SETTINGS = SETTINGS.filter((s) => s.scope === 'company');
+export const SYSTEM_SETTINGS = SETTINGS.filter((s) => s.scope === 'system');
+/** Sections in registry order, for the settings screens. */
+export const settingSections = (defs: SettingDef[]) => [...new Set(defs.map((d) => d.section ?? 'General'))].map((section) => ({ section, keys: defs.filter((d) => (d.section ?? 'General') === section).map((d) => d.key) }));
+export const isBusinessRule = (key: string) => settingDef(key)?.group === 'rules';

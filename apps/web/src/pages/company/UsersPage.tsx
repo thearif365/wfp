@@ -1,0 +1,163 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ACCESS_LEVEL_LABELS, ACCESS_LEVELS, extraRightsFor, levelKeys, levelOf, moduleKeys, MODULES, PASSWORD_MAX, passwordMin, ROLE_LABELS, ROLE_TEMPLATES, rolePermissions, type AccessLevel, type ModuleKey } from '@wfp/shared';
+import { useState } from 'react';
+import { Icon } from '@/components/Icon';
+import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
+import { del, get, post, put } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { useOpenParam } from '@/lib/useOpenParam';
+import { confirmDelete } from '@/lib/confirm';
+
+const YES_NO = [{ value: 'no' as const, label: '–' }, { value: 'yes' as const, label: 'Yes' }];
+
+interface Access { siteId: string; permissions: string[] }
+interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; lastLoginAt: string | null; locked: boolean; access: Access[] }
+interface Site { id: string; code: string; name: string; isActive: boolean }
+interface Form { id?: string; loginId: string; name: string; password: string; role: 'company_owner' | 'user'; isActive: boolean; access: Access[] }
+/** Reports only has View; the others have the whole ladder. */
+const levelsOf = (m: ModuleKey) => ACCESS_LEVELS.filter((l) => l === 'none' || levelKeys(m, l).length === ACCESS_LEVELS.indexOf(l))
+  .filter((l) => m !== 'reports' || l === 'none' || l === 'view').map((value) => ({ value, label: ACCESS_LEVEL_LABELS[value] }));
+const toForm = (u: UserRow): Form => ({ id: u.id, loginId: u.loginId, name: u.name, password: '', role: u.role, isActive: u.isActive, access: u.access });
+
+/**
+ * Super Administrator: who can sign in, and what each user may do in each site: per module – / View / Add / Change / Delete
+ * (each includes the ones before), and extra switches (back-dating, seeing wages, approvals).
+ * Start from a ready-made role or copy another user; "Same for all sites" applies each change to every site.
+ */
+export function UsersPage() {
+  const qc = useQueryClient();
+  const { me } = useAuth();
+  const [q, setQ] = useState('');
+  const [form, setForm] = useState<Form | null>(null);
+  const list = useQuery({ queryKey: ['users', q], queryFn: () => get<UserRow[]>(`/api/v1/users?q=${encodeURIComponent(q)}`) });
+  const sites = useQuery({ queryKey: ['sites', ''], queryFn: () => get<Site[]>('/api/v1/sites?q=') });
+  const activeSites = sites.data?.filter((b) => b.isActive) ?? [];
+  const modules = MODULES.filter((m) => me?.enabledModules.includes(m.key));
+  useOpenParam(list.data, (u) => setForm(toForm(u)));
+
+  const close = () => { setForm(null); save.reset(); remove.reset(); };
+  const done = () => { close(); qc.invalidateQueries({ queryKey: ['users'] }); };
+  const save = useMutation({ mutationFn: (f: Form) => (f.id ? put(`/api/v1/users/${f.id}`, f) : post('/api/v1/users', f)), onSuccess: done });
+  const remove = useMutation({ mutationFn: (id: string) => del(`/api/v1/users/${id}`), onSuccess: done });
+
+  const [allSites, setAllSites] = useState(true);
+  const keysIn = (f: Form, siteId: string) => f.access.find((a) => a.siteId === siteId)?.permissions ?? [];
+  /** Changes the keys of one site (or of every site with "Same for all sites"). */
+  const change = (siteId: string, fn: (keys: string[]) => string[]) => setForm((f) => {
+    if (!f) return f;
+    const ids = allSites ? activeSites.map((b) => b.id) : [siteId];
+    return { ...f, access: [...f.access.filter((a) => !ids.includes(a.siteId)), ...ids.map((id) => ({ siteId: id, permissions: fn(keysIn(f, id)) }))] };
+  });
+  const level = (f: Form, siteId: string, mod: ModuleKey) => levelOf(mod, keysIn(f, siteId));
+  const setLevel = (siteId: string, mod: ModuleKey, lvl: AccessLevel) =>
+    change(siteId, (keys) => [...keys.filter((k) => !(moduleKeys(mod) as string[]).includes(k)), ...levelKeys(mod, lvl)]);
+  const has = (f: Form, siteId: string, key: string) => keysIn(f, siteId).includes(key);
+  const setKey = (siteId: string, key: string, on: boolean) => change(siteId, (keys) => [...keys.filter((k) => k !== key), ...(on ? [key] : [])]);
+  /** Every site gets the same keys (a role, or another user's first site). */
+  const fillAll = (keys: string[]) => setForm((f) => f && { ...f, access: activeSites.map((b) => ({ siteId: b.id, permissions: [...keys] })) });
+  const rights = extraRightsFor(me?.enabledModules ?? []);
+  const others = (list.data ?? []).filter((u) => u.role === 'user' && u.id !== form?.id && u.access.length);
+  const siteCodes = (u: UserRow) => u.access.map((a) => sites.data?.find((b) => b.id === a.siteId)?.code).filter(Boolean).join(', ');
+
+  return (
+    <div>
+      <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} addLabel="Add user"
+        onAdd={() => setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, access: [] })} />
+      <div className="table-wrap">
+        <table className="grid">
+          <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Status</th></tr></thead>
+          <tbody>
+            {list.data?.map((u) => (
+              <tr key={u.id} className="clickable" onClick={() => setForm(toForm(u))}>
+                <td><div className="cell-main">{u.name}</div><div className="cell-sub">{u.loginId}</div></td>
+                <td>{ROLE_LABELS[u.role]}</td>
+                <td>{u.role === 'company_owner' ? 'All' : siteCodes(u) || '-'}</td>
+                <td className="muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}</td>
+                <td>{!u.isActive ? <Badge>Switched off</Badge> : u.locked ? <Badge tone="warn">Locked</Badge> : <Badge tone="ok">Active</Badge>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <TableState loading={list.isLoading} error={list.error} empty={list.data?.length === 0} />
+      </div>
+
+      <FormDialog size="lg" title={form?.id ? form.name || 'Edit user' : 'Add user'} open={!!form} onClose={close}
+        onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error}
+        extraButtons={form?.id && form.id !== me?.user.id && <button type="button" className="btn danger" onClick={() => void confirmDelete('Delete this user?', () => remove.mutateAsync(form.id!))}>Delete</button>}>
+        {form && (
+          <>
+            <FormSection title="Sign-in">
+              <FormGrid cols={3}>
+                <Field label="User ID" hint="Used to sign in"><input autoComplete="off" value={form.loginId} onChange={(e) => setForm({ ...form, loginId: e.target.value })} /></Field>
+                <Field label="Name"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                <Field label={form.id ? 'New password' : 'Password'} hint={form.id ? 'Leave empty to keep the current one' : `At least ${passwordMin(me?.settings.passwordMinLength)} characters`}>
+                  <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                </Field>
+                <Field label="Role" span={2}>
+                  <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Form['role'] })}>
+                    <option value="user">User: only the sites and modules below</option>
+                    <option value="company_owner">Super Administrator: everything</option>
+                  </select>
+                </Field>
+                <Field label="Can sign in"><Toggle checked={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} text={form.isActive ? 'Yes' : 'No (switched off)'} /></Field>
+              </FormGrid>
+            </FormSection>
+
+            {form.role === 'user' && (
+              <FormSection title="Access per site" description="Each step includes the ones before: View sees, Add makes new entries, Change changes saved ones, Delete deletes. – hides the module.">
+                <FormGrid cols={3}>
+                  <Field label="Start from a role" hint="Fills every site; change any step after">
+                    <select value="" onChange={(e) => e.target.value && fillAll(rolePermissions(e.target.value, me?.enabledModules ?? []))}>
+                      <option value="">Pick a role…</option>
+                      {ROLE_TEMPLATES.map((r) => <option key={r.key} value={r.key} title={r.about}>{r.name}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Copy from user" hint="Their access in their first site, for every site">
+                    <select value="" onChange={(e) => { const u = others.find((x) => x.id === e.target.value); if (u) fillAll(u.access[0]!.permissions); }} disabled={!others.length}>
+                      <option value="">{others.length ? 'Pick a user…' : 'No other users yet'}</option>
+                      {others.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    </select>
+                  </Field>
+                  {activeSites.length > 1 && (
+                    <Field label="Same for all sites" hint="A change in one site applies to every site">
+                      <Toggle checked={allSites} onChange={setAllSites} text={allSites ? 'Yes' : 'No, each site on its own'} />
+                    </Field>
+                  )}
+                </FormGrid>
+                <div className="table-wrap table-scroll">
+                  <table className="grid matrix">
+                    <thead><tr><th>Module</th>{activeSites.map((b) => <th key={b.id}>{b.code}</th>)}</tr></thead>
+                    <tbody>
+                      {modules.map((m) => (
+                        <tr key={m.key}>
+                          <td><span><Icon name={m.icon} size={16} />{m.name}</span></td>
+                          {activeSites.map((b) => (
+                            <td key={b.id}>
+                              <Segmented label={`${m.name} in ${b.code}`} value={level(form, b.id, m.key)} options={levelsOf(m.key)} onChange={(v) => setLevel(b.id, m.key, v)} />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                      <tr className="matrix-head"><td colSpan={activeSites.length + 1}>Extra switches</td></tr>
+                      {rights.map((r) => (
+                        <tr key={r.key}>
+                          <td><span title={r.about}><Icon name={r.icon} size={16} />{r.name}</span></td>
+                          {activeSites.map((b) => (
+                            <td key={b.id}>
+                              <Segmented label={`${r.name} in ${b.code}`} value={has(form, b.id, r.key) ? 'yes' : 'no'} options={YES_NO} onChange={(v) => setKey(b.id, r.key, v === 'yes')} />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="muted small">Approving is always a separate switch: adding or changing something never includes approving it. Point at a switch to read what it does.</p>
+              </FormSection>
+            )}
+          </>
+        )}
+      </FormDialog>
+    </div>
+  );
+}

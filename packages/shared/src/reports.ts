@@ -1,0 +1,33 @@
+/**
+ * Reports. One registry used by the menu, the search box and the reports home page.
+ * Every report filters by dates (or one date), project, site, category and employee, and prints and exports.
+ * Seeing a report needs `reports.view` in the site; the numbers come from the same records as the screens.
+ * Empty until the first report is built (Phase 9 in docs/PHASES.md): add each report here when its page works.
+ */
+export interface ReportDef {
+  key: string;
+  path: string;
+  label: string;
+  icon: string;
+  area: 'Attendance' | 'Payroll' | 'Management';
+  /** true: from and to dates; false: one date. */
+  range: boolean;
+  about: string;
+  keywords: string;
+}
+
+export type ReportKey = string;
+export const REPORTS: ReportDef[] = [];
+export const reportDef = (key: string) => REPORTS.find((r) => r.key === key);
+
+/**
+ * One CSV cell. Quotes when needed and stops spreadsheet formulas: a cell starting with = + - @ or a tab is
+ * prefixed with an apostrophe, except plain numbers (so -1500.00 stays a number).
+ */
+export function csvCell(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+export const toCsv = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n');

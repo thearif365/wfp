@@ -1,0 +1,38 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyRememberedSize, applyRememberedView, applySize, applyView, rememberedSize, rememberedView } from './view';
+
+describe('view (Classic or Modern)', () => {
+  afterEach(() => window.localStorage.clear());
+
+  it('puts the view on <html> and remembers it on the device', () => {
+    applyView('modern');
+    expect(document.documentElement.dataset.view).toBe('modern');
+    expect(rememberedView()).toBe('modern');
+    document.documentElement.dataset.view = '';
+    applyRememberedView();
+    expect(document.documentElement.dataset.view).toBe('modern');
+  });
+
+  it('anything unknown is Classic', () => {
+    applyView('fancy');
+    expect(document.documentElement.dataset.view).toBe('classic');
+    window.localStorage.clear();
+    expect(rememberedView()).toBe('classic');
+  });
+});
+
+describe('screen size (Normal, Compact or Large)', () => {
+  afterEach(() => window.localStorage.clear());
+
+  it('puts the size on <html> and remembers it; anything unknown is Normal', () => {
+    applySize('large');
+    expect(document.documentElement.dataset.size).toBe('large');
+    document.documentElement.dataset.size = '';
+    applyRememberedSize();
+    expect(document.documentElement.dataset.size).toBe('large');
+    applySize('huge');
+    expect(document.documentElement.dataset.size).toBe('normal');
+    window.localStorage.clear();
+    expect(rememberedSize()).toBe('normal');
+  });
+});

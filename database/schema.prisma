@@ -1,0 +1,230 @@
+// Multi-site workforce, attendance and payroll: database schema.
+// Now: the foundation (platform, companies, sites, users, settings, themes, lists, number series, audit log).
+// Later phases add their tables here (docs/ARCHITECTURE.md).
+//
+// Rules (see CLAUDE.md):
+//  - Every company-owned table has tenant_id and row-level security (database/policies/001_rls.sql).
+//  - Money and quantities are Decimal(19,4).
+//  - Column names are snake_case in the database (@map), camelCase in code.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Migrations and seeds run as the table owner. The API overrides this with DATABASE_URL (restricted role).
+  url      = env("DATABASE_URL_ADMIN")
+}
+
+/// Platform-wide defaults (same keys as the settings registry in packages/shared/src/settings.ts).
+/// A company's own value in company_settings wins over these.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("platform_settings")
+}
+
+/// Colour themes users can pick (ChatGPT-style). Data, not code: the platform owner can add more.
+model Theme {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key      String  @unique
+  name     String
+  /// CSS colour tokens: bg, surface, text, muted, border, accent, accentText, danger.
+  tokens   Json
+  sort     Int     @default(0)
+  isActive Boolean @default(true) @map("is_active")
+
+  @@map("themes")
+}
+
+/// A company (tenant). Created by the platform owner.
+model Company {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Short unique code, e.g. "TCL".
+  code           String   @unique
+  name           String
+  /// active | suspended
+  status         String   @default("active")
+  /// Module keys switched on by the platform owner (packages/shared/src/modules.ts).
+  enabledModules String[] @default([]) @map("enabled_modules")
+  address        String?
+  phone          String?
+  email          String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sites     Site[]
+  users        User[]
+  settings     CompanySetting[]
+  listItems    ListItem[]
+  docSeries DocSeries[]
+
+  @@map("companies")
+}
+
+/// A company's own setting values (currency, date format, financial year, ...). Key/value so new settings need no migration.
+model CompanySetting {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, key])
+  @@map("company_settings")
+}
+
+/// A construction site of a company, or its Head Office. Every record of work carries a site.
+model Site {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  /// Short code used in document numbers, e.g. "HO", "S01".
+  code      String
+  name      String
+  address   String?
+  phone     String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company     Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userAccess  UserSite[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("sites")
+}
+
+/// Everyone who signs in. Platform owners have no company (tenant_id is null).
+model User {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String?   @map("tenant_id") @db.Uuid
+  /// The "User ID" typed at sign-in. Lower-case, unique across the whole platform.
+  loginId      String    @unique @map("login_id")
+  name         String
+  /// argon2 hash. Password rules: packages/shared/src/auth.ts and the company's settings.
+  passwordHash String    @map("password_hash")
+  /// platform_owner | company_owner | user
+  role         String
+  /// Key of the chosen theme (themes.key); null = the company's default theme.
+  themeKey     String?   @map("theme_key")
+  /// Screen size the user picked: normal | compact | large (SCREEN_SIZES in packages/shared).
+  screenSize   String    @default("normal") @map("screen_size")
+  isActive     Boolean   @default(true) @map("is_active")
+  /// Menu pages the user starred, in order (paths such as /attendance/daily). Shown under Favourites.
+  navFavorites String[]  @default([]) @map("nav_favorites")
+  /// Actions picked for the Create menu (keys from the web app's CREATE_ACTIONS); empty = all the user may use.
+  createMenu   String[]  @default([]) @map("create_menu")
+  /// Raised on logout / password change: older sign-in tokens stop working.
+  tokenVersion Int       @default(0) @map("token_version")
+  failedLogins Int       @default(0) @map("failed_logins")
+  lockedUntil  DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company      Company?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  siteAccess UserSite[]
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+/// Which sites a (non-owner) user may work in, and which module permissions they have there.
+model UserSite {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  siteId    String   @map("site_id") @db.Uuid
+  /// Permission keys such as "leave.view", "leave.edit" (packages/shared/src/modules.ts).
+  permissions String[] @default([])
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, siteId])
+  @@index([tenantId])
+  @@map("user_sites")
+}
+
+/// Every simple dynamic list (designations, departments, document types, ...).
+/// `kind` is one of LIST_KINDS in packages/shared/src/lists.ts.
+model ListItem {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  kind      String
+  code      String
+  name      String
+  /// Optional extra values, e.g. { "category": "labor" } for a designation.
+  extra     Json     @default("{}")
+  sort      Int      @default(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, kind, code])
+  @@index([tenantId, kind])
+  @@map("list_items")
+}
+
+/// Number series of a company with their numbering format (data, editable on screen).
+model DocSeries {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String  @map("tenant_id") @db.Uuid
+  /// TR, LP, SP, ... (packages/shared/src/numbering.ts)
+  code     String
+  name     String
+  prefix   String
+  /// e.g. "{PREFIX}-{SITE}-{YY}-{SEQ}"
+  format   String
+  padding  Int     @default(5)
+  isActive Boolean @default(true) @map("is_active")
+
+  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@map("doc_series")
+}
+
+/// The last number used per series, site and financial year.
+model NumberSequence {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String @map("tenant_id") @db.Uuid
+  series      String
+  siteId    String @map("site_id") @db.Uuid
+  fiscalYear  Int    @map("fiscal_year")
+  lastNumber  Int    @default(0) @map("last_number")
+
+  @@unique([tenantId, series, siteId, fiscalYear])
+  @@map("number_sequences")
+}
+
+/// Who changed what and when. Append-only (the API role cannot update or delete rows).
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// null for platform-level actions (e.g. changing a theme).
+  tenantId  String?  @map("tenant_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  /// Done by the platform owner. Row-level security shows these rows only to the platform owner.
+  byPlatform Boolean @default(false) @map("by_platform")
+  siteId  String?  @map("site_id") @db.Uuid
+  /// create | update | delete | login | logout | ...
+  action    String
+  /// Table / thing changed, e.g. "site", "user".
+  entity    String
+  recordId  String?  @map("record_id")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, entity, recordId])
+  @@map("audit_logs")
+}
+

@@ -1,0 +1,58 @@
+import type { UserRole } from '@wfp/shared';
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from './lib/auth';
+import { Shell } from './layouts/Shell';
+import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { NotReadyPage } from './pages/NotReadyPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { HelpPage } from './pages/HelpPage';
+import { SitesPage } from './pages/company/SitesPage';
+import { CompanyPage } from './pages/company/CompanyPage';
+import { UsersPage } from './pages/company/UsersPage';
+import { ListsPage } from './pages/company/ListsPage';
+import { AuditLogPage } from './pages/company/AuditLogPage';
+import { NumberFormatsPage } from './pages/company/NumberFormatsPage';
+import { BackupsPage } from './pages/company/BackupsPage';
+import { SettingsHome } from './pages/company/SettingsHome';
+import { CompaniesPage } from './pages/platform/CompaniesPage';
+import { PlatformSettingsPage } from './pages/platform/PlatformSettingsPage';
+import { PlatformBackupsPage } from './pages/platform/PlatformBackupsPage';
+import { ThemesPage } from './pages/platform/ThemesPage';
+
+/** Shows the page only to these roles; others go home. */
+function Only({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
+  const { me } = useAuth();
+  return me && roles.includes(me.role) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+// Each phase adds its pages here. Module pages also check the right: copy Only() into an Allowed() that uses can(me, module, need).
+export function App() {
+  const { signedIn, loading } = useAuth();
+  if (loading) return <p className="muted pad">Loading…</p>;
+  if (!signedIn) return <LoginPage />;
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<HomePage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="help" element={<HelpPage />} />
+        <Route path="platform/companies" element={<Only roles={['platform_owner']}><CompaniesPage /></Only>} />
+        <Route path="platform/settings" element={<Only roles={['platform_owner']}><PlatformSettingsPage /></Only>} />
+        <Route path="platform/themes" element={<Only roles={['platform_owner']}><ThemesPage /></Only>} />
+        <Route path="company" element={<Only roles={['company_owner']}><CompanyPage /></Only>} />
+        <Route path="sites" element={<Only roles={['company_owner']}><SitesPage /></Only>} />
+        <Route path="users" element={<Only roles={['company_owner']}><UsersPage /></Only>} />
+        <Route path="lists" element={<Only roles={['company_owner']}><ListsPage /></Only>} />
+        <Route path="settings" element={<Only roles={['company_owner']}><SettingsHome /></Only>} />
+        <Route path="backups" element={<Only roles={['company_owner']}><BackupsPage /></Only>} />
+        <Route path="number-formats" element={<Only roles={['company_owner']}><NumberFormatsPage /></Only>} />
+        <Route path="audit" element={<Only roles={['company_owner']}><AuditLogPage key="company" /></Only>} />
+        <Route path="platform/backups" element={<Only roles={['platform_owner']}><PlatformBackupsPage /></Only>} />
+        <Route path="platform/audit" element={<Only roles={['platform_owner']}><AuditLogPage key="platform" platform /></Only>} />
+        <Route path="*" element={<NotReadyPage />} />
+      </Route>
+    </Routes>
+  );
+}

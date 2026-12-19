@@ -1,0 +1,25 @@
+{
+  "name": "wfp",
+  "private": true,
+  "packageManager": "pnpm@10.18.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "db:setup": "node scripts/db-setup.mjs",
+    "db:deploy": "pnpm --filter @wfp/backend db:deploy",
+    "db:policies": "node scripts/apply-policies.mjs",
+    "db:seed": "pnpm --filter @wfp/shared build && pnpm --filter @wfp/backend db:seed",
+    "db:test:prepare": "pnpm --filter @wfp/shared build && node scripts/db-setup.mjs --env=.env.test && pnpm --filter @wfp/backend db:deploy:test && node scripts/apply-policies.mjs --env=.env.test && pnpm --filter @wfp/backend db:seed:test",
+    "dev": "pnpm --filter @wfp/shared build && pnpm --parallel --filter @wfp/backend --filter @wfp/web dev",
+    "dev:api": "pnpm --filter @wfp/shared build && pnpm --filter @wfp/backend dev",
+    "dev:web": "pnpm --filter @wfp/web dev",
+    "build": "pnpm --filter @wfp/shared build && pnpm --filter @wfp/backend build && pnpm --filter @wfp/web build",
+    "typecheck": "pnpm --filter @wfp/shared build && pnpm --filter @wfp/backend typecheck && pnpm --filter @wfp/web typecheck",
+    "test": "pnpm --filter @wfp/shared build && pnpm --filter @wfp/backend test && pnpm --filter @wfp/web test"
+  },
+  "devDependencies": {
+    "dotenv": "^16.4.5",
+    "pg": "^8.13.0"
+  }
+}

@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - prisma
+  - argon2
+  - esbuild
+  - electron
+
+# Security pins for pieces Prisma uses only to read its own setup (patched versions; Prisma 6 still pins older ones).
+overrides:
+  "@prisma/config>effect": "^3.22.1"
+  "@prisma/config>deepmerge-ts": "^8.0.0"

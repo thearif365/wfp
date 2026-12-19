@@ -1,0 +1,38 @@
+import { MODULE_KEYS, rolePermissions, type Me } from '@wfp/shared';
+import { describe, expect, it } from 'vitest';
+import { buildNav } from './nav';
+
+const base: Me = {
+  role: 'company_owner', enabledModules: ['employees', 'attendance', 'payroll'], sites: [],
+  user: { id: 'u', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: [], createMenu: [] },
+  company: { id: 'c', code: 'C', name: 'C' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
+};
+
+describe('menu', () => {
+  it('groups modules by their registry group, in group order, with icons', () => {
+    const { groups } = buildNav(base);
+    expect(groups.map((g) => g.label)).toEqual(['Workforce', 'Attendance & Leave', 'Payroll', 'Setup']);
+    expect(groups[0].items.map((i) => i.to)).toEqual(['/employees/labor', '/employees/staff', '/employees/transfers']);
+    expect(groups[0].items[0]).toEqual(expect.objectContaining({ icon: 'Hammer' }));
+    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'Company', 'Sites', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
+  });
+
+  it('a user sees only modules they can view, and no setup', () => {
+    const { groups } = buildNav({ ...base, role: 'user', sites: [{ id: 'b', code: 'B', name: 'B', permissions: ['attendance.view'] }] });
+    expect(groups.map((g) => g.label)).toEqual(['Attendance & Leave']);
+    // The entry page needs "Add", so a view-only user does not get it.
+    expect(groups[0].items.map((i) => i.to)).not.toContain('/attendance/daily');
+  });
+
+  it('the platform owner gets the Platform group only', () => {
+    const { groups } = buildNav({ ...base, role: 'platform_owner', company: null });
+    expect(groups.map((g) => g.label)).toEqual(['Platform']);
+  });
+
+  it('a timekeeper gets attendance and the employee list, and no payroll or setup', () => {
+    const me: Me = { ...base, role: 'user', enabledModules: MODULE_KEYS, sites: [{ id: 'b', code: 'B', name: 'B', permissions: rolePermissions('timekeeper', MODULE_KEYS) }] };
+    const { groups } = buildNav(me);
+    expect(groups.map((g) => g.label)).toEqual(['Workforce', 'Attendance & Leave']);
+    expect(groups[1].items.map((i) => i.to)).toContain('/attendance/daily');
+  });
+});

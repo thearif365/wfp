@@ -1,0 +1,59 @@
+import { BUILT_PHASE, MODULES, NAV_GROUPS, can, settingDef, type Me, type ModulePage, type NavGroupKey } from '@wfp/shared';
+
+export interface NavItem { to: string; label: string; icon: string; note?: string; keywords?: string }
+export interface NavGroup { key: string; label: string; items: NavItem[] }
+
+/**
+ * The menu, grouped. Built from data: fixed setup pages per role + every module the user may view
+ * (MODULES gives each module its group and icon). New modules appear in their group automatically.
+ */
+export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
+  const items: Record<string, NavItem[]> = {};
+  const add = (group: NavGroupKey, item: NavItem) => {
+    if (Object.values(items).some((g) => g.some((x) => x.to === item.to))) return; // a page shared by modules appears once
+    (items[group] ??= []).push(item);
+  };
+
+  if (me.role === 'platform_owner') {
+    add('platform', { to: '/platform/companies', label: 'Companies', icon: 'Building', keywords: 'tenants clients' });
+    add('platform', { to: '/platform/settings', label: 'Platform settings', icon: 'SlidersHorizontal', keywords: 'defaults currency modules' });
+    add('platform', { to: '/platform/themes', label: 'Themes', icon: 'Palette', keywords: 'colours colors' });
+    add('platform', { to: '/platform/audit', label: 'Audit log', icon: 'History', keywords: 'history changes who when log' });
+    add('platform', { to: '/platform/backups', label: 'Backups', icon: 'DatabaseBackup', keywords: 'backup restore database pg_dump copy' });
+  } else {
+    for (const m of MODULES) {
+      if (!can(me, m.key)) continue;
+      const note = m.phase > BUILT_PHASE ? `P${m.phase}` : undefined;
+      const pages = 'pages' in m ? (m.pages as readonly ModulePage[]) : undefined;
+      if (pages) {
+        for (const p of pages) if (can(me, m.key, p.need) && shown(me, p)) add(m.group, { to: p.path, label: p.label, icon: p.icon, note, keywords: p.keywords });
+      } else {
+        add(m.group, { to: `/${m.key}`, label: m.name, icon: m.icon, note });
+      }
+    }
+    if (me.role === 'company_owner') {
+      add('setup', { to: '/settings', label: 'Settings', icon: 'SlidersHorizontal', keywords: 'setup configuration all settings' });
+      add('setup', { to: '/company', label: 'Company', icon: 'Settings', keywords: 'profile settings financial year' });
+      add('setup', { to: '/sites', label: 'Sites', icon: 'MapPin', keywords: 'project location head office' });
+      add('setup', { to: '/users', label: 'Users', icon: 'Users', keywords: 'people access permissions' });
+      add('setup', { to: '/lists', label: 'Lists', icon: 'List', keywords: 'designations departments document types payment methods' });
+      add('setup', { to: '/number-formats', label: 'Number formats', icon: 'FileText', keywords: 'document numbering prefix series payslip payroll' });
+      add('setup', { to: '/audit', label: 'Audit log', icon: 'History', keywords: 'history changes who when log' });
+      add('setup', { to: '/backups', label: 'Backups', icon: 'DatabaseBackup', keywords: 'backup restore download copy' });
+    }
+  }
+
+  return {
+    home: { to: '/', label: 'Home', icon: 'House' },
+    groups: NAV_GROUPS.filter((g) => items[g.key]?.length).map((g) => ({ key: g.key, label: g.label, items: items[g.key] })),
+  };
+}
+
+/** A page tied to a company setting shows only when the setting has that value. */
+const shown = (me: Me, p: ModulePage) => !p.when || String(me.settings[p.when.setting] ?? settingDef(p.when.setting)?.default) === p.when.is;
+
+/** Every page in the menu, for the search box's "Pages" section. */
+export const allNavItems = (me: Me) => {
+  const { home, groups } = buildNav(me);
+  return [home, { to: '/profile', label: 'My profile', icon: 'UserRound', keywords: 'theme password' }, { to: '/help', label: 'User manual', icon: 'CircleHelp', keywords: 'help how to guide manual' }, ...groups.flatMap((g) => g.items)];
+};
