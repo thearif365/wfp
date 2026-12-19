@@ -138,13 +138,18 @@
   [data-view="modern"] .page .dialog.parts .form-section, .dialog.parts .form-section { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 8px 28px; padding: 18px 0; }
   [data-view="modern"] .page .dialog.parts .form-section:first-child { padding-top: 18px; }
   .dialog.parts .form-section:last-of-type { padding-bottom: 4px; }
-  .dialog.parts .form-section-head { margin: 0; }
+  .dialog.parts .form-section > * { grid-column: 2; min-width: 0; }
+  .dialog.parts .form-section > .form-section-head { grid-column: 1; grid-row: 1; margin: 0; }
+  .dialog.parts .form-section:has(> :nth-child(3)) > .form-section-head { grid-row: 1 / span 2; }
+  .dialog.parts .form-section > p { margin: 0; }
+  .dialog.parts .dialog-body > :is(.toggle, p) { margin-inline-start: 176px; }
   .dialog.parts .form-section-head h3 { font-size: 1.08rem; }
   .dialog.parts .form-section-head p { margin-top: 4px; line-height: 1.4; }
   .dialog.parts .form-grid { gap: 14px 16px; }
 
   /* A part that needs the whole width (the people of a site): its heading above it. */
   .dialog.parts .form-section:has(> .site-people), [data-view="modern"] .page .dialog.parts .form-section:has(> .site-people) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dialog.parts .form-section:has(> .site-people) > * { grid-column: 1; grid-row: auto; }
   [data-view="modern"] .page .dialog.parts fieldset.plain > * + .form-section, .dialog.parts fieldset.plain > * + .form-section { margin-top: 0; }
   .person-row { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, 1.15fr) 32px; }
   .person-heads { margin-bottom: 4px; font-family: var(--font-sign); font-size: .88rem; font-weight: 600; color: var(--muted); }
@@ -215,6 +220,23 @@
   [data-view="modern"] .site-list .group-row td { background: color-mix(in srgb, var(--accent) 5%, var(--bg)); font-size: 1.02rem; }
   [data-view="modern"] .site-list .group-row:hover td { background: var(--tint); }
 
+  /* ---------- Rules and holidays ---------- */
+  [data-view="modern"] .rules .group-row td { background: color-mix(in srgb, var(--accent) 5%, var(--bg)); font-size: 1rem; }
+  [data-view="modern"] .rules .group-row:hover td { background: color-mix(in srgb, var(--accent) 5%, var(--bg)); }
+  /* What counts today: one tile for each answer. */
+  [data-view="modern"] .rule-now { gap: 12px; }
+  [data-view="modern"] .rule-now > div { flex: 0 1 auto; min-width: 220px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+  [data-view="modern"] .rule-now strong { font-size: 1.25rem; }
+  .which-who.panel { padding: 14px 16px 16px; grid-template-columns: minmax(260px, 1fr) minmax(150px, 220px); overflow: visible; }
+  [data-view="modern"] .rules-wait { border-color: color-mix(in srgb, var(--signal) 45%, var(--bg)); border-inline-start: 4px solid var(--signal); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+  [data-view="modern"] .rules-wait h2 svg { color: color-mix(in srgb, var(--signal) 70%, var(--text)); }
+  [data-view="modern"] .person-hits { border-color: var(--field-line); }
+  [data-view="modern"] .year-lines { border-color: var(--line); border-radius: var(--radius); }
+  [data-view="modern"] .year-lines li { border-bottom-color: var(--line); }
+  [data-view="modern"] .year-lines li:hover { background: var(--hover); }
+  .year-lines li:has(input[type=checkbox]:not(:checked)) .year-dates { opacity: .6; }
+  .year-lines li:has(input[type=checkbox]:not(:checked)) .year-dates:is(:hover, :focus-within) { opacity: 1; }
+
   [data-view="modern"] .alert { border: 1px solid transparent; }
   [data-view="modern"] .alert.warn { border-color: color-mix(in srgb, var(--signal) 45%, var(--bg)); }
   [data-view="modern"] .alert.danger { border-color: color-mix(in srgb, var(--danger) 28%, var(--bg)); }
@@ -235,6 +257,8 @@
   .list-bar .filter { flex: 1 1 100%; max-width: none; }
   .list-bar select, .list-bar .btn { flex: 1 1 140px; max-width: none; }
   .dialog.parts .form-section, [data-view="modern"] .page .dialog.parts .form-section { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dialog.parts .form-section > *, .dialog.parts .form-section > .form-section-head, .dialog.parts .form-section:has(> :nth-child(3)) > .form-section-head { grid-column: 1; grid-row: auto; }
+  .dialog.parts .dialog-body > :is(.toggle, p) { margin-inline-start: 0; }
   .page-header.wide-title > div:first-child { flex-basis: 100%; }
   .person-head > .page-header.wide-title > div:first-child { flex-basis: 160px; }
 }
@@ -244,6 +268,10 @@
   .person-row.person-heads { display: none; }
 }
 @media screen and (max-width: 640px) {
+  .which-who.panel { grid-template-columns: minmax(0, 1fr); }
+  [data-view="modern"] .rule-now > div { flex: 1 1 100%; }
+  .grid.phone-cards tr:hover td, [data-view="modern"] .grid.phone-cards tr:hover td { background: none; }
+  [data-view="modern"] .phone-cards tr.group-row { background: none !important; border: 0; padding: 10px 2px 0; }
   .who .cell-main { white-space: normal; }
   .grid.phone-cards td.who, [data-view="modern"] .grid.phone-cards:not(.entry-grid, .matrix) td.who { padding-inline-start: 0 !important; }
   [data-view="modern"] .site-list tr :is(td, td.indent-1) { padding: 0 !important; }

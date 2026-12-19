@@ -57,11 +57,12 @@ export function HolidaysPage() {
     <div className="report-page">
       <ListHeader title="Public Holidays" subtitle="Days off for everybody. A project or site can have its own, or work on a company holiday." search={find} onSearch={setFind} addLabel="Add holiday"
         onAdd={scopes.length ? () => setForm({ name: '', nameUr: '', from: '', to: '', scope: scopes[0]!, scopeId: '', labor: 'rule', staff: 'rule', expected: false }) : undefined}
-        tools={<><ExportButtons disabled={!rows.length} rows={excel} />{b?.mayChangeCompany && <button type="button" className="btn" onClick={() => setFilling(true)}>Fill a year</button>}</>} />
+        tools={<><ExportButtons disabled={!rows.length} rows={excel} />{b?.mayChangeCompany && <button type="button" className="btn" onClick={() => setFilling(true)}>Fill a year</button>}</>}
+        filters={<>
+          <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select>
+          {b && <span className="list-count">{rows.length} {rows.length === 1 ? 'holiday' : 'holidays'}</span>}
+        </>} />
       <PrintHead title={`Public Holidays ${year}`} details={[scoped?.name, q && `Filter: ${find.trim()}`]} />
-      <div className="filters no-print">
-        <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select>
-      </div>
       <div className="table-wrap table-scroll">
         <table className="grid phone-cards">
           <thead><tr><th>Holiday</th><th>Date</th><th>For</th><th>Labor</th><th>Staff</th></tr></thead>
@@ -76,19 +77,21 @@ export function HolidaysPage() {
         <TableState loading={data.isLoading} error={data.error} empty={!!b && !rows.length} emptyText={q || (scoped && inYear.length) ? 'No holidays match.' : `No public holidays in ${year} yet.`} emptyAdd={!q && scopes.length ? 'Add holiday' : undefined} />
       </div>
 
-      <FormDialog open={!!form} onClose={close} title={form?.id ? form.name || 'Holiday' : 'Add holiday'} readOnly={form?.readOnly} busy={save.isPending} error={save.error ?? remove.error} onSubmit={() => form && save.mutate(form)}
+      <FormDialog size="lg" parts open={!!form} onClose={close} title={form?.id ? form.name || 'Holiday' : 'Add holiday'} readOnly={form?.readOnly} busy={save.isPending} error={save.error ?? remove.error} onSubmit={() => form && save.mutate(form)}
         extraButtons={form?.id && !form.readOnly && <button type="button" className="btn danger" onClick={() => void confirmDelete(`Delete "${form.name}"?`, () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && <fieldset className="plain" disabled={form.readOnly}>
-          <FormGrid>
-            <Field label="Name"><input value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></Field>
+          <FormSection title="Holiday"><FormGrid>
+            <Field label="Name" needed><input value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></Field>
             <Field label="Name in Urdu" hint="For the timekeeper screens"><input dir="rtl" lang="ur" value={form.nameUr} maxLength={60} onChange={(e) => set({ nameUr: e.target.value })} /></Field>
-            <Field label="First day"><input type="date" value={form.from} onChange={(e) => set({ from: e.target.value, ...(!form.to || form.to < e.target.value ? { to: e.target.value } : {}) })} /></Field>
+            <Field label="First day" needed><input type="date" value={form.from} onChange={(e) => set({ from: e.target.value, ...(!form.to || form.to < e.target.value ? { to: e.target.value } : {}) })} /></Field>
             <Field label="Last day"><input type="date" value={form.to} min={form.from} onChange={(e) => set({ to: e.target.value })} /></Field>
+          </FormGrid></FormSection>
+          <FormSection title="Where"><FormGrid>
             <Field label="Counts for"><select value={form.scope} onChange={(e) => set({ scope: e.target.value as Form['scope'], scopeId: '' })}>
               {(Object.keys(PLACES) as Form['scope'][]).filter((s) => scopes.includes(s) || s === form.scope).map((s) => <option key={s} value={s}>{PLACES[s]}</option>)}</select></Field>
-            {form.scope !== 'company' && <Field label={form.scope === 'project' ? 'Project' : 'Site'}><select value={form.scopeId} onChange={(e) => set({ scopeId: e.target.value })}><option value="">Pick one</option>
+            {form.scope !== 'company' && <Field label={form.scope === 'project' ? 'Project' : 'Site'} needed><select value={form.scopeId} onChange={(e) => set({ scopeId: e.target.value })}><option value="">Pick one</option>
               {(form.scope === 'project' ? b!.projects : b!.sites).filter((p) => p.mayChange || p.id === form.scopeId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
-          </FormGrid>
+          </FormGrid></FormSection>
           <FormSection title="Pay" description="Normally the pay rules decide. Pick something else only where this holiday is different.">
             <FormGrid>
               {(['labor', 'staff'] as const).map((c) => <Field key={c} label={c === 'labor' ? 'Labor' : 'Staff'}><select value={form[c]} onChange={(e) => set({ [c]: e.target.value as HolidayPay })}>{HOLIDAY_PAY.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></Field>)}

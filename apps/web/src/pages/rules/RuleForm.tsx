@@ -58,14 +58,14 @@ export function RuleForm({ book: b, def: d, onClose }: { book: RuleBook; def: Ru
   const pickScope = (s: RuleScope) => { setScope(s); setScopeId(''); setPerson(null); setCategory(''); setTyped(null); };
 
   return (
-    <FormDialog open size="lg" title="Change the rule" subtitle={d.question} onClose={onClose} onSubmit={submit} busy={save.isPending} submitLabel={waits ? 'Send for approval' : 'Save'} doneText={false} error={missing ? new Error(missing) : save.error}>
+    <FormDialog open size="lg" parts title="Change the rule" subtitle={d.question} onClose={onClose} onSubmit={submit} busy={save.isPending} submitLabel={waits ? 'Send for approval' : 'Save'} doneText={false} error={missing ? new Error(missing) : save.error}>
       {(scopes.length > 1 || (!d.category && !d.everybody)) && (
         <FormSection title="For whom">
           <FormGrid>
             {scopes.length > 1 && <Field label="Counts for"><select value={scope} onChange={(e) => pickScope(e.target.value as RuleScope)}>{scopes.map((s) => <option key={s} value={s}>{SCOPE_WORDS[s]}</option>)}</select></Field>}
-            {(scope === 'project' || scope === 'site') && <Field label={scope === 'project' ? 'Project' : 'Site'}>
+            {(scope === 'project' || scope === 'site') && <Field label={scope === 'project' ? 'Project' : 'Site'} needed>
               <select value={scopeId} onChange={(e) => { setScopeId(e.target.value); setTyped(null); }}><option value="">Pick one</option>{places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
-            {scope === 'employee' && <PersonPicker category={d.category} person={person} onPick={(e) => { setPerson(e); setScopeId(e?.id ?? ''); setTyped(null); }} allowed={places.map((p) => p.id)} />}
+            {scope === 'employee' && <PersonPicker needed category={d.category} person={person} onPick={(e) => { setPerson(e); setScopeId(e?.id ?? ''); setTyped(null); }} allowed={places.map((p) => p.id)} />}
             {scope !== 'employee' && !d.category && !d.everybody && <Field label="Labor or staff">
               <select value={category} onChange={(e) => { setCategory(e.target.value as EmployeeCategory | ''); setTyped(null); }}><option value="">Everybody</option><option value="labor">Labor only</option><option value="staff">Staff only</option></select></Field>}
           </FormGrid>
@@ -77,10 +77,10 @@ export function RuleForm({ book: b, def: d, onClose }: { book: RuleBook; def: Ru
       </FormSection>
       <FormSection title="From when" description={d.timing === 'period' ? 'This rule is read once for each pay period: a change counts from the first pay period that starts on or after the first day.' : d.timing === 'now' ? 'It is read on the day somebody asks or decides. What was decided before stays.' : 'It counts for each day of attendance from the first day on. Earlier days keep the old value.'}>
         <FormGrid>
-          <Field label="First day"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="First day" needed><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           {!d.noEnd && <Box label="For a time only"><Toggle checked={temporary} onChange={setTemporary} text={temporary ? 'Yes, then the old value comes back' : 'No, until it is changed again'} /></Box>}
-          {temporary && <Field label="Last day"><input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>}
-          <Field label="Reason" span="full"><input value={reason} maxLength={250} onChange={(e) => setReason(e.target.value)} /></Field>
+          {temporary && <Field label="Last day" needed><input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>}
+          <Field label="Reason" span="full" needed><input value={reason} maxLength={250} onChange={(e) => setReason(e.target.value)} /></Field>
         </FormGrid>
       </FormSection>
       {mayApprove && <Toggle checked={approveNow} onChange={setApproveNow} text="Approve it now" />}

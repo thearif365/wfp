@@ -37,7 +37,18 @@ export function RulesPage() {
   return (
     <div className="report-page">
       <ListHeader title="HR and Payroll Rules" subtitle={siteName ? `What counts today at ${siteName}. Open a rule to change it.` : 'What counts today in the whole company. Open a rule to change it.'} search={find} onSearch={setFind}
-        tools={<ExportButtons disabled={!shown.length} rows={excel} />} />
+        tools={<ExportButtons disabled={!shown.length} rows={excel} />}
+        filters={<>
+          <select aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}>
+            <option value="">All sections</option>{RULE_SECTIONS.map((s) => <option key={s}>{s}</option>)}
+          </select>
+          {!scoped && !!b?.sites.length && (
+            <select aria-label="Show the rules for" value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">Whole company</option>{b.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          {b && <span className="list-count">{shown.length} {shown.length === 1 ? 'rule' : 'rules'}</span>}
+        </>} />
       <PrintHead title="HR and Payroll Rules" details={[siteName ?? 'Whole company', b && `on ${fmt.date(b.today)}`, section, q && `Filter: ${find.trim()}`]} />
       {waiting.length > 0 && (
         <section className="rules-wait no-print" aria-label="Waiting for approval">
@@ -48,16 +59,6 @@ export function RulesPage() {
           })}</ul>
         </section>
       )}
-      <div className="filters no-print">
-        <select aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}>
-          <option value="">All sections</option>{RULE_SECTIONS.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        {!scoped && !!b?.sites.length && (
-          <select aria-label="Show the rules for" value={site} onChange={(e) => setSite(e.target.value)}>
-            <option value="">Whole company</option>{b.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        )}
-      </div>
       <div className="table-wrap table-scroll">
         <table className="grid phone-cards rules">
           <thead><tr><th>Rule</th><th>Labor</th><th>Staff</th><th>Own values</th></tr></thead>

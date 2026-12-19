@@ -38,7 +38,8 @@ export function StatusesPage() {
   return (
     <div className="report-page">
       <ListHeader title="Attendance Statuses" subtitle="What can be picked for a day of attendance. Rename them or add your own; the meaning decides about pay." search={find} onSearch={setFind} addLabel="Add status"
-        onAdd={may ? () => setForm({ code: '', name: '', nameUr: '', meaning: 'present', category: 'both', isActive: true, sort: '' }) : undefined} tools={<ExportButtons disabled={!rows.length} rows={excel} />} />
+        onAdd={may ? () => setForm({ code: '', name: '', nameUr: '', meaning: 'present', category: 'both', isActive: true, sort: '' }) : undefined} tools={<ExportButtons disabled={!rows.length} rows={excel} />}
+        filters={<span className="list-count">{data.data && `${rows.length} ${rows.length === 1 ? 'status' : 'statuses'}`}</span>} />
       <PrintHead title="Attendance Statuses" details={[q && `Filter: ${find.trim()}`]} />
       <div className="table-wrap table-scroll">
         <table className="grid phone-cards">
@@ -61,8 +62,8 @@ export function StatusesPage() {
         extraButtons={may && form?.id && <button type="button" className="btn danger" onClick={() => void confirmDelete(`Delete "${form.name}"?`, () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && <fieldset className="plain" disabled={!may}>
           <FormGrid>
-            <Field label="Name"><input value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></Field>
-            <Field label="Mark" hint="1 to 4 letters or digits, shown on the register"><CodeInput maxLength={4} value={form.code} onChange={(v) => set({ code: v.toUpperCase() })} suggestion={form.id ? undefined : initialsCode(form.name, data.data?.rows.map((r) => r.code) ?? []).slice(0, 4)} /></Field>
+            <Field label="Name" needed><input value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label="Mark" needed hint="1 to 4 letters or digits, shown on the register"><CodeInput maxLength={4} value={form.code} onChange={(v) => set({ code: v.toUpperCase() })} suggestion={form.id ? undefined : initialsCode(form.name, data.data?.rows.map((r) => r.code) ?? []).slice(0, 4)} /></Field>
             <Field label="Name in Urdu" hint="For the timekeeper screens"><input dir="rtl" lang="ur" value={form.nameUr} maxLength={60} onChange={(e) => set({ nameUr: e.target.value })} /></Field>
             <Field label="Meaning" hint={form.id ? 'Cannot change: earlier days would be paid differently.' : meaningOf(form.meaning)!.about}>
               <select value={form.meaning} disabled={!!form.id} onChange={(e) => set({ meaning: e.target.value as StatusMeaning })}>{STATUS_MEANINGS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select></Field>

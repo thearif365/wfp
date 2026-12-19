@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { RULE_SECTIONS, ruleDef, type DayKind, type EmployeeCategory, type RuleDef } from '@wfp/shared';
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Icon } from '@/components/Icon';
 import { PersonPicker } from '@/components/PersonPicker';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Field, ListHeader, TableState } from '@/components/ui';
+import { Field, PageHeader, TableState } from '@/components/ui';
 import { get } from '@/lib/api';
 import { weekday } from '@/lib/calendar';
 import { useFormat } from '@/lib/format';
@@ -39,13 +40,12 @@ export function WhichRulePage() {
 
   return (
     <div className="report-page">
-      <ListHeader title="Which Rule Applies?" subtitle="Pick a person and a day to see every rule as it counts for them, and where it comes from." search={find} onSearch={setFind}
-        tools={<ExportButtons name={b ? `Rules for ${b.person.name}` : 'Rules'} disabled={!lines.length} rows={excel} />} />
+      <PageHeader wideTitle title="Which Rule Applies?" subtitle="Pick a person and a day to see every rule as it counts for them, and where it comes from."
+        actions={<ExportButtons name={b ? `Rules for ${b.person.name}` : 'Rules'} disabled={!lines.length} rows={excel} />} />
       <PrintHead title="Which rule applies?" details={[b && `${b.person.name} (${b.person.number})`, `${weekday(date)} ${fmt.date(date)}`, where, show === 'own' && 'only other than the whole company', q && `Filter: ${find.trim()}`]} />
-      <div className="which-who no-print">
+      <div className="which-who panel no-print">
         <PersonPicker person={b ? { ...b.person, site: { name: b.person.site } } : null} onPick={(e) => go({ person: e?.id ?? '' })} />
         <Field label="Day"><input type="date" value={date} onChange={(e) => e.target.value && go({ date: e.target.value })} /></Field>
-        {!!b?.rules.length && <Field label="Show"><select value={show} onChange={(e) => setShow(e.target.value as 'all' | 'own')}><option value="all">All rules</option><option value="own">Only what differs from the company</option></select></Field>}
       </div>
       {b?.working && <div className="rule-now">
         <div><span className="cell-sub">Site on that day</span><strong>{b.site}</strong>{b.project && <span className="cell-sub">{b.project}</span>}</div>
@@ -53,6 +53,11 @@ export function WhichRulePage() {
       </div>}
       {b && !b.working && <p className="alert warn">{b.person.name} was not working on {fmt.date(date)}. {date < b.person.firstDay ? `Their first day is ${fmt.date(b.person.firstDay)}.`
         : b.person.lastDay && date > b.person.lastDay ? `Their last day was ${fmt.date(b.person.lastDay)}.` : 'They were away between two times of work.'}</p>}
+      {!!b?.rules.length && <div className="list-bar no-print">
+        <span className="filter"><Icon name="Search" size={16} /><input placeholder="Filter this list" value={find} onChange={(e) => setFind(e.target.value)} /></span>
+        <select aria-label="Show" value={show} onChange={(e) => setShow(e.target.value as 'all' | 'own')}><option value="all">All rules</option><option value="own">Only what differs from the company</option></select>
+        <span className="list-count">{lines.length} {lines.length === 1 ? 'rule' : 'rules'}</span>
+      </div>}
       {(!id || data.isLoading || data.error || b?.working) && <div className="table-wrap table-scroll">
         {lines.length > 0 && <table className="grid phone-cards rules which">
           <thead><tr><th>Rule</th><th>Value</th><th>Comes from</th></tr></thead>

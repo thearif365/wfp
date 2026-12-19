@@ -11,8 +11,8 @@ export const Box = ({ label, full, children }: { label: string; full?: boolean; 
 );
 
 /** Find one person by name or number. `allowed` = only people who work at these sites. */
-export function PersonPicker({ category, person, onPick, allowed }: {
-  category?: EmployeeCategory; person: Pick<EmployeeRow, 'name' | 'number'> & { site: { name: string } } | null; onPick: (e: EmployeeRow | null) => void; allowed?: string[];
+export function PersonPicker({ category, person, onPick, allowed, needed }: {
+  category?: EmployeeCategory; person: Pick<EmployeeRow, 'name' | 'number'> & { site: { name: string } } | null; onPick: (e: EmployeeRow | null) => void; allowed?: string[]; needed?: boolean;
 }) {
   const [find, setFind] = useState('');
   const q = find.trim();
@@ -27,7 +27,7 @@ export function PersonPicker({ category, person, onPick, allowed }: {
   const rows = (list.data?.rows ?? []).filter((e) => !allowed || allowed.includes(e.site.id));
   return (
     <div className="field">
-      <Field label="Person"><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or number" /></Field>
+      <Field label="Person" needed={needed}><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or number" /></Field>
       {q.length > 1 && (
         <div className="person-hits">
           {rows.slice(0, 8).map((e) => <button key={e.id} type="button" onClick={() => onPick(e)}><span>{e.name}</span><span className="cell-sub">{e.number} · {e.designation.name} · {e.site.name}</span></button>)}

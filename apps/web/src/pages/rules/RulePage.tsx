@@ -72,7 +72,7 @@ export function RulePage() {
   return (
     <div className="report-page">
       <Link to="/rules" className="back-link no-print"><Icon name="ArrowLeft" size={16} />HR and Payroll Rules</Link>
-      <PageHeader title={d.question} subtitle={[d.section, d.help].filter(Boolean).join(' · ')} actions={
+      <PageHeader wideTitle title={d.question} subtitle={[d.section, d.help].filter(Boolean).join(' · ')} actions={
         <>
           <ExportButtons name={d.question} rows={excel} disabled={!rows.length && !requests.length} />
           {mayChange && <button type="button" className="btn primary" onClick={() => setChanging(true)}><Icon name="Pencil" size={16} />Change</button>}
@@ -141,9 +141,9 @@ export function RulePage() {
         onSubmit={() => ending && end.mutate({ ...ending, approve: b.approval && !asks(ending.row) && ending.approve })}>
         {ending && <>
           <FormGrid>
-            <Field label="Last day" hint={ending.row.to ? 'After it the earlier value counts again.' : ending.row.scope === 'company' ? 'After it the starting value counts again.' : 'After it the next wider rule counts.'}>
+            <Field label="Last day" needed hint={ending.row.to ? 'After it the earlier value counts again.' : ending.row.scope === 'company' ? 'After it the starting value counts again.' : 'After it the next wider rule counts.'}>
               <input type="date" value={ending.lastDay} onChange={(e) => setEnding({ ...ending, lastDay: e.target.value })} /></Field>
-            <Field label="Reason"><input value={ending.reason} maxLength={250} onChange={(e) => setEnding({ ...ending, reason: e.target.value })} /></Field>
+            <Field label="Reason" needed><input value={ending.reason} maxLength={250} onChange={(e) => setEnding({ ...ending, reason: e.target.value })} /></Field>
           </FormGrid>
           {b.approval && !asks(ending.row) && <Toggle checked={ending.approve} onChange={(v) => setEnding({ ...ending, approve: v })} text="Approve it now" />}
         </>}
