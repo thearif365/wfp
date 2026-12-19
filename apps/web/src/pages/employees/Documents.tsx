@@ -42,7 +42,7 @@ export function Documents({ employee: e, documents }: { employee: Employee; docu
   const warning = (d: EmployeeDocument) => documentWarning(d.validUntil, fmt.today(), Number(me?.settings.documentWarnDays ?? 30));
 
   return (
-    <div className="documents">
+    <section className="panel documents">
       <div className="section-row">
         <h2>Documents</h2>
         {e.mayChange && <button type="button" className="btn small no-print" onClick={() => setForm({ typeId: '', validUntil: '', note: '', file: null })}>Add document</button>}
@@ -78,7 +78,7 @@ export function Documents({ employee: e, documents }: { employee: Employee; docu
         {form && (
           <FormGrid cols={2}>
             {!form.id && (
-              <Field label="File" span="full">
+              <Field label="File" span="full" needed>
                 <div className="file-drop">
                   <label className="btn">
                     <Icon name="Paperclip" size={16} />{form.file ? 'Pick another file' : 'Pick a file or take a photo'}
@@ -88,7 +88,7 @@ export function Documents({ employee: e, documents }: { employee: Employee; docu
                 </div>
               </Field>
             )}
-            <Field label="Document type" hint="The choices are under Lists">
+            <Field label="Document type" needed hint="The choices are under Lists">
               <select value={form.typeId} onChange={(x) => set({ typeId: x.target.value })}>
                 <option value="">Pick a type…</option>{types.data?.filter((t) => t.isActive || t.id === form.typeId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
@@ -98,6 +98,6 @@ export function Documents({ employee: e, documents }: { employee: Employee; docu
           </FormGrid>
         )}
       </FormDialog>
-    </div>
+    </section>
   );
 }

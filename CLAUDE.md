@@ -41,6 +41,8 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 - **Delete with safety check**: 409 with a plain message when a record is used elsewhere; offer "switch off".
 - **Look**: Modern view and the Site Office theme are the defaults. Headings, labels and figures use Barlow (`--font-sign`); amber (`--signal`)
   only for what needs attention and the open menu item. New themes must pass `theme.test.ts`; check Classic, a dark theme and a phone.
+- **Design system** (Modern view): `apps/web/src/design.css`, looks only. Filters go in `<ListHeader filters>`, pages of a list in `<Pager>`, long forms in `<FormDialog parts>`,
+  boxes the server insists on get `needed` (a mark, no check), cards on a record's page are `panel`. The Employees pages are the example.
 - **Lists** have Print, PDF, Excel and Email: root `report-page`, `<ListHeader tools={<ExportButtons rows={…} />}>`, then `<PrintHead>` with the
   filters used. Excel rows give each detail its own column. Screen-only parts, also cells, get `no-print`. A list in pages passes `prepare` from `useWholeList`, so every row is in it.
 - **Codes**: every box for a new code is `CodeInput` with a suggestion from `lib/codes.ts` (Tab fills it); put the name before the code.

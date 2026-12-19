@@ -61,25 +61,25 @@ export function EmployeeForm({ open, category, employee, onClose }: { open: bool
   const cnicNeeded = me?.settings.cnicRequired === 'everyone' || (me?.settings.cnicRequired === 'staff' && category === 'staff');
 
   return (
-    <FormDialog size="lg" title={employee ? `Edit ${employee.name}` : category === 'labor' ? 'Add worker' : 'Add staff member'} open={open && !!form} onClose={close}
+    <FormDialog size="lg" parts title={employee ? `Edit ${employee.name}` : category === 'labor' ? 'Add worker' : 'Add staff member'} open={open && !!form} onClose={close}
       onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? sites.error}>
       {form && (
         <>
           <FormSection title="Person">
-            <FormGrid cols={2}>
-              <Field label="Full name"><input value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <FormGrid cols={3}>
+              <Field label="Full name" needed><input value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
               <Field label="Father's name"><input value={form.fatherName} onChange={(e) => set({ fatherName: e.target.value })} /></Field>
-              <Field label="CNIC" hint={cnicNeeded ? '13 digits; the dashes come by themselves' : '13 digits, if they have one'}>
+              <Field label="CNIC" needed={cnicNeeded} hint={cnicNeeded ? '13 digits, dashes come by themselves' : '13 digits, if they have one'}>
                 <input inputMode="numeric" autoComplete="off" placeholder="35202-1234567-1" value={form.cnic} onChange={(e) => set({ cnic: typeCnic(e.target.value) })} />
               </Field>
               <Field label="Mobile"><input type="tel" autoComplete="off" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
-              <Field label="Address" span="full"><input autoComplete="off" value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
+              <Field label="Address" span={2}><input autoComplete="off" value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
             </FormGrid>
           </FormSection>
 
           <FormSection title="Work">
             <FormGrid cols={3}>
-              <Field label="Designation" hint="The choices are under Lists">
+              <Field label="Designation" needed hint="The choices are under Lists">
                 <select value={form.designationId} onChange={(e) => set({ designationId: e.target.value })}>
                   <option value="">Pick a designation…</option>{choices(designations.data, form.designationId, forThis)}
                 </select>
@@ -87,8 +87,8 @@ export function EmployeeForm({ open, category, employee, onClose }: { open: bool
               <Field label="Department">
                 <select value={form.departmentId} onChange={(e) => set({ departmentId: e.target.value })}><option value="">None</option>{choices(departments.data, form.departmentId)}</select>
               </Field>
-              {!employee && <SiteField value={form.siteId} onChange={(siteId) => set({ siteId })} sites={addTo} />}
-              <Field label="Joining date"><input type="date" value={form.joiningDate} onChange={(e) => set({ joiningDate: e.target.value })} /></Field>
+              {!employee && <SiteField needed value={form.siteId} onChange={(siteId) => set({ siteId })} sites={addTo} />}
+              <Field label="Joining date" needed><input type="date" value={form.joiningDate} onChange={(e) => set({ joiningDate: e.target.value })} /></Field>
               <Field label="Employee number" hint={employee ? undefined : 'Leave empty for the next number'}>
                 <CodeInput maxLength={20} value={form.number} onChange={(v) => set({ number: v.toUpperCase() })} suggestion={employee ? undefined : next.data?.number} />
               </Field>
@@ -110,7 +110,9 @@ export function EmployeeForm({ open, category, employee, onClose }: { open: bool
               </FormGrid>
             </FormSection>
           )}
-          <Field label="Notes"><textarea rows={2} aria-label={`Notes about this ${CATEGORY_LABELS[category].toLowerCase()} record`} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
+          <FormSection title="Notes">
+            <Field label="Notes"><textarea rows={2} aria-label={`Notes about this ${CATEGORY_LABELS[category].toLowerCase()} record`} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
+          </FormSection>
         </>
       )}
     </FormDialog>

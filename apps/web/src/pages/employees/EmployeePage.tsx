@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, ErrorText, Field, FormDialog, FormGrid, PageHeader, Segmented } from '@/components/ui';
+import { Badge, ErrorText, Field, FormDialog, FormGrid, Initials, PageHeader, Segmented } from '@/components/ui';
 import { api, del, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirmDelete } from '@/lib/confirm';
@@ -61,11 +61,9 @@ export function EmployeePage() {
     <div className="report-page person">
       <Link to={list} className="back-link no-print"><Icon name="ArrowLeft" size={16} />{CATEGORY_LABELS[e.category]}</Link>
       <div className="person-head">
-        {e.photo && <Photo id={e.id} photo={e.photo} name={e.name} />}
-        <PageHeader title={e.name} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name} <Badge tone={status.tone}>{status.text}</Badge></>} actions={
+        {e.photo ? <Photo id={e.id} photo={e.photo} name={e.name} /> : <Initials name={e.name} big />}
+        <PageHeader title={e.name} wideTitle badge={<Badge tone={status.tone}>{status.text}</Badge>} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name}</>} actions={
         <>
-          <ExportButtons name={`${e.number} ${e.name}`} />
-          {me && maySeeRules(me) && <Link className="btn" to={`/which-rule?person=${e.id}`}><Icon name="Scale" size={16} />Rules</Link>}
           {mayMove && <button type="button" className="btn" onClick={() => setMoving(true)}><Icon name="ArrowRightLeft" size={16} />Move</button>}
           {e.mayChange && !e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'leave', lastDay: fmt.today(), reason: '' })}>Left work</button>}
           {e.mayChange && e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'back', fromDate: fmt.today(), siteId: openTo.find((s) => s.id === e.site.id)?.id ?? openTo[0]?.id ?? '' })}>Came back</button>}
@@ -81,21 +79,29 @@ export function EmployeePage() {
           <span>{e.moving.status === 'pending' ? 'A move waits for approval' : 'Moves'}: {e.moving.to}, from {fmt.date(e.moving.startDate)}. <Link className="no-print" to={`/employees/transfers?q=${encodeURIComponent(e.number)}`}>See the transfer</Link></span>
         </p>
       )}
-      <div className="person-tabs no-print"><Segmented label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, { value: 'history', label: 'History' }]} /></div>
+      <div className="tab-row no-print">
+        <div className="person-tabs"><Segmented label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, { value: 'history', label: 'History' }]} /></div>
+        <div className="tools">
+          {me && maySeeRules(me) && <Link className="btn ghost" to={`/which-rule?person=${e.id}`}><Icon name="Scale" size={16} />Rules</Link>}
+          <ExportButtons name={`${e.number} ${e.name}`} />
+        </div>
+      </div>
 
       {tab === 'history' ? <History id={e.id} /> : <>
       <div className="person-grid">
-        <section>
+        <div className="column">
+          <section className="panel">
           <div className="section-row"><h2>Details</h2>{e.mayChange && <PhotoButtons employee={e} />}</div>
           {facts([
             ["Father's name", e.fatherName], ['CNIC', formatCnic(e.cnic)], ['Mobile', e.phone], ['Address', e.address], ['Designation', e.designation.name], ['Department', e.department?.name],
             ['Joined', fmt.date(e.joiningDate)], ...(e.leavingDate ? [['Last day', fmt.date(e.leavingDate)], ['Reason for leaving', e.leavingReason]] as [string, ReactNode][] : []), ...(e.notes ? [['Notes', e.notes]] as [string, ReactNode][] : []),
           ])}
+          </section>
           {e.documents && <Documents employee={e} documents={e.documents} />}
-        </section>
-        <div>
+        </div>
+        <div className="column">
           {e.seesPay && (
-            <section>
+            <section className="panel">
               <div className="section-row">
                 <h2>{label}</h2>
                 {e.maySetPay && e.status !== 'left' && (
@@ -117,7 +123,7 @@ export function EmployeePage() {
               {facts([['Paid by', e.paymentMethod?.name], ['Bank or wallet', e.bankName], ['Account title', e.accountTitle], ['Account number', e.accountNumber]])}
             </section>
           )}
-          <section>
+          <section className="panel">
             <h2>Sites</h2>
             <div className="table-wrap"><table className="grid">
               <thead><tr><th>Site</th><th>From</th><th>To</th></tr></thead>
@@ -138,17 +144,17 @@ export function EmployeePage() {
         {box && (
           <FormGrid cols={2}>
             {box.kind === 'pay' && <>
-              <Field label={`New ${label.toLowerCase()} (${fmt.symbol})`}><input className="num-input" inputMode="decimal" value={box.amount} onChange={(x) => setBox({ ...box, amount: x.target.value })} /></Field>
-              <Field label="Starts on"><input type="date" value={box.fromDate} onChange={(x) => setBox({ ...box, fromDate: x.target.value })} /></Field>
-              <Field label="Reason" span="full"><input value={box.reason} onChange={(x) => setBox({ ...box, reason: x.target.value })} /></Field>
+              <Field label={`New ${label.toLowerCase()} (${fmt.symbol})`} needed><input className="num-input" inputMode="decimal" value={box.amount} onChange={(x) => setBox({ ...box, amount: x.target.value })} /></Field>
+              <Field label="Starts on" needed><input type="date" value={box.fromDate} onChange={(x) => setBox({ ...box, fromDate: x.target.value })} /></Field>
+              <Field label="Reason" span="full" needed={!!e.payHistory?.length}><input value={box.reason} onChange={(x) => setBox({ ...box, reason: x.target.value })} /></Field>
             </>}
             {box.kind === 'leave' && <>
-              <Field label="Last day of work"><input type="date" value={box.lastDay} onChange={(x) => setBox({ ...box, lastDay: x.target.value })} /></Field>
+              <Field label="Last day of work" needed><input type="date" value={box.lastDay} onChange={(x) => setBox({ ...box, lastDay: x.target.value })} /></Field>
               <Field label="Reason"><input value={box.reason} onChange={(x) => setBox({ ...box, reason: x.target.value })} /></Field>
             </>}
             {box.kind === 'back' && <>
-              <Field label="First day back"><input type="date" value={box.fromDate} onChange={(x) => setBox({ ...box, fromDate: x.target.value })} /></Field>
-              <Field label="Site"><select value={box.siteId} onChange={(x) => setBox({ ...box, siteId: x.target.value })}>{!openTo.length && <option value="">No open site</option>}{openTo.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+              <Field label="First day back" needed><input type="date" value={box.fromDate} onChange={(x) => setBox({ ...box, fromDate: x.target.value })} /></Field>
+              <Field label="Site" needed><select value={box.siteId} onChange={(x) => setBox({ ...box, siteId: x.target.value })}>{!openTo.length && <option value="">No open site</option>}{openTo.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
             </>}
           </FormGrid>
         )}

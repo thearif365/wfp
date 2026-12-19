@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, ListHeader, TableState } from '@/components/ui';
+import { Badge, Initials, ListHeader, Pager, TableState } from '@/components/ui';
 import { get } from '@/lib/api';
 import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type EmployeePage, type EmployeeRow } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
@@ -77,31 +77,31 @@ export function EmployeesPage({ category }: { category: EmployeeCategory }) {
         tools={<>
           <ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />
           {mayAdd && <Link className="btn" to={`/employees/import/${category}`}><Icon name="Sheet" size={16} />Add from Excel</Link>}
+        </>}
+        filters={<>
+          <select aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value as Status })}>
+            <option value="working">Working now</option><option value="left">Left</option><option value="all">Working and left</option>
+          </select>
+          {!scoped && projects.length > 1 && (
+            <select aria-label="Project" value={f.projectId} onChange={(e) => set({ projectId: e.target.value, siteId: '' })}>
+              <option value="">All projects</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          {!scoped && (sites.data?.length ?? 0) > 1 && (
+            <select aria-label="Site" value={f.siteId} onChange={(e) => set({ siteId: e.target.value })}>
+              <option value="">All sites</option>{sitesShown.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          <select aria-label="Designation" value={f.designationId} onChange={(e) => set({ designationId: e.target.value })}>
+            <option value="">All designations</option>{designations.data?.filter(fits).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <select aria-label="Department" value={f.departmentId} onChange={(e) => set({ departmentId: e.target.value })}>
+            <option value="">All departments</option>{departments.data?.filter((l) => l.isActive).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
         </>} />
       <PrintHead title={words.title} details={[
         f.status === 'left' ? 'People who left' : f.status === 'all' ? 'Working and left' : false, scoped ? nameOf(sites.data, scoped) : nameOf(sites.data, f.siteId) ?? nameOf(projects, f.projectId),
         nameOf(designations.data, f.designationId), nameOf(departments.data, f.departmentId), q && `Filter: ${q}`, !all && pages > 1 && `page ${page} of ${pages}`]} />
-      <div className="filters no-print">
-        <select aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value as Status })}>
-          <option value="working">Working now</option><option value="left">Left</option><option value="all">Working and left</option>
-        </select>
-        {!scoped && projects.length > 1 && (
-          <select aria-label="Project" value={f.projectId} onChange={(e) => set({ projectId: e.target.value, siteId: '' })}>
-            <option value="">All projects</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        )}
-        {!scoped && (sites.data?.length ?? 0) > 1 && (
-          <select aria-label="Site" value={f.siteId} onChange={(e) => set({ siteId: e.target.value })}>
-            <option value="">All sites</option>{sitesShown.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        )}
-        <select aria-label="Designation" value={f.designationId} onChange={(e) => set({ designationId: e.target.value })}>
-          <option value="">All designations</option>{designations.data?.filter(fits).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        <select aria-label="Department" value={f.departmentId} onChange={(e) => set({ departmentId: e.target.value })}>
-          <option value="">All departments</option>{departments.data?.filter((l) => l.isActive).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      </div>
 
       <div className="table-wrap table-scroll people">
         <table className="grid phone-cards phone-list">
@@ -109,7 +109,7 @@ export function EmployeesPage({ category }: { category: EmployeeCategory }) {
           <tbody>
             {rows.map((e) => (
               <tr key={e.id} className="clickable" tabIndex={0} onClick={() => navigate(`/employees/person/${e.id}`)} onKeyDown={(k) => k.key === 'Enter' && navigate(`/employees/person/${e.id}`)}>
-                <td className="card-title"><div className="cell-main">{e.name}</div><div className="cell-sub"><span className="code">{e.number}</span>{e.fatherName && ` · ${e.fatherName}`}</div></td>
+                <td className="card-title who"><Initials name={e.name} /><div className="cell-main">{e.name}</div><div className="cell-sub"><span className="code">{e.number}</span>{e.fatherName && ` · ${e.fatherName}`}</div></td>
                 <td data-label="Designation">{e.designation.name}{e.department && <div className="cell-sub">{e.department.name}</div>}</td>
                 <td data-label="CNIC" className="nowrap">{formatCnic(e.cnic) || <span className="muted">-</span>}</td>
                 <td data-label="Mobile" className="nowrap">{e.phone ?? <span className="muted">-</span>}</td>
@@ -124,13 +124,7 @@ export function EmployeesPage({ category }: { category: EmployeeCategory }) {
         <TableState loading={data.isLoading || sites.isLoading} error={data.error ?? sites.error} empty={!!d && !d.rows.length}
           emptyText={filtered ? 'Nobody matches.' : mayAdd ? words.empty : 'Nobody here yet.'} emptyAdd={!filtered && mayAdd ? words.add : undefined} />
       </div>
-      {d && d.total > 0 && (
-        <p className="table-note no-print">
-          {d.total.toLocaleString('en')} {d.total === 1 ? 'person' : 'people'}{!all && pages > 1 && ` · page ${page} of ${pages} `}
-          {!all && page > 1 && <button type="button" className="link" onClick={() => setPage(page - 1)}>Previous</button>}{' '}
-          {!all && page < pages && <button type="button" className="link" onClick={() => setPage(page + 1)}>Next</button>}
-        </p>
-      )}
+      {d && d.total > 0 && <Pager total={d.total} one="person" many="people" page={page} pages={all ? 1 : pages} onPage={setPage} />}
       <EmployeeForm open={adding} category={category} onClose={() => setAdding(false)} />
     </div>
   );

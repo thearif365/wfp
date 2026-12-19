@@ -13,6 +13,7 @@ import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-700.css';
 import './styles.css';
+import './design.css';
 
 applyRememberedTheme(); // no colour flash before the user's own theme loads
 applyRememberedView();

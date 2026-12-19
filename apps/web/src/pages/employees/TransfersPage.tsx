@@ -3,7 +3,7 @@ import { TRANSFER_STATUSES, type TransferStatus } from '@wfp/shared';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, ErrorText, Field, FormDialog, ListHeader, TableState } from '@/components/ui';
+import { Badge, ErrorText, Field, FormDialog, Initials, ListHeader, Pager, TableState } from '@/components/ui';
 import { get, post } from '@/lib/api';
 import { askConfirm } from '@/lib/confirm';
 import { transferWords, TRANSFERS, useEmployeeSites, type TransferPage, type TransferRow } from '@/lib/employees';
@@ -73,20 +73,20 @@ export function TransfersPage() {
   return (
     <div className="report-page">
       <ListHeader title="Site Transfers" subtitle="People moving from one site to another." search={typed} onSearch={setTyped} onAdd={mayAdd ? () => setAdding(true) : undefined} addLabel="New transfer"
-        tools={<ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />} />
-      <PrintHead title="Site Transfers" details={[SHOW[status], siteName, q && `Filter: ${q}`, !all && pages > 1 && `page ${page} of ${pages}`]} />
-      <div className="filters no-print">
-        <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value as Status); setPage(1); }}>
-          {(['all', ...TRANSFER_STATUSES] as const).map((s) => <option key={s} value={s}>{SHOW[s]}</option>)}
-        </select>
-        {!scoped && (sites.data?.length ?? 0) > 1 && (
-          <select aria-label="Site" value={siteId} onChange={(e) => { setSiteId(e.target.value); setPage(1); }}>
-            <option value="">All sites</option>{sites.data!.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        tools={<ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />}
+        filters={<>
+          <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value as Status); setPage(1); }}>
+            {(['all', ...TRANSFER_STATUSES] as const).map((s) => <option key={s} value={s}>{SHOW[s]}</option>)}
           </select>
-        )}
-        {ready.length > 1 && <button type="button" className="btn" onClick={() => setPicked(chosen.length === ready.length ? [] : ready.map((t) => t.id))}>{chosen.length === ready.length ? 'Pick none' : 'Pick all waiting'}</button>}
-        {chosen.length > 0 && <button type="button" className="btn primary" disabled={act.isPending} onClick={() => void approve(chosen)}>Approve {chosen.length} picked</button>}
-      </div>
+          {!scoped && (sites.data?.length ?? 0) > 1 && (
+            <select aria-label="Site" value={siteId} onChange={(e) => { setSiteId(e.target.value); setPage(1); }}>
+              <option value="">All sites</option>{sites.data!.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          {ready.length > 1 && <button type="button" className="btn" onClick={() => setPicked(chosen.length === ready.length ? [] : ready.map((t) => t.id))}>{chosen.length === ready.length ? 'Pick none' : 'Pick all waiting'}</button>}
+          {chosen.length > 0 && <button type="button" className="btn primary" disabled={act.isPending} onClick={() => void approve(chosen)}>Approve {chosen.length} picked</button>}
+        </>} />
+      <PrintHead title="Site Transfers" details={[SHOW[status], siteName, q && `Filter: ${q}`, !all && pages > 1 && `page ${page} of ${pages}`]} />
       {!noteFor && <ErrorText error={act.error} />}
 
       <div className="table-wrap table-scroll">
@@ -98,7 +98,7 @@ export function TransfersPage() {
               return (
                 <tr key={t.id}>
                   {ready.length > 1 && <td className="no-print pick">{ready.includes(t) && <input type="checkbox" aria-label={`Pick ${t.employee.name}`} checked={picked.includes(t.id)} onChange={() => setPicked((x) => (x.includes(t.id) ? x.filter((i) => i !== t.id) : [...x, t.id]))} />}</td>}
-                  <td className="card-title"><Link className="cell-main" to={`/employees/person/${t.employee.id}`}>{t.employee.name}</Link><div className="cell-sub"><span className="code">{t.employee.number}</span>{t.number && ` · ${t.number}`}</div></td>
+                  <td className="card-title who"><Initials name={t.employee.name} /><Link className="cell-main" to={`/employees/person/${t.employee.id}`}>{t.employee.name}</Link><div className="cell-sub"><span className="code">{t.employee.number}</span>{t.number && <> · <span className="code">{t.number}</span></>}</div></td>
                   <td data-label="From">{t.from}</td><td data-label="To">{t.to}</td>
                   <td data-label="First day" className="nowrap">{fmt.date(t.startDate)}</td>
                   <td data-label="Reason">{t.reason}</td>
@@ -119,13 +119,7 @@ export function TransfersPage() {
         <TableState loading={data.isLoading || sites.isLoading} error={data.error ?? sites.error} empty={!!d && !d.rows.length}
           emptyText={q || siteId || scoped || status !== 'all' ? 'No transfers match.' : 'No transfers yet.'} emptyAdd={!q && !siteId && status === 'all' && mayAdd ? 'New transfer' : undefined} />
       </div>
-      {d && d.total > 0 && (
-        <p className="table-note no-print">
-          {d.total.toLocaleString('en')} {d.total === 1 ? 'transfer' : 'transfers'}{!all && pages > 1 && ` · page ${page} of ${pages} `}
-          {!all && page > 1 && <button type="button" className="link" onClick={() => setPage(page - 1)}>Previous</button>}{' '}
-          {!all && page < pages && <button type="button" className="link" onClick={() => setPage(page + 1)}>Next</button>}
-        </p>
-      )}
+      {d && d.total > 0 && <Pager total={d.total} one="transfer" many="transfers" page={page} pages={all ? 1 : pages} onPage={setPage} />}
 
       <TransferForm open={adding} onClose={() => setAdding(false)} />
       <FormDialog open={!!noteFor} onClose={() => { setNoteFor(null); act.reset(); }} title={noteFor?.kind === 'cancel' ? 'Cancel the transfer' : 'Refuse the transfer'} subtitle={noteFor?.what}

@@ -12,14 +12,17 @@ import { Icon } from './Icon';
  *    is the same height; labels sit on top, hints below (they never push a neighbour's control down).
  *  - Wide things (textareas, tables, choice lists) use <Field span="full"> or <FormSection>.
  *  - On/off values are <Toggle> inside a <Field>, so they line up with inputs.
- *  - Pages start with <PageHeader> (or <ListHeader> for lists).
+ *  - Pages start with <PageHeader> (or <ListHeader> for lists, with `filters`: search and filters in one line above the table).
+ *  - A box the server insists on gets `needed` (only a mark, never a check). Long forms: <FormDialog size="lg" parts> with <FormSection>s.
+ *  - A record's own page: cards with className="panel". Under a list in pages: <Pager>. The look is in design.css.
  */
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+/** `badge` stands beside the title. `wideTitle`: the text gives way (wraps) before the buttons move to a line of their own. */
+export function PageHeader({ title, subtitle, actions, badge, wideTitle }: { title: string; subtitle?: ReactNode; actions?: ReactNode; badge?: ReactNode; wideTitle?: boolean }) {
   return (
-    <div className="page-header">
+    <div className={`page-header${wideTitle ? ' wide-title' : ''}`}>
       <div>
-        <h1>{title}</h1>
+        {badge ? <div className="title-row"><h1>{title}</h1>{badge}</div> : <h1>{title}</h1>}
         {subtitle && <p className="subtitle">{subtitle}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
@@ -46,11 +49,11 @@ export function FormGrid({ cols = 2, children }: { cols?: 1 | 2 | 3 | 4; childre
 }
 
 /** A labelled control. span: how many grid columns it takes ("full" = whole row). */
-export function Field({ label, hint, error, span, children }: { label: string; hint?: string; error?: string; span?: 2 | 3 | 'full'; children: ReactNode }) {
+export function Field({ label, hint, error, span, needed, children }: { label: string; hint?: string; error?: string; span?: 2 | 3 | 'full'; needed?: boolean; children: ReactNode }) {
   const style = span ? { gridColumn: span === 'full' ? '1 / -1' : `span ${span}` } : undefined;
   return (
     <label className="field" style={style}>
-      <span className="field-label">{label}</span>
+      <span className={`field-label${needed ? ' needed' : ''}`}>{label}</span>
       {children}
       {error ? <span className="field-error">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null}
     </label>
@@ -123,11 +126,13 @@ export function OkText({ children }: { children: ReactNode }) {
  * Saving twice while the first save is running does nothing. After a save closes the dialog, a short
  * message says so (`doneText`; default "Saved." for a Save button, nothing for other buttons; false = none).
  */
-export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, error, children, size = 'md', extraButtons, submitLabel = 'Save', doneText, readOnly }: {
+export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, error, children, size = 'md', extraButtons, submitLabel = 'Save', doneText, readOnly, parts }: {
   title: string; subtitle?: ReactNode; open: boolean; onClose: () => void; onSubmit: () => void; busy?: boolean; error?: unknown;
   children: ReactNode; size?: 'md' | 'lg' | 'xl'; extraButtons?: ReactNode; submitLabel?: string; doneText?: string | false;
   /** Only to look at: Close instead of Cancel and Save. */
   readOnly?: boolean;
+  /** A long form: each FormSection shows its heading at the left and its boxes at the right. */
+  parts?: boolean;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const dirty = useRef(false);
@@ -173,7 +178,7 @@ export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, err
   const pressed = (e: MouseEvent) => { if ((e.target as Element).closest('.toggle, .segmented button, .choice')) typed(); };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
-      <form ref={ref} className={`dialog ${size}`} onSubmit={submit} onInput={typed} onChange={typed} onClick={readOnly ? undefined : pressed} role="dialog" aria-label={title}>
+      <form ref={ref} className={`dialog ${size}${parts ? ' parts' : ''}`} onSubmit={submit} onInput={typed} onChange={typed} onClick={readOnly ? undefined : pressed} role="dialog" aria-label={title}>
         <header className="dialog-head">
           <div>
             <h2>{title}</h2>
@@ -202,10 +207,12 @@ export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, err
  * Keyboard: Alt+N adds. (The universal search at the top of the page searches everything.)
  * Reached with ?add=1 (the Create menu), it opens the Add form once the page's data has loaded.
  */
-export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel = 'Add', tools }: {
+export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel = 'Add', tools, filters }: {
   title: string; subtitle?: ReactNode; search: string; onSearch: (s: string) => void; onAdd?: () => void; addLabel?: string;
   /** Print and export buttons (<ExportButtons>), between the filter and Add. */
   tools?: ReactNode;
+  /** The page's own filter boxes: they and the search then share one line above the table, under the title and its buttons. */
+  filters?: ReactNode;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.altKey && e.key.toLowerCase() === 'n' && onAdd) { e.preventDefault(); onAdd(); } };
@@ -213,17 +220,23 @@ export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel 
     return () => window.removeEventListener('keydown', onKey);
   }, [onAdd]);
   useAddParam(onAdd);
+  const box = (
+    <span className="filter">
+      <Icon name="Search" size={16} />
+      <input placeholder="Filter this list" value={search} onChange={(e) => onSearch(e.target.value)} />
+    </span>
+  );
   return (
-    <PageHeader title={title} subtitle={subtitle} actions={
-      <>
-        <span className="filter">
-          <Icon name="Search" size={16} />
-          <input placeholder="Filter this list" value={search} onChange={(e) => onSearch(e.target.value)} />
-        </span>
-        {tools}
-        {onAdd && <button type="button" className="btn primary" onClick={onAdd} title="Alt+N"><Icon name="Plus" size={16} />{addLabel}</button>}
-      </>
-    } />
+    <>
+      <PageHeader title={title} subtitle={subtitle} wideTitle={!!filters} actions={
+        <>
+          {!filters && box}
+          {tools}
+          {onAdd && <button type="button" className="btn primary" onClick={onAdd} title="Alt+N"><Icon name="Plus" size={16} />{addLabel}</button>}
+        </>
+      } />
+      {filters && <div className="list-bar no-print">{box}{filters}</div>}
+    </>
   );
 }
 
@@ -235,7 +248,7 @@ export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel 
 export function TableState({ loading, error, empty, emptyText = 'Nothing here yet.', emptyAdd, emptyLink }: {
   loading?: boolean; error?: unknown; empty?: boolean; emptyText?: string; emptyAdd?: string; emptyLink?: { label: string; to: string };
 }) {
-  if (loading) return <p className="table-note">Loading…</p>;
+  if (loading) return <p className="table-note loading">Loading…</p>;
   if (error) return <ErrorText error={error} />;
   if (!empty) return null;
   return (
@@ -252,11 +265,30 @@ function EmptyAdd({ label }: { label: string }) {
   return <button type="button" className="btn primary" onClick={() => { params.set('add', '1'); setParams(params, { replace: true }); }}><Icon name="Plus" size={16} />{label}</button>;
 }
 
+/** Under a list: how many there are, and the buttons to the other pages. `pages` = 1 when everything is on the screen. */
+export function Pager({ total, one, many, page, pages, onPage }: { total: number; one: string; many: string; page: number; pages: number; onPage: (p: number) => void }) {
+  return (
+    <div className="pager no-print">
+      <span>{total.toLocaleString('en')} {total === 1 ? one : many}{pages > 1 && ` · page ${page} of ${pages}`}</span>
+      {pages > 1 && (
+        <span className="pager-buttons">
+          <button type="button" className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+          <button type="button" className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
+
 /** Initials in a circle (sidebar user menu). */
 export function Avatar({ name }: { name: string }) {
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-  return <span className="avatar">{initials || '?'}</span>;
+  return <span className="avatar">{initialsOf(name)}</span>;
 }
+
+/** Initials beside a name, on the screen only: first in a <td className="who">, or `big` on a person's page without a photo. */
+export const Initials = ({ name, big }: { name: string; big?: boolean }) => <span className={`initials no-print${big ? ' big' : ''}`} aria-hidden="true">{initialsOf(name)}</span>;
 
 /**
  * Opens a page's Add form when the URL has ?add=1 (the Create menu). Waits until nothing is loading, so the form's

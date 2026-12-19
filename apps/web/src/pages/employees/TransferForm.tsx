@@ -56,7 +56,7 @@ export function TransferForm({ open, person, onClose }: { open: boolean; person?
       submitLabel={asks && !approve ? 'Send for approval' : 'Move'} doneText={asks && !approve ? 'Sent for approval.' : 'Saved.'}>
       {!person && (
         <FormGrid cols={2}>
-          <Field label="From site">
+          <Field label="From site" needed>
             <select value={f.from} onChange={(e) => { set({ from: e.target.value, to: e.target.value === f.to ? '' : f.to }); setChosen([]); }}>
               <option value="">Pick a site</option>{leaveFrom.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
@@ -78,13 +78,13 @@ export function TransferForm({ open, person, onClose }: { open: boolean; person?
         </fieldset>
       )}
       <FormGrid cols={2}>
-        <Field label="New site">
+        <Field label="New site" needed>
           <select value={f.to} onChange={(e) => set({ to: e.target.value })}>
             <option value="">Pick a site</option>{all.filter((s) => s.mayAdd && s.id !== f.from).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
-        <Field label="First day at the new site"><input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
-        <Field label="Reason" span="full"><input value={f.reason} maxLength={250} onChange={(e) => set({ reason: e.target.value })} /></Field>
+        <Field label="First day at the new site" needed><input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
+        <Field label="Reason" span="full" needed><input value={f.reason} maxLength={250} onChange={(e) => set({ reason: e.target.value })} /></Field>
       </FormGrid>
       {mayApprove && <Toggle checked={f.approve} onChange={(v) => set({ approve: v })} text="Approve it now" />}
       {to && !asks && <p className="muted small">No approval is needed for this move.</p>}
