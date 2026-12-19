@@ -27,6 +27,9 @@ pnpm db:test:prepare   # the same for the test database
 pnpm dev               # http://localhost:5283 (API on port 4320)
 ```
 
+If the platform owner loses both their phone and their recovery codes, run `pnpm phone-code:off <User ID>` on the server.
+Phone codes are locked with `JWT_SECRET`: after changing it, people use a recovery code or have the phone code switched off, then set it up again.
+
 Sign in with `SEED_PLATFORM_LOGIN`, or with `demo.admin`, `demo.hr`, `demo.manager` or `demo.keeper1` and your demo password.
 
 ## Checks

@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
-import type { UserRole } from '@wfp/shared';
+import { phoneCodeRequired, type UserRole } from '@wfp/shared';
 import { env } from '../config/env';
 import { setContext, withContext, type DbCtx } from '../db/prisma';
 import { AppError, forbidden } from '../utils/errors';
@@ -33,13 +33,16 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
 
     const found = await withContext({ userId: payload.sub }, async (tx) => {
       const user = await tx.user.findUnique({ where: { id: payload.sub } });
-      if (!user?.tenantId) return { user, company: null };
+      if (!user?.tenantId) return { user, company: null, mustSetUp: false };
       await setContext(tx, { userId: user.id, tenantId: user.tenantId });
-      return { user, company: await tx.company.findUnique({ where: { id: user.tenantId } }) };
+      // The company may ask for a phone code: until it is set up, only the person's own account pages answer.
+      const rule = user.totpEnabledAt ? null : await tx.companySetting.findUnique({ where: { tenantId_key: { tenantId: user.tenantId, key: 'phoneCode' } } });
+      return { user, company: await tx.company.findUnique({ where: { id: user.tenantId } }), mustSetUp: phoneCodeRequired(user.role, rule?.value) };
     });
-    const { user, company } = found;
+    const { user, company, mustSetUp } = found;
     if (!user || !user.isActive || user.tokenVersion !== payload.tv) throw signedOut();
     if (company && company.status !== 'active') throw new AppError(403, 'company_suspended', 'Your company account is suspended. Please contact the platform owner.');
+    if (mustSetUp && !req.originalUrl.startsWith('/api/v1/auth/')) throw new AppError(403, 'phone_code_setup', 'Your company asks for a phone code at sign-in. Set it up first.');
 
     req.ctx = {
       userId: user.id,

@@ -2,7 +2,8 @@ import argon2 from 'argon2';
 import { COMPANY_SETTINGS, PLATFORM_ASSIGNED_SETTINGS, passwordProblem, permissionsFor, withCoreModules } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
-import { audit } from '../../services/audit';
+import { audit, OWN_ACCOUNT_ACTIONS } from '../../services/audit';
+import { PHONE_CODE_OFF } from '../auth/phone-code.service';
 import { cleanSettings, getSettings, saveCompanySettings, signInRules } from '../../services/settings';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { checkNewLoginId } from '../platform/platform.service';
@@ -59,8 +60,9 @@ export interface UserInput {
   access: { siteId: string; permissions: string[] }[];
 }
 
-const publicUser = (u: { id: string; loginId: string; name: string; role: string; isActive: boolean; newSites: boolean; lastLoginAt: Date | null; lockedUntil: Date | null; siteAccess?: { siteId: string; permissions: string[] }[] }) => ({
+const publicUser = (u: { id: string; loginId: string; name: string; role: string; isActive: boolean; newSites: boolean; lastLoginAt: Date | null; lockedUntil: Date | null; totpEnabledAt: Date | null; siteAccess?: { siteId: string; permissions: string[] }[] }) => ({
   id: u.id, loginId: u.loginId, name: u.name, role: u.role, isActive: u.isActive, newSites: u.newSites, lastLoginAt: u.lastLoginAt,
+  phoneCode: !!u.totpEnabledAt,
   locked: !!u.lockedUntil && u.lockedUntil > new Date(),
   access: (u.siteAccess ?? []).map((a) => ({ siteId: a.siteId, permissions: a.permissions })),
 });
@@ -146,13 +148,23 @@ export async function updateUser(tx: Tx, ctx: AuthCtx, id: string, input: UserIn
   return after;
 }
 
+/** Switches off a person's phone code (lost phone and recovery codes). They are signed out and sign in with the password alone. */
+export async function userPhoneCodeOff(tx: Tx, ctx: AuthCtx, id: string) {
+  const user = await tx.user.findFirst({ where: { id, tenantId: ctx.tenantId! } });
+  if (!user) throw notFound('User');
+  if (id === ctx.userId) throw badRequest('Switch your own phone code off on My profile.');
+  if (!user.totpEnabledAt) throw badRequest('Their phone code is already off.');
+  await tx.user.update({ where: { id }, data: { ...PHONE_CODE_OFF, tokenVersion: { increment: 1 } } });
+  await audit(tx, ctx, { action: 'phone_code_off', entity: 'user', recordId: id });
+}
+
 /** Deletes a user who has never entered anything. Anyone who has must be switched off instead (keeps the history readable). */
 export async function deleteUser(tx: Tx, ctx: AuthCtx, id: string) {
   const existing = await tx.user.findFirst({ where: { id, tenantId: ctx.tenantId! }, include: { siteAccess: true } });
   if (!existing) throw notFound('User');
   if (id === ctx.userId) throw badRequest('You cannot delete yourself.');
   if (existing.role === 'company_owner') await keepAnOwner(tx, ctx, id);
-  const work = await tx.auditLog.count({ where: { userId: id, action: { notIn: ['login', 'logout', 'login_failed', 'password'] } } });
+  const work = await tx.auditLog.count({ where: { userId: id, action: { notIn: OWN_ACCOUNT_ACTIONS } } });
   if (work) throw inUse('This user has already entered data, so they cannot be deleted. Switch them off instead.');
   if (await tx.sitePerson.count({ where: { userId: id } })) throw inUse('This user is named as running a site, so they cannot be deleted. Switch them off instead.');
   await tx.user.delete({ where: { id } });

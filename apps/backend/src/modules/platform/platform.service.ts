@@ -2,7 +2,8 @@ import argon2 from 'argon2';
 import { withCoreModules, MODULE_KEYS, THEME_TOKEN_KEYS, THEME_OPTIONAL_TOKEN_KEYS, normalizeLoginId, passwordProblem, LOGIN_ID_PATTERN } from '@wfp/shared';
 import { setContext, type Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
-import { audit } from '../../services/audit';
+import { audit, OWN_ACCOUNT_ACTIONS } from '../../services/audit';
+import { PHONE_CODE_OFF } from '../auth/phone-code.service';
 import { provisionCompany } from '../../services/company-setup';
 import { cleanSettings, getPlatformSettings, getSettings, saveCompanySettings, signInRules } from '../../services/settings';
 import { AppError, badRequest, inUse, notFound } from '../../utils/errors';
@@ -118,7 +119,7 @@ export async function deleteCompany(tx: Tx, ctx: AuthCtx, id: string) {
   await asCompany(tx, ctx, id);
   const companyUsers = (await tx.user.findMany({ where: { tenantId: id }, select: { id: true } })).map((u) => u.id);
   const work = await tx.auditLog.count({
-    where: { tenantId: id, userId: { in: companyUsers }, action: { notIn: ['login', 'logout', 'login_failed', 'password'] } },
+    where: { tenantId: id, userId: { in: companyUsers }, action: { notIn: OWN_ACCOUNT_ACTIONS } },
   });
   if (work > 0) throw inUse('People have already entered data in this company, so it cannot be deleted. Suspend it instead.');
   await tx.numberSequence.deleteMany({ where: { tenantId: id } });
@@ -127,8 +128,8 @@ export async function deleteCompany(tx: Tx, ctx: AuthCtx, id: string) {
   await audit(tx, ctx, { action: 'delete', entity: 'company', recordId: id, before: company });
 }
 
-/** Sets a new password for the company's first owner (when they forgot it). Also unlocks the account. */
-export async function resetOwnerPassword(tx: Tx, ctx: AuthCtx, id: string, password: string) {
+/** Sets a new password for the company's first owner (when they forgot it). Also unlocks the account, and on request switches off the phone code (lost phone). */
+export async function resetOwnerPassword(tx: Tx, ctx: AuthCtx, id: string, password: string, phoneCodeOff = false) {
   const owner = await tx.user.findFirst({ where: { tenantId: id, role: 'company_owner' }, orderBy: { createdAt: 'asc' } });
   if (!owner) throw notFound('Super Administrator');
   await asCompany(tx, ctx, id);
@@ -136,9 +137,9 @@ export async function resetOwnerPassword(tx: Tx, ctx: AuthCtx, id: string, passw
   if (problem) throw badRequest(problem);
   await tx.user.update({
     where: { id: owner.id },
-    data: { passwordHash: await argon2.hash(password), failedLogins: 0, lockedUntil: null, isActive: true, tokenVersion: { increment: 1 } },
+    data: { passwordHash: await argon2.hash(password), failedLogins: 0, lockedUntil: null, isActive: true, tokenVersion: { increment: 1 }, ...(phoneCodeOff ? PHONE_CODE_OFF : {}) },
   });
-  await audit(tx, { ...ctx, tenantId: id }, { action: 'password_reset', entity: 'user', recordId: owner.id });
+  await audit(tx, { ...ctx, tenantId: id }, { action: 'password_reset', entity: 'user', recordId: owner.id, after: { phoneCodeOff } });
   await asPlatform(tx, ctx);
   return { loginId: owner.loginId };
 }

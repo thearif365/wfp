@@ -10,6 +10,8 @@ export const setToken = (t: string | null) => (t ? store()?.setItem(TOKEN_KEY, t
 
 /** Fired when the API says the session is over (signed out elsewhere, switched off, expired). */
 export const SIGNED_OUT_EVENT = 'wfp:signed-out';
+/** Fired when the company has started to ask for a phone code and this person has none yet. */
+export const PHONE_CODE_EVENT = 'wfp:phone-code';
 
 /**
  * The same change sent again while the first is still on its way (a double click, Enter and Ctrl+S together)
@@ -39,6 +41,7 @@ async function send<T>(path: string, init: RequestInit & { json?: unknown }): Pr
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token) { setToken(null); window.dispatchEvent(new Event(SIGNED_OUT_EVENT)); }
+    if (body?.error?.code === 'phone_code_setup') window.dispatchEvent(new Event(PHONE_CODE_EVENT));
     throw new ApiError(res.status, body?.error?.code ?? 'error', body?.error?.message ?? 'Something went wrong. Please try again.', body?.error?.details);
   }
   return body as T;

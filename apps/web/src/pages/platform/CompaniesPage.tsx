@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CodeInput } from '@/components/CodeInput';
 import { initialsCode, loginIdFor } from '@/lib/codes';
 import { SettingsFields } from '@/components/SettingsFields';
-import { Badge, ChoiceGrid, Field, FormDialog, FormGrid, FormSection, ListHeader, OkText, TableState } from '@/components/ui';
+import { Badge, ChoiceGrid, Field, FormDialog, FormGrid, FormSection, ListHeader, OkText, TableState, Toggle } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import type { ThemeRow } from '@/lib/theme';
 import { useOpenParam } from '@/lib/useOpenParam';
@@ -35,6 +35,7 @@ export function CompaniesPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [resetFor, setResetFor] = useState<CompanyRow | null>(null);
   const [newPw, setNewPw] = useState('');
+  const [codeOff, setCodeOff] = useState(false);
   const [resetDone, setResetDone] = useState('');
   const list = useQuery({ queryKey: ['companies', q], queryFn: () => get<CompanyRow[]>(`/api/v1/platform/companies?q=${encodeURIComponent(q)}`) });
   const all = useQuery({ queryKey: ['companies', ''], queryFn: () => get<CompanyRow[]>('/api/v1/platform/companies?q=') }); // codes in use, whatever the filter
@@ -68,8 +69,8 @@ export function CompaniesPage() {
     onSuccess: () => { close(); qc.invalidateQueries({ queryKey: ['companies'] }); },
   });
   const reset = useMutation({
-    mutationFn: () => put<{ loginId: string }>(`/api/v1/platform/companies/${resetFor!.id}/owner-password`, { password: newPw }),
-    onSuccess: (r) => { setResetDone(`New password set for ${r.loginId}.`); setResetFor(null); setNewPw(''); },
+    mutationFn: () => put<{ loginId: string }>(`/api/v1/platform/companies/${resetFor!.id}/owner-password`, { password: newPw, phoneCodeOff: codeOff }),
+    onSuccess: (r) => { setResetDone(`New password set for ${r.loginId}.`); setResetFor(null); setNewPw(''); setCodeOff(false); },
   });
 
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
@@ -146,11 +147,12 @@ export function CompaniesPage() {
       </FormDialog>
 
       <FormDialog title="Reset administrator password" subtitle={resetFor ? `${resetFor.name} · ${resetFor.owner?.loginId ?? ''}` : undefined}
-        open={!!resetFor} onClose={() => { setResetFor(null); reset.reset(); }} onSubmit={() => reset.mutate()} busy={reset.isPending} error={reset.error} submitLabel="Set password">
+        open={!!resetFor} onClose={() => { setResetFor(null); setCodeOff(false); reset.reset(); }} onSubmit={() => reset.mutate()} busy={reset.isPending} error={reset.error} submitLabel="Set password">
         <FormGrid cols={1}>
           <Field label="New password" hint={`At least ${PASSWORD_MIN} characters, or the company's own minimum if longer. Also unlocks the account and signs them out everywhere.`}>
             <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
           </Field>
+          <Field label="Also switch off their phone code" hint="Only if they lost their phone and recovery codes"><Toggle checked={codeOff} onChange={setCodeOff} text={codeOff ? 'Yes' : 'No'} /></Field>
         </FormGrid>
       </FormDialog>
     </div>

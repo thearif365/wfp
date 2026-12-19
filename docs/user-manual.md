@@ -7,6 +7,21 @@ This manual grows with the system. Each phase adds its own chapter.
 Type your User ID and password and choose **Sign in**. After several wrong passwords in a row the account locks for a
 short time. If you forget your password, ask your Super Administrator for a new one.
 
+### Phone code
+
+A phone code is a second step after the password: six digits from an authenticator app on your phone, such as Google
+Authenticator or Microsoft Authenticator. The app needs no internet.
+
+- **Switch on:** **My profile**, **Phone code at sign-in**, **Switch on**. Type your password, scan the picture with the app and
+  type the code it shows. Then save the eight recovery codes somewhere safe, not only on your phone.
+- **Phone lost:** choose **I do not have my phone** at sign-in and type a recovery code. Each works once. Without recovery codes, ask
+  your Super Administrator to open your name in **Users** and choose **Switch off their phone code**.
+- **New phone:** on My profile choose **Switch off or change phone**, then switch it on again with the new phone.
+- **The code is refused:** each code works once, so wait for the next one. If it is still refused, let the phone set its time automatically.
+
+On **Company profile**, a Super Administrator decides who must use it: each person decides (the start setting), Super Administrators,
+or everyone. People who must use it set it up at their next sign-in, before they can go on.
+
 Your name at the bottom of the menu opens **My profile and theme**, where you change your password, colours and text size.
 **Site Office** is the standard look. **High Contrast** is made for bright sunlight, **Midnight** and **Dark Amber** for night work.
 

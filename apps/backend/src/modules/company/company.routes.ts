@@ -43,6 +43,10 @@ companyRouter.put('/users/:id', h(async (req, res) => {
   const body = userSchema.parse(req.body);
   res.json({ data: await inCtx(req, (tx) => svc.updateUser(tx, req.ctx!, req.params.id, body)) });
 }));
+companyRouter.post('/users/:id/phone-code/off', h(async (req, res) => {
+  await inCtx(req, (tx) => svc.userPhoneCodeOff(tx, req.ctx!, req.params.id));
+  res.json({ data: { ok: true } });
+}));
 companyRouter.delete('/users/:id', h(async (req, res) => {
   await inCtx(req, (tx) => svc.deleteUser(tx, req.ctx!, req.params.id));
   res.json({ data: { ok: true } });

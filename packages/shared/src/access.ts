@@ -14,6 +14,8 @@ export interface Me extends AccessInfo {
   user: { id: string; loginId: string; name: string; role: UserRole; themeKey: string | null; screenSize: string; favorites: string[]; createMenu: string[] };
   company: { id: string; code: string; name: string } | null;
   settings: Record<string, string | number | boolean>;
+  /** Phone code at sign-in: on for this person, asked for by the company, unused recovery codes. */
+  phoneCode?: { on: boolean; required: boolean; recoveryLeft: number };
   theme: { key: string; name: string; tokens: Record<string, string> };
 }
 

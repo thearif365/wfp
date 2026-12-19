@@ -45,6 +45,18 @@ Three walls, from the outside in:
 - Site separation is in the API, not in RLS, because one request often spans sites (transfers, consolidated payroll). Company
   separation, where a mistake would be worst, stays in the database.
 
+### Phone code at sign-in
+
+- Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.
+- The secret is encrypted with a key made from `JWT_SECRET` and tied to the user, so a copied database alone cannot make codes.
+  Recovery codes are kept only as hashes. Neither goes into the log, an API answer or a backup.
+- Every code works once. Wrong codes count with wrong passwords towards the lock, one at a time per user (row lock).
+- Sign-in is one request. With the code missing the API answers `{ phoneCode: true }` and no token, so nothing half signed in exists.
+- Company setting `phoneCode`: each person decides, Super Administrators, or everyone. `requireAuth` then refuses every address except
+  `/auth/…` until the person has set it up. The platform owner decides for their own account.
+- Lost phone: recovery code, then the Super Administrator (Users), then the platform owner (administrator password reset),
+  then `pnpm phone-code:off` on the server for the platform owner.
+
 ## 3. Tables
 
 Every company table has `tenant_id`, an index that starts with it, and RLS. References between company tables include

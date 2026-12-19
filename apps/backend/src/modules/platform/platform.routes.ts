@@ -51,8 +51,8 @@ platformRouter.delete('/companies/:id', h(async (req, res) => {
   res.json({ data: { ok: true } });
 }));
 platformRouter.put('/companies/:id/owner-password', h(async (req, res) => {
-  const { password } = z.object({ password: z.string() }).parse(req.body);
-  res.json({ data: await inCtx(req, (tx) => svc.resetOwnerPassword(tx, req.ctx!, req.params.id, password)) });
+  const { password, phoneCodeOff } = z.object({ password: z.string(), phoneCodeOff: z.boolean().default(false) }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => svc.resetOwnerPassword(tx, req.ctx!, req.params.id, password, phoneCodeOff)) });
 }));
 
 platformRouter.get('/settings', h(async (req, res) => {

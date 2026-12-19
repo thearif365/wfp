@@ -1,11 +1,12 @@
 import argon2 from 'argon2';
-import { passwordProblem, type Me, type UserRole } from '@wfp/shared';
+import { passwordProblem, phoneCodeRequired, type Me, type UserRole } from '@wfp/shared';
 import { prisma, withContext, type Tx } from '../../db/prisma';
 import { signToken, type AuthCtx } from '../../middleware/auth';
 import { loadAccess } from '../../services/access';
 import { audit } from '../../services/audit';
 import { getPlatformSettings, getSettings, signInRules } from '../../services/settings';
 import { AppError, badRequest } from '../../utils/errors';
+import { checkCode, countFailure, lockedError, lockUser } from './phone-code.service';
 
 interface FoundUser {
   id: string; tenant_id: string | null; password_hash: string; role: string; is_active: boolean;
@@ -20,37 +21,37 @@ export async function findLogin(loginId: string): Promise<FoundUser | undefined>
   return rows[0];
 }
 
-/** Signs in with User ID + password. Locks the account for a while after too many wrong passwords. */
-export async function login(loginId: string, password: string) {
+/**
+ * Signs in with User ID + password, and the phone code when the person has one. Without a code the answer is
+ * { phoneCode: true } and no token: the screen asks for it and sends all three again (nothing is kept in between).
+ * Too many wrong passwords or codes in a row lock the account for a while.
+ */
+export async function login(loginId: string, password: string, code?: string): Promise<{ token: string } | { phoneCode: true }> {
   const u = await findLogin(loginId);
   if (!u) throw wrongLogin();
   const ctx = { userId: u.id, tenantId: u.tenant_id ?? undefined, platform: u.role === 'platform_owner' };
 
-  if (u.locked_until && u.locked_until > new Date()) {
-    const mins = Math.ceil((u.locked_until.getTime() - Date.now()) / 60000);
-    throw new AppError(423, 'locked', `Too many wrong passwords. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`);
-  }
+  if (u.locked_until && u.locked_until > new Date()) throw lockedError(u.locked_until);
   if (!(await argon2.verify(u.password_hash, password))) {
-    const failed = u.failed_logins + 1;
-    await withContext(ctx, async (tx) => {
-      const rules = await signInRules(tx, u.tenant_id);
-      const lock = failed >= rules.attempts;
-      await tx.user.update({
-        where: { id: u.id },
-        data: { failedLogins: lock ? 0 : failed, lockedUntil: lock ? new Date(Date.now() + rules.minutes * 60000) : undefined },
-      });
-      await audit(tx, ctx, { action: 'login_failed', entity: 'user', recordId: u.id });
-    });
+    await withContext(ctx, async (tx) => countFailure(tx, ctx, await lockUser(tx, u.id)));
     throw wrongLogin();
   }
   if (!u.is_active) throw new AppError(403, 'inactive', 'This account is switched off. Please ask your administrator.');
   if (u.company_status && u.company_status !== 'active') throw new AppError(403, 'company_suspended', 'Your company account is suspended. Please contact the platform owner.');
 
-  await withContext(ctx, async (tx) => {
+  const result = await withContext(ctx, async (tx) => {
+    const user = await lockUser(tx, u.id);
+    if (user.totpEnabledAt) {
+      if (!code) return { phoneCode: true as const };
+      const wrong = await checkCode(tx, ctx, user, code, 401);
+      if (wrong) return wrong;
+    }
     await tx.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
     await audit(tx, ctx, { action: 'login', entity: 'user', recordId: u.id });
+    return { token: signToken(u.id, user.tokenVersion) };
   });
-  return { token: signToken(u.id, u.token_version) };
+  if (result instanceof AppError) throw result;
+  return result;
 }
 
 /** Signing out ends every session of this user (all devices), by raising the token version. */
@@ -77,6 +78,7 @@ export async function me(tx: Tx, ctx: AuthCtx): Promise<Me> {
     user: { id: user.id, loginId: user.loginId, name: user.name, role: user.role as UserRole, themeKey: user.themeKey, screenSize: user.screenSize, favorites: user.navFavorites, createMenu: user.createMenu },
     company: company ? { id: company.id, code: company.code, name: company.name } : null,
     settings,
+    phoneCode: { on: !!user.totpEnabledAt, required: phoneCodeRequired(user.role, settings.phoneCode), recoveryLeft: user.recoveryCodes.length },
     theme: theme ? { key: theme.key, name: theme.name, tokens: theme.tokens as Record<string, string> } : { key: 'light', name: 'Light', tokens: {} },
   };
 }

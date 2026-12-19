@@ -1,7 +1,8 @@
 import { can, type ModuleKey, type UserRole } from '@wfp/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
+import { PhoneCodeRequired } from './components/PhoneCode';
 import { Shell } from './layouts/Shell';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -35,9 +36,13 @@ function Allowed({ module, children }: { module: ModuleKey; children: ReactNode 
 
 // Each phase adds its pages here.
 export function App() {
-  const { signedIn, loading } = useAuth();
+  const { me, signedIn, loading, refresh } = useAuth();
+  const [codesShown, setCodesShown] = useState(false); // the code is on, but its recovery codes are still on the screen
   if (loading) return <p className="muted pad">Loading…</p>;
   if (!signedIn) return <LoginPage />;
+  if (codesShown || (me?.phoneCode?.required && !me.phoneCode.on)) {
+    return <PhoneCodeRequired onCodes={() => setCodesShown(true)} onDone={() => void refresh().then(() => setCodesShown(false))} />;
+  }
   return (
     <Routes>
       <Route element={<Shell />}>

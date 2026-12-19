@@ -184,6 +184,16 @@ model User {
   failedLogins Int       @default(0) @map("failed_logins")
   lockedUntil  DateTime? @map("locked_until") @db.Timestamptz(3)
   lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  /// Phone code at sign-in (authenticator app). Secrets are encrypted (services/phone-code.ts); never sent to a screen or a backup file.
+  totpSecret    String?   @map("totp_secret")
+  /// A secret shown as a QR code but not yet confirmed with a code.
+  totpPending   String?   @map("totp_pending")
+  /// Set = the phone code is on.
+  totpEnabledAt DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  /// Time step of the last code used: a code works once.
+  totpLastStep  Int       @default(0) @map("totp_last_step")
+  /// SHA-256 hashes of the unused recovery codes.
+  recoveryCodes String[]  @default([]) @map("recovery_codes")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 

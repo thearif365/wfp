@@ -12,6 +12,9 @@ export const normalizeLoginId = (s: string) => s.trim().toLowerCase();
 /** The length a company asks for, from its settings. */
 export const passwordMin = (setting?: unknown) => Math.min(PASSWORD_MAX, Math.max(PASSWORD_MIN, Math.floor(Number(setting)) || PASSWORD_MIN));
 
+/** Company setting phoneCode: choose (each person decides) | owners (Super Administrators must) | everyone. */
+export const phoneCodeRequired = (role: string, rule: unknown) => role !== 'platform_owner' && (rule === 'everyone' || (rule === 'owners' && role === 'company_owner'));
+
 /** Returns a plain-English problem, or null when the password is acceptable. `min` = the setting passwordMinLength. */
 export function passwordProblem(pw: string, min: unknown = PASSWORD_MIN): string | null {
   const n = passwordMin(min);

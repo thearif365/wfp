@@ -20,7 +20,7 @@ const MARK = 'ZZHIDDEN';
 const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '' };
 
 const OWNER = [
-  'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'delete /users/:id',
+  'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
   'post /lists/:kind', 'put /lists/:kind/:id', 'delete /lists/:kind/:id',
   'get /number-formats', 'put /number-formats/:code', 'get /audit',
   'get /backups', 'post /backups', 'get /backups/:name/download', 'post /backups/:name/restore', 'post /backups/restore', 'delete /backups/:name',
@@ -29,6 +29,7 @@ const OWNER = [
 const NO_SITE: Record<string, string> = {
   'post /auth/logout': 'own account', 'get /auth/me': 'own account (its sites are checked below)', 'put /auth/me/theme': 'own account',
   'put /auth/me/screen-size': 'own account', 'put /auth/me/favorites': 'own account', 'put /auth/me/create-menu': 'own account', 'put /auth/me/password': 'own account',
+  'post /auth/me/phone-code/start': 'own account', 'post /auth/me/phone-code/confirm': 'own account', 'post /auth/me/phone-code/off': 'own account', 'post /auth/me/phone-code/recovery': 'own account',
   'get /lists/:kind': 'company lists, the same for every site',
   'post /projects': 'a new project has no sites yet',
   'get /sites/people-options': 'names of the company\'s users, to choose from',

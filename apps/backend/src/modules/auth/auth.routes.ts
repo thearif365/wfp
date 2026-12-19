@@ -6,6 +6,7 @@ import { requireAuth } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
 import { SCREEN_SIZE_VALUES } from '@wfp/shared';
 import { changePassword, login, logout, me, setTheme, setScreenSize, setFavorites, setCreateMenu } from './auth.service';
+import { confirmPhoneCode, renewRecoveryCodes, startPhoneCode, stopPhoneCode } from './phone-code.service';
 
 export const authRouter = Router();
 
@@ -14,8 +15,8 @@ const loginLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: tru
   message: { error: { code: 'too_many', message: 'Too many sign-in attempts. Wait a minute and try again.' } } });
 
 authRouter.post('/login', loginLimit, h(async (req, res) => {
-  const body = z.object({ loginId: z.string().min(1).max(60), password: z.string().min(1).max(100) }).parse(req.body);
-  res.json({ data: await login(body.loginId, body.password) });
+  const body = z.object({ loginId: z.string().min(1).max(60), password: z.string().min(1).max(100), code: z.string().max(30).optional() }).parse(req.body);
+  res.json({ data: await login(body.loginId, body.password, body.code) });
 }));
 
 authRouter.use(requireAuth);
@@ -56,4 +57,22 @@ authRouter.put('/me/create-menu', h(async (req, res) => {
 authRouter.put('/me/password', h(async (req, res) => {
   const body = z.object({ current: z.string().min(1), next: z.string() }).parse(req.body);
   res.json({ data: await inCtx(req, (tx) => changePassword(tx, req.ctx!, body.current, body.next)) });
+}));
+
+// Phone code at sign-in (your own account).
+const password = z.string().min(1, 'Type your password.').max(100);
+const code = z.string().trim().min(1, 'Type the code.').max(30);
+authRouter.post('/me/phone-code/start', h(async (req, res) => {
+  res.json({ data: await startPhoneCode(req.ctx!, z.object({ password }).parse(req.body).password) });
+}));
+authRouter.post('/me/phone-code/confirm', h(async (req, res) => {
+  res.json({ data: await confirmPhoneCode(req.ctx!, z.object({ code }).parse(req.body).code) });
+}));
+authRouter.post('/me/phone-code/off', h(async (req, res) => {
+  const body = z.object({ password, code }).parse(req.body);
+  res.json({ data: await stopPhoneCode(req.ctx!, body.password, body.code) });
+}));
+authRouter.post('/me/phone-code/recovery', h(async (req, res) => {
+  const body = z.object({ password, code }).parse(req.body);
+  res.json({ data: await renewRecoveryCodes(req.ctx!, body.password, body.code) });
 }));

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@wfp/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { SIGNED_OUT_EVENT, api, get, getToken, post, setToken } from './api';
+import { PHONE_CODE_EVENT, SIGNED_OUT_EVENT, api, get, getToken, post, setToken } from './api';
 import { applyTheme, rememberTheme } from './theme';
 import { applySize, applyView } from './view';
 import type { ThemeTokens } from '@wfp/shared';
@@ -10,7 +10,8 @@ interface AuthState {
   me: Me | undefined;
   loading: boolean;
   signedIn: boolean;
-  login: (loginId: string, password: string) => Promise<void>;
+  /** Signs in. True = the password is right and the code from the phone is needed: call again with it. */
+  login: (loginId: string, password: string, code?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   /** Swap the token (after a password change). */
   replaceToken: (token: string) => void;
@@ -39,13 +40,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onOut = () => { setTok(null); qc.clear(); };
+    const onPhoneCode = () => void qc.invalidateQueries({ queryKey: ['me'] });
     window.addEventListener(SIGNED_OUT_EVENT, onOut);
-    return () => window.removeEventListener(SIGNED_OUT_EVENT, onOut);
+    window.addEventListener(PHONE_CODE_EVENT, onPhoneCode);
+    return () => { window.removeEventListener(SIGNED_OUT_EVENT, onOut); window.removeEventListener(PHONE_CODE_EVENT, onPhoneCode); };
   }, [qc]);
 
-  const login = useCallback(async (loginId: string, password: string) => {
-    const { token: t } = await post<{ token: string }>('/api/v1/auth/login', { loginId, password });
-    setToken(t); setTok(t);
+  const login = useCallback(async (loginId: string, password: string, code?: string) => {
+    const r = await post<{ token?: string; phoneCode?: boolean }>('/api/v1/auth/login', { loginId, password, code });
+    if (!r.token) return true;
+    setToken(r.token); setTok(r.token);
+    return false;
   }, []);
 
   const logout = useCallback(async () => {

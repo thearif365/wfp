@@ -11,7 +11,7 @@ interface Row {
 }
 interface Data { page: number; pageSize: number; total: number; entities: string[]; rows: Row[] }
 
-const ACTIONS = ['create', 'update', 'delete', 'login', 'logout', 'password_reset', 'restore', 'backup'];
+const ACTIONS = ['create', 'update', 'delete', 'login', 'logout', 'login_failed', 'password', 'password_reset', 'phone_code_on', 'phone_code_off', 'recovery_code', 'recovery_codes_new', 'restore', 'backup'];
 const words = (s: string) => s.replace(/_/g, ' ');
 const tone = (a: string) => (a === 'delete' ? 'danger' : a === 'create' ? 'ok' : a === 'update' ? 'neutral' : 'warn');
 

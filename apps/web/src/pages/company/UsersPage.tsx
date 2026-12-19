@@ -8,12 +8,13 @@ import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, Segmented,
 import { del, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useOpenParam } from '@/lib/useOpenParam';
-import { confirmDelete } from '@/lib/confirm';
+import { askConfirm, confirmDelete } from '@/lib/confirm';
+import { toast } from '@/lib/toast';
 
 const YES_NO = [{ value: 'no' as const, label: '–' }, { value: 'yes' as const, label: 'Yes' }];
 
 interface Access { siteId: string; permissions: string[] }
-interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; lastLoginAt: string | null; locked: boolean; access: Access[] }
+interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; lastLoginAt: string | null; locked: boolean; phoneCode: boolean; access: Access[] }
 interface Site { id: string; code: string; name: string; isActive: boolean }
 interface Form { id?: string; loginId: string; name: string; password: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; access: Access[] }
 /** Reports only has View; the others have the whole ladder. */
@@ -38,10 +39,16 @@ export function UsersPage() {
   const modules = MODULES.filter((m) => me?.enabledModules.includes(m.key));
   useOpenParam(list.data, (u) => setForm(toForm(u)));
 
-  const close = () => { setForm(null); save.reset(); remove.reset(); };
+  const close = () => { setForm(null); save.reset(); remove.reset(); codeOff.reset(); };
   const done = () => { close(); qc.invalidateQueries({ queryKey: ['users'] }); };
   const save = useMutation({ mutationFn: (f: Form) => (f.id ? put(`/api/v1/users/${f.id}`, f) : post('/api/v1/users', f)), onSuccess: done });
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/v1/users/${id}`), onSuccess: done });
+
+  const codeOff = useMutation({ mutationFn: (id: string) => post(`/api/v1/users/${id}/phone-code/off`, {}), onSuccess: () => { done(); toast('Phone code switched off.'); } });
+  const phoneCodeOn = !!form?.id && form.id !== me?.user.id && !!all.data?.find((u) => u.id === form.id)?.phoneCode;
+  const askCodeOff = async () => {
+    if (await askConfirm({ title: 'Switch off the phone code?', text: `${form!.name} is signed out, and signs in with the password alone until the phone code is set up again. Do this only when you are sure who is asking.`, ok: 'Switch off', danger: true })) codeOff.mutate(form!.id!);
+  };
 
   const [allSites, setAllSites] = useState(true);
   const keysIn = (f: Form, siteId: string) => f.access.find((a) => a.siteId === siteId)?.permissions ?? [];
@@ -68,7 +75,7 @@ export function UsersPage() {
         onAdd={() => setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, newSites: false, access: [] })} />
       <div className="table-wrap">
         <table className="grid">
-          <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Status</th></tr></thead>
+          <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Phone code</th><th>Status</th></tr></thead>
           <tbody>
             {list.data?.map((u) => (
               <tr key={u.id} className="clickable" onClick={() => setForm(toForm(u))}>
@@ -76,6 +83,7 @@ export function UsersPage() {
                 <td>{ROLE_LABELS[u.role]}</td>
                 <td>{u.role === 'company_owner' ? 'All' : siteCodes(u) || '-'}</td>
                 <td className="muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}</td>
+                <td>{u.phoneCode ? 'On' : <span className="muted">Off</span>}</td>
                 <td>{!u.isActive ? <Badge>Switched off</Badge> : u.locked ? <Badge tone="warn">Locked</Badge> : <Badge tone="ok">Active</Badge>}</td>
               </tr>
             ))}
@@ -85,7 +93,7 @@ export function UsersPage() {
       </div>
 
       <FormDialog size="lg" title={form?.id ? form.name || 'Edit user' : 'Add user'} open={!!form} onClose={close}
-        onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error}
+        onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error ?? codeOff.error}
         extraButtons={form?.id && form.id !== me?.user.id && <button type="button" className="btn danger" onClick={() => void confirmDelete('Delete this user?', () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && (
           <>
@@ -103,6 +111,11 @@ export function UsersPage() {
                   </select>
                 </Field>
                 <Field label="Can sign in"><Toggle checked={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} text={form.isActive ? 'Yes' : 'No (switched off)'} /></Field>
+                {phoneCodeOn && (
+                  <Field label="Phone code" hint="Only if they lost their phone and recovery codes">
+                    <button type="button" className="btn" aria-label="Switch off their phone code" disabled={codeOff.isPending} onClick={() => void askCodeOff()}>Switch off their phone code</button>
+                  </Field>
+                )}
               </FormGrid>
             </FormSection>
 
