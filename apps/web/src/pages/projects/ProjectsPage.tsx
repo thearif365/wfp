@@ -5,7 +5,7 @@ import { Icon } from '@/components/Icon';
 import { CodeInput } from '@/components/CodeInput';
 import { nextCode, projectCode } from '@/lib/codes';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, Field, FormDialog, FormGrid, FormSection, PageHeader, TableState, Toggle, useAddParam } from '@/components/ui';
+import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, TableState, Toggle, useAddParam } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirmDelete } from '@/lib/confirm';
@@ -71,7 +71,6 @@ export function ProjectsPage() {
   const addProject = () => setProject({ code: '', name: '', statusId: firstStatus?.id ?? '', startDate: '', endDate: '', description: '' });
   const addSite = (projectId = projects.data?.length === 1 ? projects.data[0]!.id : '') =>
     setSite({ kind: 'site', code: '', name: '', projectId, address: '', phone: '', startDate: '', endDate: '', description: '', isActive: true, people: [] });
-  useAddParam(mayAdd ? addProject : undefined);
   useAddParam(mayAdd ? () => addSite() : undefined, 'site');
 
   const reload = () => { void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['sites'] }); refresh(); };
@@ -123,6 +122,8 @@ export function ProjectsPage() {
   const past = openSite?.people.filter((p) => p.toDate) ?? [];
   const waiting = openSite ? current(openSite).filter((p) => p.needsRights && site?.people.some((x) => x.id === p.id)) : [];
 
+  const count = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+
   // Excel: one line per site (and per project without sites), everything in its own column.
   const excel = () => {
     const about = (p?: Project) => (p ? [p.code, p.name, p.status.name, fmt.date(p.startDate), fmt.date(p.endDate)] : ['', '', '', '', '']);
@@ -135,14 +136,13 @@ export function ProjectsPage() {
 
   return (
     <div className="report-page">
-      <PageHeader title="Projects and Sites" subtitle="Construction projects, their sites and the Head Office." actions={
-        <>
-          <span className="filter"><Icon name="Search" size={16} /><input placeholder="Filter this list" value={filter} onChange={(e) => setFilter(e.target.value)} /></span>
+      <ListHeader title="Projects and Sites" subtitle="Construction projects, their sites and the Head Office." search={filter} onSearch={setFilter}
+        onAdd={mayAdd ? addProject : undefined} addLabel="Add project"
+        tools={<>
           <ExportButtons disabled={!showHead && !groups.length} rows={excel} />
           {mayAdd && <button type="button" className="btn" onClick={() => addSite()} disabled={!projects.data?.length} title={projects.data?.length ? undefined : 'Add a project first'}><Icon name="Plus" size={16} />Add site</button>}
-          {mayAdd && <button type="button" className="btn primary" onClick={addProject}><Icon name="Plus" size={16} />Add project</button>}
-        </>
-      } />
+        </>}
+        filters={<span className="list-count">{projects.data && sites.data && `${count(groups.length, 'project', 'projects')}, ${count(groups.reduce((n, g) => n + g.sites.length, 0), 'site', 'sites')}`}</span>} />
       <PrintHead title="Projects and Sites" details={[q && `Filter: ${filter.trim()}`]} />
       <div className="table-wrap table-scroll">
         <table className="grid site-list">
@@ -176,14 +176,14 @@ export function ProjectsPage() {
         {project && (
           <fieldset className="plain" disabled={readOnlyProject}>
             <FormGrid cols={2}>
-              <Field label="Project name"><input value={project.name} onChange={(e) => setProject({ ...project, name: e.target.value })} /></Field>
-              <Field label="Project code" hint="Short, e.g. CANAL">
+              <Field label="Project name" needed><input value={project.name} onChange={(e) => setProject({ ...project, name: e.target.value })} /></Field>
+              <Field label="Project code" needed hint="Short, e.g. CANAL">
                 <CodeInput maxLength={20} value={project.code} onChange={(v) => setProject({ ...project, code: v.toUpperCase() })}
                   suggestion={project.id ? undefined : projectCode(project.name, projects.data?.map((p) => p.code) ?? [])} />
               </Field>
               <Field label="Start date"><input type="date" value={project.startDate} onChange={(e) => setProject({ ...project, startDate: e.target.value })} /></Field>
               <Field label="End date"><input type="date" value={project.endDate} onChange={(e) => setProject({ ...project, endDate: e.target.value })} /></Field>
-              <Field label="Status" hint="The choices are under Lists">
+              <Field label="Status" needed hint="The choices are under Lists">
                 <select value={project.statusId} onChange={(e) => setProject({ ...project, statusId: e.target.value })}>
                   <option value="">Pick a status…</option>
                   {statuses.data?.filter((s) => s.isActive || s.id === project.statusId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -195,20 +195,20 @@ export function ProjectsPage() {
         )}
       </FormDialog>
 
-      <FormDialog size="lg" title={site?.id ? site.name || 'Edit site' : 'Add site'} open={!!site} onClose={closeSite}
+      <FormDialog size="lg" parts title={site?.id ? site.name || 'Edit site' : 'Add site'} open={!!site} onClose={closeSite}
         onSubmit={() => site && !readOnlySite && saveSite.mutate(site)} readOnly={readOnlySite} busy={saveSite.isPending} error={saveSite.error ?? removeSite.error ?? giveRights.error}
         extraButtons={openSite?.mayDelete && <button type="button" className="btn danger" onClick={() => void confirmDelete('Delete this site?', () => removeSite.mutateAsync(openSite.id))}>Delete</button>}>
         {site && (
           <fieldset className="plain" disabled={readOnlySite}>
             <FormSection title={site.kind === 'head_office' ? 'Head Office' : 'Site'}>
               <FormGrid cols={3}>
-                <Field label="Code" hint="Used in document numbers, e.g. S01">
+                <Field label="Code" needed hint="Used in document numbers, e.g. S01">
                   <CodeInput maxLength={10} value={site.code} onChange={(v) => setSite({ ...site, code: v.toUpperCase() })}
                     suggestion={site.id ? undefined : nextCode(sites.data?.map((s) => s.code) ?? [], 'S01')} />
                 </Field>
-                <Field label="Name" span={2}><input value={site.name} onChange={(e) => setSite({ ...site, name: e.target.value })} /></Field>
+                <Field label="Name" span={2} needed><input value={site.name} onChange={(e) => setSite({ ...site, name: e.target.value })} /></Field>
                 {site.kind === 'site' && (
-                  <Field label="Project">
+                  <Field label="Project" needed>
                     <select value={site.projectId} onChange={(e) => setSite({ ...site, projectId: e.target.value })}>
                       <option value="">Pick a project…</option>
                       {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -217,18 +217,24 @@ export function ProjectsPage() {
                 )}
                 <Field label="Location" span={2}><input value={site.address} onChange={(e) => setSite({ ...site, address: e.target.value })} /></Field>
                 <Field label="Phone"><input value={site.phone} onChange={(e) => setSite({ ...site, phone: e.target.value })} /></Field>
-                {site.kind === 'site' && (
-                  <>
-                    <Field label="Start date"><input type="date" value={site.startDate} onChange={(e) => setSite({ ...site, startDate: e.target.value })} /></Field>
-                    <Field label="End date"><input type="date" value={site.endDate} onChange={(e) => setSite({ ...site, endDate: e.target.value })} /></Field>
-                    <Field label="Status"><Toggle checked={site.isActive} disabled={readOnlySite} onChange={(v) => setSite({ ...site, isActive: v })} text={site.isActive ? 'Active' : 'Switched off'} /></Field>
-                  </>
-                )}
-                <Field label="Description" span="full"><textarea rows={2} value={site.description} onChange={(e) => setSite({ ...site, description: e.target.value })} /></Field>
               </FormGrid>
+            </FormSection>
+            {site.kind === 'site' && (
+              <FormSection title="Dates and status">
+                <FormGrid cols={3}>
+                  <Field label="Start date"><input type="date" value={site.startDate} onChange={(e) => setSite({ ...site, startDate: e.target.value })} /></Field>
+                  <Field label="End date"><input type="date" value={site.endDate} onChange={(e) => setSite({ ...site, endDate: e.target.value })} /></Field>
+                  <Field label="Status"><Toggle checked={site.isActive} disabled={readOnlySite} onChange={(v) => setSite({ ...site, isActive: v })} text={site.isActive ? 'Active' : 'Switched off'} /></Field>
+                </FormGrid>
+              </FormSection>
+            )}
+            <FormSection title="Notes">
+              <Field label="Description"><textarea rows={2} value={site.description} onChange={(e) => setSite({ ...site, description: e.target.value })} /></Field>
             </FormSection>
 
             <FormSection title="Who runs it" description="Managers and supervisors can be typed in. A timekeeper needs a sign-in. When someone is replaced, the old name stays in the history below.">
+              <div className="site-people">
+              {site.people.length > 0 && <div className="person-row person-heads" aria-hidden="true"><span>Role</span><span>Person</span><span>Name</span><span>Phone</span><span>From</span><span /></div>}
               {site.people.map((p) => (
                 <div className="person-row" key={p.key}>
                   <select aria-label="Role" value={p.role} onChange={(e) => setPerson(p.key, { role: e.target.value as SitePersonRole })}>
@@ -263,6 +269,7 @@ export function ProjectsPage() {
                   <ul className="past-people">{past.map((p) => <li key={p.id}>{p.name}, {SITE_PERSON_LABELS[p.role]}, {dates(p.fromDate, p.toDate)}</li>)}</ul>
                 </details>
               )}
+              </div>
             </FormSection>
           </fieldset>
         )}

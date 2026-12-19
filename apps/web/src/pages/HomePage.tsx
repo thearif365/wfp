@@ -73,14 +73,14 @@ function WaitingTransfers() {
   const data = useQuery({ queryKey: ['employees', 'transfers', 'waiting'], queryFn: () => get<TransferPage>(`${TRANSFERS}?status=pending&pageSize=500`) });
   const n = data.data?.rows.filter((t) => t.mayDecide && !t.needsOther).length ?? 0;
   if (!n) return null;
-  return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{n === 1 ? '1 site transfer waits' : `${n} site transfers wait`} for your approval</span></Link>;
+  return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{n === 1 ? '1 site transfer waits' : `${n} site transfers wait`} for your approval</span><Icon name="ChevronRight" size={16} /></Link>;
 }
 
 /** Rule changes this person can say yes or no to. */
 function WaitingRules() {
   const n = toDecide(useRules().data).length;
   if (!n) return null;
-  return <Link to="/rules" className="alert warn home-note"><Icon name="Scale" size={16} /><span>{n === 1 ? '1 rule change waits' : `${n} rule changes wait`} for your approval</span></Link>;
+  return <Link to="/rules" className="alert warn home-note"><Icon name="Scale" size={16} /><span>{n === 1 ? '1 rule change waits' : `${n} rule changes wait`} for your approval</span><Icon name="ChevronRight" size={16} /></Link>;
 }
 
 const rank = (x: { s: BoardSite; needs: string | null }) => (x.needs ? 0 : x.s.kind === 'site' ? 1 : 2);
