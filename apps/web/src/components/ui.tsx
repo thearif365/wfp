@@ -1,5 +1,5 @@
 import { useIsFetching } from '@tanstack/react-query';
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/lib/api';
 import { askConfirm } from '@/lib/confirm';
@@ -169,9 +169,11 @@ export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, err
   if (!open) return null;
   const submit = (e: FormEvent) => { e.preventDefault(); submitOnce(); };
   const typed = () => { dirty.current = true; };
+  /** Switches and choices are buttons: pressing one is a change too. */
+  const pressed = (e: MouseEvent) => { if ((e.target as Element).closest('.toggle, .segmented button, .choice')) typed(); };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
-      <form ref={ref} className={`dialog ${size}`} onSubmit={submit} onInput={typed} onChange={typed} role="dialog" aria-label={title}>
+      <form ref={ref} className={`dialog ${size}`} onSubmit={submit} onInput={typed} onChange={typed} onClick={readOnly ? undefined : pressed} role="dialog" aria-label={title}>
         <header className="dialog-head">
           <div>
             <h2>{title}</h2>

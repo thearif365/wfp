@@ -1136,3 +1136,16 @@ input.code { color: var(--text); font-size: 1.05rem; letter-spacing: .08em; }
 .person-hits button:hover, .person-hits button:focus-visible { background: var(--hover); }
 .person-hits p { margin: 0; padding: 8px 12px; }
 .picked-person { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 38px; }
+
+/* A form that can be looked at but not changed: no frame of its own. */
+fieldset.plain > * + .form-section, [data-view="modern"] .page .dialog fieldset.plain > * + .form-section { margin-top: 20px; }
+/* Fill a year */
+.year-lines { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.year-lines li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.year-lines li:last-child { border-bottom: 0; }
+.year-lines label { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; cursor: pointer; }
+.year-lines input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; }
+.year-lines .cell-sub { display: block; }
+.year-dates { display: flex; align-items: center; gap: 8px; }
+.year-dates input { width: 150px; }
+@media (max-width: 640px) { .year-dates { flex: 1 1 100%; min-width: 0; } .year-dates input { flex: 1 1 0; width: auto; min-width: 0; } }

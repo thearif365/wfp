@@ -1,4 +1,4 @@
-import { DEFAULT_NUMBER_FORMAT, DEFAULT_NUMBER_PADDING, LIST_KINDS, DOC_SERIES } from '@wfp/shared';
+import { DEFAULT_STATUSES, DEFAULT_NUMBER_FORMAT, DEFAULT_NUMBER_PADDING, LIST_KINDS, DOC_SERIES } from '@wfp/shared';
 import type { Prisma } from '@prisma/client';
 import type { Tx } from '../db/prisma';
 
@@ -22,6 +22,8 @@ export async function provisionCompany(tx: Tx, tenantId: string) {
       if (missing.length) await tx.listItem.update({ where: { id: row.id }, data: { extra: { ...have, ...Object.fromEntries(missing) } as Prisma.InputJsonObject } });
     }
   }
+  // Only where there are none: a company that renamed or removed some keeps its own.
+  if (!(await tx.attendanceStatus.count({ where: { tenantId } }))) await tx.attendanceStatus.createMany({ data: DEFAULT_STATUSES.map((s, sort) => ({ ...s, tenantId, sort })) });
   for (const v of DOC_SERIES) {
     await tx.docSeries.upsert({
       where: { tenantId_code: { tenantId, code: v.code } },

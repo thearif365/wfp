@@ -80,7 +80,7 @@ describe('site transfers in a browser', () => {
     await hr.getByRole('button', { name: 'Approve 2 picked' }).click();
     await hr.getByRole('alertdialog').getByRole('button', { name: 'Approve' }).click();
     await hr.getByText('No transfers match.').waitFor();
-    await hr.getByLabel('Status').selectOption('all');
+    await hr.getByLabel('Status', { exact: true }).selectOption('all');
     await hr.getByRole('row', { name: /Crew 1/ }).getByText('Approved', { exact: true }).waitFor();
     await app.shot(hr, 't4-all');
     await hr.evaluate(() => { document.documentElement.dataset.view = 'classic'; });

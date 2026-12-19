@@ -15,6 +15,8 @@ import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { ImportPage } from './pages/employees/ImportPage';
 import { TransfersPage } from './pages/employees/TransfersPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
+import { HolidaysPage } from './pages/calendar/HolidaysPage';
+import { StatusesPage } from './pages/calendar/StatusesPage';
 import { RulePage } from './pages/rules/RulePage';
 import { RulesPage } from './pages/rules/RulesPage';
 import { CompanyPage } from './pages/company/CompanyPage';
@@ -74,6 +76,8 @@ export function App() {
         <Route path="employees/person/:id" element={<Allowed module="employees"><EmployeePage /></Allowed>} />
         <Route path="rules" element={<Rules><RulesPage /></Rules>} />
         <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
+        <Route path="holidays" element={<Rules><HolidaysPage /></Rules>} />
+        <Route path="attendance-statuses" element={<Rules><StatusesPage /></Rules>} />
         <Route path="sites" element={<Navigate to="/projects" replace />} />
         <Route path="users" element={<Only roles={['company_owner']}><UsersPage /></Only>} />
         <Route path="lists" element={<Only roles={['company_owner']}><ListsPage /></Only>} />

@@ -1,7 +1,7 @@
 import type { Prisma, Rule } from '@prisma/client';
 import {
   addDays, can, clashKeys, cleanRule, formatDate, hasRight, payPeriod, ruleCategories, ruleClashes, ruleDef, ruleFor, sayBefore, scopeOf,
-  type DatedRule, type EmployeeCategory, type RuleBefore, type RuleDef, type RuleScope, type RuleStatus, type RuleValue, type RuleWho,
+  type DatedRule, type EmployeeCategory, type ModuleKey, type RuleBefore, type RuleDef, type RuleScope, type RuleStatus, type RuleValue, type RuleWho,
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
@@ -17,13 +17,13 @@ import { checkDate, context, homeOf, iso, toDate, type Context } from '../employ
  *  - Rules that contradict each other are refused, for every place and kind of worker the change touches.
  * PHASE 7: refuse a first day inside a finalized pay period of anyone the rule counts for (checkStart).
  */
-interface Place { scope: RuleScope; id: string | null; name: string; mayChange: boolean; maySee: boolean; backdate: boolean }
-const MOD_VIEW = 'payroll';
+export interface Place { scope: RuleScope; id: string | null; name: string; mayChange: boolean; maySee: boolean; backdate: boolean }
 
-async function view(tx: Tx, ctx: AuthCtx) {
+/** The company's places, and what this person may see and change there. `modules`: viewing one of them is enough to see a place. */
+export async function placesOf(tx: Tx, ctx: AuthCtx, modules: ModuleKey[] = ['payroll']) {
   const c = await context(tx, ctx);
   const a = c.access;
-  const sees = (s: string) => hasRight(a, 'rules.change', s) || can(a, MOD_VIEW, 'view', s);
+  const sees = (s: string) => hasRight(a, 'rules.change', s) || modules.some((m) => can(a, m, 'view', s));
   if (!a.sites.some((s) => sees(s.id)) && a.role !== 'company_owner') throw forbidden();
   const sites = await tx.site.findMany({ orderBy: { code: 'asc' } });
   const projects = await tx.project.findMany({ orderBy: { name: 'asc' } });
@@ -43,7 +43,7 @@ async function view(tx: Tx, ctx: AuthCtx) {
     },
   };
 }
-type View = Awaited<ReturnType<typeof view>>;
+type View = Awaited<ReturnType<typeof placesOf>>;
 
 type Person = { id: string; name: string; number: string; category: string; assignments: { siteId: string; fromDate: Date }[] };
 const people = (tx: Tx, ids: string[]): Promise<Person[]> => tx.employee.findMany({
@@ -52,7 +52,7 @@ const people = (tx: Tx, ids: string[]): Promise<Person[]> => tx.employee.findMan
 const personPlace = (v: View, e: Person) => v.person(e.id, `${e.name} (${e.number})`, homeOf(e.assignments, v.c.today).siteId);
 
 export async function listRules(tx: Tx, ctx: AuthCtx) {
-  const v = await view(tx, ctx);
+  const v = await placesOf(tx, ctx);
   const rows = await tx.rule.findMany({ orderBy: [{ fromDate: 'desc' }, { createdAt: 'desc' }] });
   const persons = new Map((await people(tx, rows.flatMap((r) => r.employeeId ?? []))).map((e) => [e.id, personPlace(v, e)]));
   const placeOf = (r: Rule) => (r.employeeId ? persons.get(r.employeeId) : r.siteId ? v.places.find((p) => p.id === r.siteId) : r.projectId ? v.projects.find((p) => p.id === r.projectId) : v.company);
@@ -76,7 +76,7 @@ export async function listRules(tx: Tx, ctx: AuthCtx) {
 export interface NewRule { key: string; scope: RuleScope; scopeId?: string | null; category?: EmployeeCategory | null; value: Record<string, unknown>; from: string; to?: string | null; reason: string }
 
 /** One rule change at a time in a company, so two people cannot save values that contradict each other. */
-const lock = (tx: Tx, ctx: AuthCtx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`rules ${ctx.tenantId}`}, 0))`;
+export const lockRules = (tx: Tx, ctx: AuthCtx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`rules ${ctx.tenantId}`}, 0))`;
 const myName = async (tx: Tx, ctx: AuthCtx) => (await tx.user.findUniqueOrThrow({ where: { id: ctx.userId } })).name;
 
 async function findPlace(tx: Tx, v: View, i: NewRule, d: RuleDef): Promise<{ place: Place; person?: Person }> {
@@ -147,8 +147,8 @@ const forLog = (r: Rule, p: Place) => ({
 const logSite = (p: Place) => (p.scope === 'site' ? p.id! : undefined);
 
 export async function setRule(tx: Tx, ctx: AuthCtx, i: NewRule) {
-  await lock(tx, ctx);
-  const v = await view(tx, ctx);
+  await lockRules(tx, ctx);
+  const v = await placesOf(tx, ctx);
   const d = ruleDef(i.key);
   if (!d) throw badRequest('Unknown rule.');
   const { place, person } = await findPlace(tx, v, i, d);
@@ -207,8 +207,8 @@ const sorted = (v: RuleValue) => JSON.stringify(Object.fromEntries(Object.entrie
 const same = (a: RuleValue, b: RuleValue) => sorted(a) === sorted(b);
 
 async function openRule(tx: Tx, ctx: AuthCtx, id: string) {
-  await lock(tx, ctx);
-  const v = await view(tx, ctx);
+  await lockRules(tx, ctx);
+  const v = await placesOf(tx, ctx);
   const r = await tx.rule.findUnique({ where: { id } });
   const person = r?.employeeId ? (await people(tx, [r.employeeId]))[0] : undefined;
   const place = !r ? undefined : person ? personPlace(v, person) : r.siteId ? v.places.find((p) => p.id === r.siteId) : r.projectId ? v.projects.find((p) => p.id === r.projectId) : v.company;

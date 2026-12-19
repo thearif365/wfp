@@ -167,6 +167,30 @@ medical leave and approvals. It shows today's value for labor and for staff. Pic
 - Only people with the right **Change HR rules** can change them; a rule for the whole company needs it at every site. People who see the
   payroll can read the rules. A first day before today needs the right to enter past dates.
 
+## Public holidays
+
+Under **Setup**, **Public Holidays** is the calendar of days off. Pick the year at the top.
+
+- **Fill a year** offers Pakistan's usual holidays. Tick the ones your company gives, correct the dates and choose **Add**.
+- Holidays that follow the moon show **Expected date**: the date is worked out and can be a day off. When the government announces it, open
+  the holiday, correct the date and switch off **The date is only expected**.
+- **Add holiday** is for one more, for the whole company, one project or one site.
+- **Pay:** normally the pay rules decide. For one holiday you can say **Paid**, **Unpaid** or **A working day**, for labor and staff apart.
+- **A site that works on a company holiday:** add a holiday for that site on the same date and pick **A working day**. The closest one
+  counts: the site, then the project, then the company.
+- The rule **A public holiday falls on the weekly holiday** says which of the two counts when they meet.
+
+A holiday for the whole company needs the right **Change HR rules** at every site.
+
+## Attendance statuses
+
+**Attendance Statuses**, also under **Setup**, are the words a timekeeper picks from: Present, Half day, Absent and so on.
+
+- Change the name, the Urdu name or the short mark, or add your own, such as "On training".
+- **Meaning** decides about pay, together with the pay rules. "On training" with the meaning *Present* is paid like a day of work.
+  The meaning cannot be changed later: switch the status off and add a new one.
+- Each meaning needs one active status for labor and one for staff, so the last one cannot be switched off.
+
 ## Setting up the company
 
 For the Super Administrator, under **Settings**:
@@ -174,7 +198,7 @@ For the Super Administrator, under **Settings**:
 - **Company profile:** name, address, and the sign-in rules (shortest password, lock after wrong tries).
 - **Users:** who can sign in, the sites they work in, and what they may do there. Start from a ready-made role such as
   HR Manager or Timekeeper, then change any switch. **Also in new sites** gives them the same rights in every site added later.
-- **HR and Payroll Rules:** see above.
+- **HR and Payroll Rules**, **Public Holidays** and **Attendance Statuses:** see above.
 - **Lists:** designations, departments, document types and payment methods.
 - **Number formats:** how payrolls, payslips and transfers are numbered.
 - **Backups:** **Back up now** saves a copy of the company's records. A copy is also made every day. Download one now and then and keep it

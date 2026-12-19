@@ -9,7 +9,7 @@
 import '../config/env'; // loads the settings file first (a server install names it in WFP_ENV_FILE)
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
-import { DEFAULT_THEMES, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions, ruleDef, type RuleValue } from '@wfp/shared';
+import { DEFAULT_THEMES, holidaySuggestions, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions, ruleDef, type RuleValue } from '@wfp/shared';
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { provisionCompany } from '../services/company-setup';
 import { saveFile } from '../services/files';
@@ -155,6 +155,7 @@ async function demo() {
   await demoTransfers(tenantId, sites);
   await demoHistory(tenantId);
   await demoRules(tenantId, sites);
+  await demoHolidays(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -267,6 +268,19 @@ async function demoRules(tenantId: string, sites: Record<string, string>) {
     const made = await db.rule.create({ data: { tenantId, ...rule, ...who, fromDate: new Date(x.fromDate), toDate: x.toDate && new Date(x.toDate), status: 'active', createdBy: hr.name, createdById: hr.id } });
     await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: who.siteId ?? null, action: 'create', entity: 'rule', recordId: made.id, before: { value: d.say(x.before) },
       after: { rule: d.question, for: place, category: who.category ?? null, value: d.say(x.value), from: x.fromDate, to: x.toDate, reason: x.reason, status: 'active' } } });
+  }
+}
+
+/** The public holidays of 2027; one site works on Iqbal Day and has a day off of its own. Only while there are none. */
+async function demoHolidays(tenantId: string, sites: Record<string, string>) {
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } });
+  if (!hr || await db.publicHoliday.count({ where: { tenantId } })) return;
+  const all = holidaySuggestions(2027).filter((h) => !h.within).map(({ within: _w, ...h }) => h);
+  const rows = [...all.map((h) => ({ ...h, place: 'Whole company' })), ...all.filter((h) => h.name === 'Iqbal Day').map((h) => ({ ...h, siteId: sites.S02, place: 'Ring Road Site', labor: 'none', staff: 'none' })),
+    { name: 'Site opening', nameUr: null, from: '2027-01-15', to: '2027-01-15', expected: false, siteId: sites.S01, place: 'Canal Road Site', labor: 'paid', staff: 'paid' }];
+  for (const { from, to, place, ...h } of rows) {
+    const made = await db.publicHoliday.create({ data: { tenantId, ...h, fromDate: new Date(from), toDate: new Date(to) } });
+    await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: made.siteId, action: 'create', entity: 'public_holiday', recordId: made.id, after: { name: h.name, nameUr: h.nameUr, for: place, from, to, labor: made.labor, staff: made.staff, expected: h.expected } } });
   }
 }
 

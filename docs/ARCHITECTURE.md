@@ -154,8 +154,8 @@ one history with two meanings would be easy to misread.
 | Table | Main fields |
 |---|---|
 | `rules` | key, project, site or employee (none = the whole company), category (`labor`, `staff` or both), value, value before, from, to, status, reason, note, created by, decided by |
-| `attendance_statuses` | code, name, Urdu name, meaning, paid part of a day, active |
-| `public_holidays` | date, name, paid or unpaid per category, project or site (optional) |
+| `attendance_statuses` | mark, name, Urdu name, meaning (never changes), for labor, staff or both, order, active |
+| `public_holidays` | name, Urdu name, first and last day, project or site (none = the whole company), labor and staff each `rule`, `paid`, `unpaid` or `none` (a working day), expected |
 
 ### Attendance and leave (P4 to P6)
 
@@ -234,6 +234,18 @@ and the scopes it allows. Settings screens are built from it. The values are in 
 leave; ordinary leave used after the medical leave while that has no number of days. Within one rule: a fixed rate without an amount,
 a week without a working day. What was already so before a change does not stop it.
 
+**Statuses and public holidays** are not rules but lists of their own.
+
+- A status has no paid part: its meaning and the rules decide about pay, so there is one place to look. The meaning cannot change after
+  it is added, and every meaning keeps at least one active status for labor and for staff.
+- One place has at most one public holiday on a date (database constraint). The closest one counts: site, project, company. So a site
+  works on a company holiday by having its own entry on that date as "a working day".
+- `dayKind()` in `packages/shared/src/holidays.ts` answers for one person and date: a working day, the weekly holiday or a public one,
+  and paid or not. Attendance and payroll both ask it.
+- "Fill a year" only suggests. Dates that follow the moon come from the Umm al-Qura calendar plus one day and are marked *expected*
+  until HR confirms them.
+- From P4 a status in use cannot be deleted. From P7 a holiday inside a finalized payroll period cannot be changed.
+
 **Snapshot.** Calculating payroll stores every rule value used, where it came from and the rule's id. Approving freezes it.
 
 ## 5. Rule catalogue
@@ -246,6 +258,7 @@ Starting values come from the brief; HR confirms them before the first real payr
 |---|---|---|---|
 | Standard hours per day | D | 8 | Any |
 | Weekly holidays | D | Sunday | Any days, or none |
+| Public holiday on the weekly holiday | D | The weekly holiday counts | The public holiday counts |
 | Half day allowed | D | Yes, pays half | No, or another part |
 | Submission deadline | D | 12:00 the next day | Any time and day |
 | Late submission | D | Allowed and marked late | Refused, or needs HR |
@@ -444,7 +457,7 @@ includes the ones before. Templates fill in the ticks and any tick can be change
 | Attendance & Leave | Daily Attendance · History · Pending Submissions · Corrections · Leave · Medical Leave |
 | Payroll | Labor Payroll · Staff Payroll · Approval · History · Advances |
 | Reports | Reports |
-| Setup | Settings · HR and Payroll Rules · Company · Users · Lists · Number formats · Audit log · Backups |
+| Setup | Settings · HR and Payroll Rules · Public Holidays · Attendance Statuses · Company · Users · Lists · Number formats · Audit log · Backups |
 
 People see only what they have rights to. Frozen attendance is a
 filter in Attendance History, not a separate page. The timekeeper gets Daily Attendance as the home page, with History,

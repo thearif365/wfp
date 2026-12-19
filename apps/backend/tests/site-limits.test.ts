@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', holiday: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -33,12 +33,15 @@ const NO_SITE: Record<string, string> = {
   'get /lists/:kind': 'company lists, the same for every site',
   'post /projects': 'a new project has no sites yet',
   'get /employees/next-number': 'one number series for the whole company',
+  'post /attendance-statuses': 'the same for every site; needs the right at all of them (calendar.test.ts)', 'put /attendance-statuses/:id': 'as above', 'delete /attendance-statuses/:id': 'as above',
+  'get /attendance-statuses': 'the same for every site',
   'get /sites/people-options': 'names of the company\'s users, to choose from',
 };
 interface Probe { path: () => string; body?: () => object | Buffer; status: number }
 const project = () => ({ code: 'P9', name: 'Taken over', statusId: w.status });
 const site = (projectId: string) => ({ code: 'S9', name: 'Taken over', projectId, people: [] });
 const hours = (at: object) => ({ key: 'hours.standard', value: { hours: 9 }, from: '2027-06-01', reason: 'x', ...at });
+const off = (at: object) => ({ name: 'x', from: '2027-06-01', to: '2027-06-01', ...at });
 const worker = (siteId?: string, cnic = '3520255555551') => ({ category: 'labor', name: 'Taken over', designationId: w.mason, joiningDate: '2026-01-01', cnic, siteId });
 const SITE: Record<string, Probe[]> = {
   'get /search': [{ path: () => `/search?q=${MARK}`, status: 200 }, { path: () => '/search?q=zz', status: 200 }],
@@ -115,6 +118,12 @@ Object.assign(SITE, {
   ],
   'post /rules/:id/end': [0, 1].map((i) => ({ path: () => `/rules/${i ? w.personRule : w.rule}/end`, body: () => ({ lastDay: '2027-02-01', reason: 'x' }), status: 404 })),
   'delete /rules/:id': [{ path: () => `/rules/${w.rule}`, status: 404 }, { path: () => `/rules/${w.personRule}`, status: 404 }],
+  'get /holidays': [{ path: () => '/holidays', status: 200 }],
+  'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
+    path: () => '/holidays', body: () => ({ holidays: [off({ scope, scopeId: scope === 'site' ? w.hidden : scope === 'project' ? w.hiddenProject : null })] }), status: status as number,
+  })),
+  'put /holidays/:id': [{ path: () => `/holidays/${w.holiday}`, body: () => off({ scope: 'site', scopeId: w.mine }), status: 404 }],
+  'delete /holidays/:id': [{ path: () => `/holidays/${w.holiday}`, status: 404 }],
 } satisfies Record<string, Probe[]>);
 
 const routes = apiRoutes(app).filter((r) => !PUBLIC.has(key(r)) && !r.path.startsWith('/api/v1/platform'));
@@ -133,7 +142,7 @@ const hiddenNow = async () => ({
   site: await admin.site.findUnique({ where: { id: w.hidden } }), project: await admin.project.findUnique({ where: { id: w.hiddenProject } }),
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
   worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true, transfers: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
-  rules: await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
+  rules: await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), holidays: await admin.publicHoliday.findMany({ where: { tenantId } }),
 });
 
 beforeAll(async () => {
@@ -174,6 +183,7 @@ beforeAll(async () => {
   const ruled = { tenantId, key: 'hours.standard', value: { hours: 7 }, before: { hours: 8 }, fromDate: new Date('2027-01-01'), status: 'active', reason: MARK, createdBy: MARK, createdById: ID };
   w.rule = (await admin.rule.create({ data: { ...ruled, siteId: w.hidden } })).id;
   w.personRule = (await admin.rule.create({ data: { ...ruled, employeeId: w.worker } })).id;
+  w.holiday = (await admin.publicHoliday.create({ data: { tenantId, name: MARK, siteId: w.hidden, fromDate: new Date('2027-06-01'), toDate: new Date('2027-06-01') } })).id;
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
     const u = await makeUser(id, PW, 'user', tenantId);
@@ -250,7 +260,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

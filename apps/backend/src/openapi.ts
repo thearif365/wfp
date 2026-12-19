@@ -53,6 +53,22 @@ export const openapi = {
     },
     '/api/v1/rules/{id}/end': { post: { ...secured, summary: 'Give a rule a last day ({ lastDay, reason })', responses: ok('id') } },
     '/api/v1/rules/{id}': { delete: { ...secured, summary: 'Take back a change that has not started', responses: ok('id') } },
+    '/api/v1/attendance-statuses': {
+      get: { ...secured, summary: 'What can be picked for a day: mark, name, Urdu name and a fixed meaning (attendance, payroll or rules.change)', responses: ok('mayChange, rows') },
+      post: { ...secured, summary: 'Add a status (rules.change at every site)', responses: { 201: { description: 'created' } } },
+    },
+    '/api/v1/attendance-statuses/{id}': {
+      put: { ...secured, summary: 'Change a status; its meaning cannot change, and every meaning keeps a status for labor and for staff', responses: ok('the status') },
+      delete: { ...secured, summary: 'Delete a status', responses: ok('id') },
+    },
+    '/api/v1/holidays': {
+      get: { ...secured, summary: 'Public holidays of the company and of the places the user may see', responses: ok('today, projects, sites, rows') },
+      post: { ...secured, summary: 'Add holidays ({ holidays: [{ name, nameUr, from, to, scope, scopeId, labor, staff, expected }] }), all or none', responses: { 201: { description: 'ids' }, 400: { description: 'the same place already has a holiday on one of the days' } } },
+    },
+    '/api/v1/holidays/{id}': {
+      put: { ...secured, summary: 'Change a holiday', responses: ok('id') },
+      delete: { ...secured, summary: 'Delete a holiday', responses: ok('id') },
+    },
     '/api/v1/company': {
       get: { ...secured, summary: 'Super Administrator: company profile and settings', responses: ok('company') },
       put: { ...secured, summary: 'Super Administrator: change profile and company settings', responses: ok('company') },

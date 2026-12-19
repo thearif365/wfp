@@ -9,6 +9,7 @@ import swaggerUi from 'swagger-ui-express';
 import { corsOrigins, env } from './config/env';
 import { prisma } from './db/prisma';
 import { errorHandler, notFoundHandler } from './middleware/error';
+import { calendarRouter } from './modules/calendar/calendar.routes';
 import { listsRouter } from './modules/lists/lists.routes';
 import { rulesRouter } from './modules/rules/rules.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
@@ -80,6 +81,7 @@ export function createApp() {
   app.use('/api/v1', employeesRouter);
   app.use('/api/v1', listsRouter);
   app.use('/api/v1', rulesRouter);
+  app.use('/api/v1', calendarRouter);
   app.use('/api/v1', settingsRouter);
   app.use('/api/v1', backupsRouter);
   app.use('/api/v1', searchRouter);

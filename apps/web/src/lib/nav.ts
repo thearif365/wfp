@@ -4,7 +4,9 @@ import { maySeeRules } from './rules';
 export interface NavItem { to: string; label: string; icon: string; note?: string; keywords?: string }
 export interface NavGroup { key: string; label: string; items: NavItem[] }
 
-const RULES_ITEM: NavItem = { to: '/rules', label: 'HR and Payroll Rules', icon: 'Scale', keywords: 'settings policy policies overtime leave days salary divisor holidays working hours pay periods approval lock rounding medical' };
+const RULES_ITEMS: NavItem[] = [{ to: '/rules', label: 'HR and Payroll Rules', icon: 'Scale', keywords: 'settings policy policies overtime leave days salary divisor holidays working hours pay periods approval lock rounding medical' },
+  { to: '/holidays', label: 'Public Holidays', icon: 'Calendar', keywords: 'calendar eid gazetted days off vacation' },
+  { to: '/attendance-statuses', label: 'Attendance Statuses', icon: 'ClipboardCheck', keywords: 'present absent half day leave marks urdu' }];
 
 /**
  * The menu, grouped. Built from data: fixed setup pages per role + every module the user may view
@@ -36,14 +38,14 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
     }
     if (me.role === 'company_owner') {
       add('setup', { to: '/settings', label: 'Settings', icon: 'SlidersHorizontal', keywords: 'setup configuration all settings' });
-      add('setup', RULES_ITEM);
+      for (const i of RULES_ITEMS) add('setup', i);
       add('setup', { to: '/company', label: 'Company', icon: 'Settings', keywords: 'profile settings financial year' });
       add('setup', { to: '/users', label: 'Users', icon: 'Users', keywords: 'people access permissions' });
       add('setup', { to: '/lists', label: 'Lists', icon: 'List', keywords: 'designations departments document types payment methods' });
       add('setup', { to: '/number-formats', label: 'Number formats', icon: 'FileText', keywords: 'document numbering prefix series payslip payroll' });
       add('setup', { to: '/audit', label: 'Audit log', icon: 'History', keywords: 'history changes who when log' });
       add('setup', { to: '/backups', label: 'Backups', icon: 'DatabaseBackup', keywords: 'backup restore download copy' });
-    } else if (maySeeRules(me)) add('setup', RULES_ITEM);
+    } else if (maySeeRules(me)) for (const i of RULES_ITEMS) add('setup', i);
   }
 
   return {

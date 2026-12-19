@@ -64,6 +64,8 @@ model Company {
   docSeries DocSeries[]
   employees Employee[]
   rules     Rule[]
+  statuses  AttendanceStatus[]
+  holidays  PublicHoliday[]
 
   @@map("companies")
 }
@@ -99,6 +101,7 @@ model Project {
   status  ListItem @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   sites   Site[]
   rules   Rule[]
+  holidays PublicHoliday[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -133,6 +136,7 @@ model Site {
   transfersFrom Transfer[]   @relation("transferFrom")
   transfersTo   Transfer[]   @relation("transferTo")
   rules         Rule[]
+  holidays      PublicHoliday[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -496,4 +500,50 @@ model Rule {
 
   @@index([tenantId, key, fromDate])
   @@map("rules")
+}
+
+/// What can be picked for a day of attendance. The meaning never changes: payroll reads only that (shared/attendance.ts).
+model AttendanceStatus {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String  @map("tenant_id") @db.Uuid
+  /// The short mark on the register, e.g. "P".
+  code     String
+  name     String
+  nameUr   String? @map("name_ur")
+  meaning  String
+  /// both | labor | staff
+  category String  @default("both")
+  isActive Boolean @default(true) @map("is_active")
+  sort     Int     @default(0)
+
+  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@map("attendance_statuses")
+}
+
+/// A public holiday, for the whole company (no project, no site), one project or one site.
+/// The database also checks: no two on the same day for the same place.
+model PublicHoliday {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  nameUr    String?  @map("name_ur")
+  fromDate  DateTime @map("from_date") @db.Date
+  toDate    DateTime @map("to_date") @db.Date
+  projectId String?  @map("project_id") @db.Uuid
+  siteId    String?  @map("site_id") @db.Uuid
+  /// rule | paid | unpaid | none (a working day for them)
+  labor     String   @default("rule")
+  staff     String   @default("rule")
+  /// The date may still move (it follows the moon).
+  expected  Boolean  @default(false)
+
+  company Company  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  site    Site?    @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, fromDate])
+  @@map("public_holidays")
 }

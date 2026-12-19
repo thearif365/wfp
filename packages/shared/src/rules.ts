@@ -78,6 +78,7 @@ export const RULES: RuleDef[] = [
   { key: 'week.holidays', section: 'Attendance', question: 'Which days are the weekly holiday?', timing: 'day', scopes: ALL,
     fields: [{ key: 'days', label: 'Weekly holiday', type: 'days' }], start: { days: [0] },
     say: (v) => ((v.days as number[]).length ? (v.days as number[]).map((d) => WEEKDAYS[d]).join(', ') : 'No weekly holiday') },
+  pickOne('week.both', 'Attendance', 'A public holiday falls on the weekly holiday: which one counts?', [['weekly', 'The weekly holiday'], ['public', 'The public holiday']], 'weekly', { scopes: ALL, help: 'It matters where one of them is paid and the other is not.' }),
   { key: 'attendance.halfDay', section: 'Attendance', question: 'Can someone be marked for half a day?', timing: 'day', scopes: PLACES,
     fields: [{ key: 'allowed', label: 'Half day', type: 'yesno' }, { key: 'part', label: 'Part of the day that is paid', type: 'number', min: 1, max: 99, unit: '%', when: { allowed: [true] } }],
     start: { allowed: true, part: 50 }, say: (v) => (v.allowed ? `Yes, ${n(v.part)}% is paid` : 'No') },

@@ -16,3 +16,5 @@ export * from './employees';
 export * from './employee-import';
 export * from './transfers';
 export * from './rules';
+export * from './attendance';
+export * from './holidays';
