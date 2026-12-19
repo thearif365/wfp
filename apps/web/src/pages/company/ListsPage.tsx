@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LIST_KINDS, type ListExtraField } from '@wfp/shared';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { CodeInput } from '@/components/CodeInput';
+import { listCode } from '@/lib/codes';
 import { Badge, Field, FormDialog, FormGrid, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
 import { del, post, put } from '@/lib/api';
 import { useList, type ListEntry } from '@/lib/lists';
@@ -78,7 +80,7 @@ export function ListsPage() {
         {form && (
           <FormGrid cols={2}>
             <Field label="Name"><input value={form.name} onChange={(e) => set({ name: e.target.value })} autoFocus /></Field>
-            <Field label="Code" hint="Short code, e.g. MASON"><input value={form.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></Field>
+            <Field label="Code" hint="Short code, e.g. MASON"><CodeInput maxLength={30} value={form.code} onChange={(v) => set({ code: v.toUpperCase() })} suggestion={form.id ? undefined : listCode(form.name, list.data?.map((e) => e.code) ?? [])} /></Field>
             {fields.map((f) => <Field key={f.key} label={f.label} hint={f.help} span={f.type === 'select' ? 2 : undefined}>{editor(f)}</Field>)}
             <Field label="Order" hint="Lower numbers come first"><input className="num-input" inputMode="numeric" value={form.sort} onChange={(e) => set({ sort: e.target.value })} /></Field>
             <Field label="Status"><Toggle checked={form.isActive} onChange={(v) => set({ isActive: v })} text={form.isActive ? 'Active' : 'Switched off (hidden from new entries)'} /></Field>

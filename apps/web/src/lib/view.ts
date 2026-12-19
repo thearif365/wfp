@@ -10,7 +10,7 @@ export type ViewStyle = 'classic' | 'modern';
 const STORAGE_KEY = 'wfp.view';
 const store = (): Storage | undefined => { try { return window.localStorage ?? undefined; } catch { return undefined; } };
 
-export const toView = (v: unknown): ViewStyle => (v === 'modern' ? 'modern' : 'classic');
+export const toView = (v: unknown): ViewStyle => (v === 'classic' ? 'classic' : 'modern');
 
 export function applyView(v: unknown) {
   const view = toView(v);

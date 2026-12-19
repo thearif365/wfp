@@ -57,7 +57,7 @@ export function Field({ label, hint, error, span, children }: { label: string; h
   );
 }
 
-/** ChatGPT-style on/off switch. `text` sits next to the switch (same height as an input). */
+/** On/off switch. `text` sits next to the switch (same height as an input). */
 export function Toggle({ checked, onChange, text, disabled }: { checked: boolean; onChange: (v: boolean) => void; text?: string; disabled?: boolean }) {
   return (
     <span className={`toggle${disabled ? ' disabled' : ''}`}>

@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (meQuery.data) applySize(meQuery.data.user.screenSize); }, [meQuery.data?.user.screenSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The company's view (Classic or Modern, a company setting).
-  useEffect(() => { if (meQuery.data) applyView(String(meQuery.data.settings?.viewStyle ?? 'classic')); }, [meQuery.data?.settings?.viewStyle]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (meQuery.data) applyView(String(meQuery.data.settings?.viewStyle ?? 'modern')); }, [meQuery.data?.settings?.viewStyle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onOut = () => { setTok(null); qc.clear(); };

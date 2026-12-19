@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CORE_MODULES, MODULES, PASSWORD_MAX, PASSWORD_MIN, PLATFORM_ASSIGNED_SETTINGS } from '@wfp/shared';
 import { useState } from 'react';
+import { CodeInput } from '@/components/CodeInput';
+import { initialsCode, loginIdFor } from '@/lib/codes';
 import { SettingsFields } from '@/components/SettingsFields';
 import { Badge, ChoiceGrid, Field, FormDialog, FormGrid, FormSection, ListHeader, OkText, TableState } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
@@ -35,6 +37,7 @@ export function CompaniesPage() {
   const [newPw, setNewPw] = useState('');
   const [resetDone, setResetDone] = useState('');
   const list = useQuery({ queryKey: ['companies', q], queryFn: () => get<CompanyRow[]>(`/api/v1/platform/companies?q=${encodeURIComponent(q)}`) });
+  const all = useQuery({ queryKey: ['companies', ''], queryFn: () => get<CompanyRow[]>('/api/v1/platform/companies?q=') }); // codes in use, whatever the filter
   const themes = useQuery({ queryKey: ['themes'], queryFn: () => get<ThemeRow[]>('/api/v1/themes') });
 
   const defaults = useQuery({ queryKey: ['platform-settings'], queryFn: () => get<{ settings: Record<string, Value>; enabledModules: string[] }>('/api/v1/platform/settings') });
@@ -105,8 +108,8 @@ export function CompaniesPage() {
           <>
             <FormSection title="Company">
               <FormGrid cols={3}>
-                <Field label="Code" hint="Short, e.g. TCL"><input value={form.code} onChange={(e) => set({ code: e.target.value })} /></Field>
                 <Field label="Company name" span={2}><input value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+                <Field label="Code" hint="Short, e.g. TCL"><CodeInput value={form.code} onChange={(code) => set({ code })} suggestion={form.id ? undefined : initialsCode(form.name, all.data?.map((c) => c.code) ?? [])} /></Field>
                 <Field label="Phone"><input value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
                 <Field label="Email" span={2}><input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
                 <Field label="Address" span={2}><input value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
@@ -119,10 +122,10 @@ export function CompaniesPage() {
             {!form.id && (
               <FormSection title="Head Office and administrator" description="The administrator signs in and sets up the rest.">
                 <FormGrid cols={3}>
-                  <Field label="Head Office code"><input value={form.siteCode} onChange={(e) => set({ siteCode: e.target.value.toUpperCase() })} /></Field>
+                  <Field label="Head Office code"><CodeInput value={form.siteCode} onChange={(v) => set({ siteCode: v.toUpperCase() })} suggestion="HO" /></Field>
                   <Field label="Head Office name" span={2}><input value={form.siteName} onChange={(e) => set({ siteName: e.target.value })} /></Field>
                   <Field label="Administrator name"><input value={form.owner.name} onChange={(e) => set({ owner: { ...form.owner, name: e.target.value } })} /></Field>
-                  <Field label="User ID" hint="Used to sign in"><input autoComplete="off" value={form.owner.loginId} onChange={(e) => set({ owner: { ...form.owner, loginId: e.target.value } })} /></Field>
+                  <Field label="User ID" hint="Used to sign in"><CodeInput maxLength={30} value={form.owner.loginId} onChange={(loginId) => set({ owner: { ...form.owner, loginId } })} suggestion={loginIdFor(form.owner.name, all.data?.flatMap((c) => c.owner?.loginId ?? []) ?? [])} /></Field>
                   <Field label="Password" hint={`At least ${PASSWORD_MIN} characters`}>
                     <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={form.owner.password} onChange={(e) => set({ owner: { ...form.owner, password: e.target.value } })} />
                   </Field>

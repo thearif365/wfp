@@ -2,6 +2,7 @@ import { ROLE_LABELS } from '@wfp/shared';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SitePicker } from '@/components/SitePicker';
+import { TodayTag } from '@/components/TodayTag';
 import { CreateMenu } from '@/components/CreateMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { TopNav } from '@/components/TopNav';
@@ -22,7 +23,7 @@ type Favs = ReturnType<typeof useFavorites>;
 function Item({ item, favs, drag }: { item: NavItem; favs?: Favs; drag?: { dragging: string | null; setDragging: (to: string | null) => void } }) {
   const on = favs?.isFavorite(item.to) ?? false;
   return (
-    <div className={`nav-row${drag?.dragging === item.to ? ' dragging' : ''}`}
+    <div className={`nav-row${item.note ? ' later' : ''}${drag?.dragging === item.to ? ' dragging' : ''}`}
       draggable={!!drag}
       onDragStart={drag ? (e) => { e.dataTransfer.effectAllowed = 'move'; drag.setDragging(item.to); } : undefined}
       onDragOver={drag ? (e) => { if (drag.dragging) { e.preventDefault(); if (drag.dragging !== item.to) favs!.move(drag.dragging, item.to); } } : undefined}
@@ -43,8 +44,8 @@ function Item({ item, favs, drag }: { item: NavItem; favs?: Favs; drag?: { dragg
 }
 
 /**
- * ChatGPT-style layout: quiet sidebar with grouped, collapsible sections and the user menu at the bottom;
- * a top bar with the universal search; a wide, airy page. On phones the sidebar slides in.
+ * The frame: a side menu with the company's logo, grouped, collapsible sections and the user menu at the bottom;
+ * a top bar with the search, today's date and the working site. On phones the menu slides in.
  */
 export function Shell() {
   const { me, logout } = useAuth();
@@ -169,6 +170,7 @@ export function Shell() {
           )}
           <button type="button" className="icon-btn mobile-only" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Icon name="Menu" /></button>
           <GlobalSearch />
+          <TodayTag />
           <SitePicker />
         </header>
         <main className="page">

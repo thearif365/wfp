@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACCESS_LEVEL_LABELS, ACCESS_LEVELS, extraRightsFor, levelKeys, levelOf, moduleKeys, MODULES, PASSWORD_MAX, passwordMin, ROLE_LABELS, ROLE_TEMPLATES, rolePermissions, type AccessLevel, type ModuleKey } from '@wfp/shared';
 import { useState } from 'react';
+import { CodeInput } from '@/components/CodeInput';
+import { loginIdFor } from '@/lib/codes';
 import { Icon } from '@/components/Icon';
 import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
@@ -30,6 +32,7 @@ export function UsersPage() {
   const [q, setQ] = useState('');
   const [form, setForm] = useState<Form | null>(null);
   const list = useQuery({ queryKey: ['users', q], queryFn: () => get<UserRow[]>(`/api/v1/users?q=${encodeURIComponent(q)}`) });
+  const all = useQuery({ queryKey: ['users', ''], queryFn: () => get<UserRow[]>('/api/v1/users?q=') }); // User IDs in use, whatever the filter
   const sites = useQuery({ queryKey: ['sites', ''], queryFn: () => get<Site[]>('/api/v1/sites?q=') });
   const activeSites = sites.data?.filter((b) => b.isActive) ?? [];
   const modules = MODULES.filter((m) => me?.enabledModules.includes(m.key));
@@ -88,8 +91,8 @@ export function UsersPage() {
           <>
             <FormSection title="Sign-in">
               <FormGrid cols={3}>
-                <Field label="User ID" hint="Used to sign in"><input autoComplete="off" value={form.loginId} onChange={(e) => setForm({ ...form, loginId: e.target.value })} /></Field>
                 <Field label="Name"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                <Field label="User ID" hint="Used to sign in"><CodeInput maxLength={30} value={form.loginId} onChange={(loginId) => setForm({ ...form, loginId })} suggestion={form.id ? undefined : loginIdFor(form.name, all.data?.map((u) => u.loginId) ?? [])} /></Field>
                 <Field label={form.id ? 'New password' : 'Password'} hint={form.id ? 'Leave empty to keep the current one' : `At least ${passwordMin(me?.settings.passwordMinLength)} characters`}>
                   <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 </Field>

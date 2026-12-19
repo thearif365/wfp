@@ -5,19 +5,19 @@ describe('view (Classic or Modern)', () => {
   afterEach(() => window.localStorage.clear());
 
   it('puts the view on <html> and remembers it on the device', () => {
-    applyView('modern');
-    expect(document.documentElement.dataset.view).toBe('modern');
-    expect(rememberedView()).toBe('modern');
+    applyView('classic');
+    expect(document.documentElement.dataset.view).toBe('classic');
+    expect(rememberedView()).toBe('classic');
     document.documentElement.dataset.view = '';
     applyRememberedView();
-    expect(document.documentElement.dataset.view).toBe('modern');
+    expect(document.documentElement.dataset.view).toBe('classic');
   });
 
-  it('anything unknown is Classic', () => {
+  it('anything unknown is Modern', () => {
     applyView('fancy');
-    expect(document.documentElement.dataset.view).toBe('classic');
+    expect(document.documentElement.dataset.view).toBe('modern');
     window.localStorage.clear();
-    expect(rememberedView()).toBe('classic');
+    expect(rememberedView()).toBe('modern');
   });
 });
 

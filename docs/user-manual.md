@@ -8,17 +8,30 @@ Type your User ID and password and choose **Sign in**. After several wrong passw
 short time. If you forget your password, ask your Super Administrator for a new one.
 
 Your name at the bottom of the menu opens **My profile and theme**, where you change your password, colours and text size.
+**Site Office** is the standard look. **High Contrast** is made for bright sunlight, **Midnight** and **Dark Amber** for night work.
+
+## Home
+
+Home shows a board for each of your sites: the project, the place and who runs it. A yellow line says what a site still needs,
+such as a timekeeper. Click a board to open the site. Pages that are not ready yet are under **Still being built**.
 
 ## Finding things
 
 Press **Ctrl K**, or use the box at the top, and type a name or a page. The star next to a menu item puts it under
 Favourites.
 
+## Codes
+
+When a form asks for a code or a User ID, a suggestion shows in grey. Press **Tab** to use it, tap **Use** on a phone, or type your own.
+
 ## Projects and sites
+
+A **project** is the job, such as a housing scheme. A **site** is a place where people work for that job. One project can have
+several sites. Workers, timekeepers and attendance belong to a site; costs add up per site and per project.
 
 Under **Workforce > Projects and Sites** you see the Head Office first, then each project with its sites. Click a line to open it.
 
-1. Choose **Add project**: a short code, a name, dates and a status.
+1. Choose **Add project**: a name, a short code, dates and a status.
 2. Choose **Add site**, pick the project, and fill in the code, name and location.
 3. Under **Who runs it**, add the project manager, site supervisor and timekeepers. A manager or supervisor can be typed in.
    A timekeeper must be a user who can sign in.

@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { can, SITE_PERSON_LABELS, SITE_PERSON_ROLES, type SitePersonRole } from '@wfp/shared';
 import { Fragment, useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { CodeInput } from '@/components/CodeInput';
+import { nextCode, projectCode } from '@/lib/codes';
 import { Badge, Field, FormDialog, FormGrid, FormSection, PageHeader, TableState, Toggle, useAddParam } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -102,16 +104,16 @@ export function ProjectsPage() {
   const namesOf = (s: Site, role: SitePersonRole) => current(s).filter((p) => p.role === role);
   const siteLine = (s: Site) => (
     <tr key={s.id} className="clickable" onClick={() => editSite(s)}>
-      <td className={s.kind === 'site' ? 'indent-1' : undefined}><div className="cell-main">{s.name}</div><div className="cell-sub code">{s.code}</div></td>
-      <td>{s.address ?? '-'}</td>
+      <td className={`card-title${s.kind === 'site' ? ' indent-1' : ''}`}><div className="cell-main">{s.name}</div><div className="cell-sub code">{s.code}</div></td>
+      <td data-label="Location" className={s.address ? undefined : 'card-hide'}>{s.address ?? <span className="muted">-</span>}</td>
       {SITE_PERSON_ROLES.map((role) => (
-        <td key={role}>
+        <td key={role} data-label={SITE_PERSON_LABELS[role]} className={namesOf(s, role).length ? undefined : 'card-hide'}>
           {namesOf(s, role).map((p) => <div key={p.id}>{p.name}{p.switchedOff ? ' (switched off)' : ''}</div>)}
           {namesOf(s, role).some((p) => p.needsRights) && <Badge tone="warn">Needs rights</Badge>}
           {!namesOf(s, role).length && <span className="muted">-</span>}
         </td>
       ))}
-      <td>{s.isActive ? <Badge tone="ok">Active</Badge> : <Badge>Switched off</Badge>}</td>
+      <td data-label="Status">{s.isActive ? <Badge tone="ok">Active</Badge> : <Badge>Switched off</Badge>}</td>
     </tr>
   );
 
@@ -130,21 +132,21 @@ export function ProjectsPage() {
         </>
       } />
       <div className="table-wrap table-scroll">
-        <table className="grid">
+        <table className="grid site-list">
           <thead><tr><th>Site</th><th>Location</th>{SITE_PERSON_ROLES.map((r) => <th key={r}>{SITE_PERSON_LABELS[r]}</th>)}<th>Status</th></tr></thead>
           <tbody>
             {showHead && siteLine(head)}
             {groups.map(({ p, sites: own }) => (
               <Fragment key={p.id}>
                 <tr className="group-row clickable" onClick={() => editProject(p)}>
-                  <td colSpan={5}>
+                  <td colSpan={5} className="card-title">
                     <span className="project-line"><Icon name="HardHat" size={16} />{p.name}<span className="cell-sub code">{p.code}</span><span className="cell-sub">{dates(p.startDate, p.endDate)}</span></span>
                   </td>
                   <td><Badge>{p.status.name}</Badge></td>
                 </tr>
                 {own.map(siteLine)}
                 {!p.siteCount && (
-                  <tr><td colSpan={6} className="indent-1 muted">No sites yet. {mayAdd && <button type="button" className="link-btn" onClick={() => addSite(p.id)}>Add the first site</button>}</td></tr>
+                  <tr><td colSpan={6} className="card-title indent-1 muted">No sites yet. {mayAdd && <button type="button" className="link-btn" onClick={() => addSite(p.id)}>Add the first site</button>}</td></tr>
                 )}
               </Fragment>
             ))}
@@ -161,8 +163,11 @@ export function ProjectsPage() {
         {project && (
           <fieldset className="plain" disabled={readOnlyProject}>
             <FormGrid cols={2}>
-              <Field label="Project code" hint="Short, e.g. CANAL"><input maxLength={20} value={project.code} onChange={(e) => setProject({ ...project, code: e.target.value.toUpperCase() })} /></Field>
               <Field label="Project name"><input value={project.name} onChange={(e) => setProject({ ...project, name: e.target.value })} /></Field>
+              <Field label="Project code" hint="Short, e.g. CANAL">
+                <CodeInput maxLength={20} value={project.code} onChange={(v) => setProject({ ...project, code: v.toUpperCase() })}
+                  suggestion={project.id ? undefined : projectCode(project.name, projects.data?.map((p) => p.code) ?? [])} />
+              </Field>
               <Field label="Start date"><input type="date" value={project.startDate} onChange={(e) => setProject({ ...project, startDate: e.target.value })} /></Field>
               <Field label="End date"><input type="date" value={project.endDate} onChange={(e) => setProject({ ...project, endDate: e.target.value })} /></Field>
               <Field label="Status" hint="The choices are under Lists">
@@ -184,7 +189,10 @@ export function ProjectsPage() {
           <fieldset className="plain" disabled={readOnlySite}>
             <FormSection title={site.kind === 'head_office' ? 'Head Office' : 'Site'}>
               <FormGrid cols={3}>
-                <Field label="Code" hint="Used in document numbers, e.g. S01"><input maxLength={10} value={site.code} onChange={(e) => setSite({ ...site, code: e.target.value.toUpperCase() })} /></Field>
+                <Field label="Code" hint="Used in document numbers, e.g. S01">
+                  <CodeInput maxLength={10} value={site.code} onChange={(v) => setSite({ ...site, code: v.toUpperCase() })}
+                    suggestion={site.id ? undefined : nextCode(sites.data?.map((s) => s.code) ?? [], 'S01')} />
+                </Field>
                 <Field label="Name" span={2}><input value={site.name} onChange={(e) => setSite({ ...site, name: e.target.value })} /></Field>
                 {site.kind === 'site' && (
                   <Field label="Project">

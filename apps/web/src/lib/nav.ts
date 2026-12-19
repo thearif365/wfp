@@ -51,6 +51,12 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
 /** A page tied to a company setting shows only when the setting has that value. */
 const shown = (me: Me, p: ModulePage) => !p.when || String(me.settings[p.when.setting] ?? settingDef(p.when.setting)?.default) === p.when.is;
 
+/** The menu split for the home page: pages that work now, and pages a later phase brings. */
+export function splitByReady(groups: NavGroup[]) {
+  const pick = (later: boolean) => groups.map((g) => ({ ...g, items: g.items.filter((i) => !!i.note === later) })).filter((g) => g.items.length);
+  return { ready: pick(false), later: pick(true) };
+}
+
 /** Every page in the menu, for the search box's "Pages" section. */
 export const allNavItems = (me: Me) => {
   const { home, groups } = buildNav(me);

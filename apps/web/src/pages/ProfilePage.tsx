@@ -44,7 +44,7 @@ export function ProfilePage() {
           {themes.data?.map((t) => (
             <button key={t.key} type="button" className={`theme-card${t.key === me.theme.key ? ' active' : ''}`} onClick={() => pick.mutate(t)}>
               <span className="theme-swatch" style={{ borderColor: t.tokens.border, background: t.tokens.bg }}>
-                <span className="side" style={{ background: t.tokens.surface }} />
+                <span className="side" style={{ background: t.tokens.nav || `color-mix(in srgb, ${t.tokens.accent} 30%, #0c0f0d)` }} />
                 <span className="body">
                   <span className="line" style={{ background: t.tokens.text, width: '70%' }} />
                   <span className="line" style={{ background: t.tokens.muted, width: '45%' }} />

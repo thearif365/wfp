@@ -1,4 +1,4 @@
-import { DEFAULT_THEMES, THEME_TOKEN_KEYS, type ThemeTokens } from '@wfp/shared';
+import { DEFAULT_THEME_KEY, DEFAULT_THEMES, THEME_TOKEN_KEYS, type ThemeTokens } from '@wfp/shared';
 
 export interface ThemeRow { key: string; name: string; tokens: ThemeTokens }
 
@@ -43,7 +43,7 @@ export function setBrandAccent(a: { theme: string; color: string } | null) {
 // window.localStorage (not the bare global): newer Node versions define their own `localStorage` that hides jsdom's in tests.
 const store = (): Storage | undefined => { try { return window.localStorage ?? undefined; } catch { return undefined; } };
 export const rememberTheme = (key: string) => store()?.setItem(STORAGE_KEY, key);
-export const rememberedTheme = () => store()?.getItem(STORAGE_KEY) ?? 'light';
+export const rememberedTheme = () => store()?.getItem(STORAGE_KEY) ?? DEFAULT_THEME_KEY;
 
 // Apply the remembered theme immediately (from the built-in copy) before the API answers.
 export function applyRememberedTheme() {

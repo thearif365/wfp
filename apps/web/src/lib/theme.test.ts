@@ -17,14 +17,14 @@ describe('themes', () => {
     expect(root.getPropertyValue('--navText')).toBe('#f3f5f2');
     applyTheme({ key: 'x', name: 'X', tokens: { ...DEFAULT_THEMES[0]!.tokens, nav: '#f0f0f0' } });
     expect(root.getPropertyValue('--navText')).toBe('#0d0d0d');
-    applyTheme(DEFAULT_THEMES.find((t) => t.key === 'forest')!);
+    applyTheme(DEFAULT_THEMES.find((t) => t.key === 'light')!);
     expect(root.getPropertyValue('--nav')).toBe('');
   });
 
   it('re-applies the remembered theme', () => {
-    rememberTheme('green');
+    rememberTheme('brick');
     applyRememberedTheme();
-    expect(document.documentElement.dataset.theme).toBe('green');
+    expect(document.documentElement.dataset.theme).toBe('brick');
   });
 });
 
@@ -49,7 +49,7 @@ const mix = (a: string, b: string, p: number) => {
 describe('every starter theme is readable', () => {
   it('has unique keys and all eight colours', () => {
     expect(new Set(DEFAULT_THEMES.map((t) => t.key)).size).toBe(DEFAULT_THEMES.length);
-    expect(DEFAULT_THEMES.length).toBe(22);
+    expect(DEFAULT_THEMES.length).toBe(11);
     for (const t of DEFAULT_THEMES) for (const v of Object.values(t.tokens)) expect(v, `${t.key}`).toMatch(/^#[0-9a-f]{6}$/);
   });
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { settingDef } from '@wfp/shared';
+import { DEFAULT_THEME_KEY, settingDef } from '@wfp/shared';
 import { useEffect } from 'react';
 import { get } from './api';
 import { setBrandAccent } from './theme';
@@ -11,7 +11,7 @@ export interface Brand {
 }
 
 const FALLBACK: Brand = {
-  name: (import.meta.env.VITE_PRODUCT_NAME as string | undefined) ?? String(settingDef('brandName')?.default ?? ''), tagline: '', color: '', defaultTheme: 'light',
+  name: (import.meta.env.VITE_PRODUCT_NAME as string | undefined) ?? String(settingDef('brandName')?.default ?? ''), tagline: '', color: '', defaultTheme: DEFAULT_THEME_KEY,
   supportPhone: '', supportEmail: '', supportWebsite: '', printFooter: '', logo: null,
 };
 let current: Brand = FALLBACK;

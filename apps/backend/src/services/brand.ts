@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Prisma } from '@prisma/client';
-import { settingDef } from '@wfp/shared';
+import { DEFAULT_THEME_KEY, settingDef } from '@wfp/shared';
 import type { Tx } from '../db/prisma';
 import type { AuthCtx } from '../middleware/auth';
 import { badRequest } from '../utils/errors';
@@ -32,7 +32,7 @@ export async function readBrand(db: Reader): Promise<Brand> {
   };
   const logo = rows.find((r) => r.key === LOGO_KEY)?.value;
   return {
-    name: v('brandName') || String(settingDef('brandName')?.default ?? ''), tagline: v('brandTagline'), color: v('brandColor'), defaultTheme: v('defaultTheme') || 'light',
+    name: v('brandName') || String(settingDef('brandName')?.default ?? ''), tagline: v('brandTagline'), color: v('brandColor'), defaultTheme: v('defaultTheme') || DEFAULT_THEME_KEY,
     supportPhone: v('supportPhone'), supportEmail: v('supportEmail'), supportWebsite: v('supportWebsite'), printFooter: v('printFooter'),
     logo: typeof logo === 'string' && logo ? logo : null,
   };

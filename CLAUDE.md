@@ -26,6 +26,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
   `audit_logs.by_platform` rows are hidden from every company by RLS. Where a company record needs an author, show
   "Platform support". The platform owner can read all logs.
 - **Site isolation**: a user sees only their sites. Check it in the API for every route that takes a site or a site's record.
+  `tests/site-limits.test.ts` walks every route: a new route fails it until it is listed there with a request aimed at a hidden site.
 - **No policy in code.** Leave days, divisors, overtime, periods, hours, weekly holidays, approvals and locks are rules with
   from/to dates, read through the rules engine. Order: employee, site, project, category, company. Every option is built and tested.
 - **Own approval**: HR may approve its own tasks by default; a rule per approval type switches that off.
@@ -37,6 +38,9 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 - **Permissions** come from `MODULES` (view, add, change, delete, per site) and `EXTRA_RIGHTS`; the same `can()` checks in the API and the UI.
 - **Audit**: changes that matter call `audit(tx, ctx, { action, entity, recordId, before, after })`.
 - **Delete with safety check**: 409 with a plain message when a record is used elsewhere; offer "switch off".
+- **Look**: Modern view and the Site Office theme are the defaults. Headings, labels and figures use Barlow (`--font-sign`); amber (`--signal`)
+  only for what needs attention and the open menu item. New themes must pass `theme.test.ts`; check Classic, a dark theme and a phone.
+- **Codes**: every box for a new code is `CodeInput` with a suggestion from `lib/codes.ts` (Tab fills it); put the name before the code.
 - **Screens**: shared parts from `components/ui.tsx`; colours only from theme variables; every module has an icon, a menu group and a
   search provider; pages open `?open=<id>`. Timekeeper screens: few, big buttons, phone first, English and Urdu (right to left).
 - **CSV and Excel** cells are escaped against formula injection.

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { THEME_TOKEN_KEYS } from '@wfp/shared';
 import { useState } from 'react';
+import { CodeInput } from '@/components/CodeInput';
+import { dashKey } from '@/lib/codes';
 import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, TableState, Toggle } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import { useOpenParam } from '@/lib/useOpenParam';
@@ -58,7 +60,7 @@ export function ThemesPage() {
             <FormSection title="Theme">
               <FormGrid cols={4}>
                 <Field label="Name" span={2}><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-                <Field label="Key" hint="e.g. ocean-blue"><input value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} /></Field>
+                <Field label="Key" hint="e.g. ocean-blue"><CodeInput maxLength={30} value={form.key} onChange={(key) => setForm({ ...form, key })} suggestion={form.id ? undefined : dashKey(form.name, list.data?.map((t) => t.key) ?? [])} /></Field>
                 <Field label="Order"><input type="number" value={form.sort} onChange={(e) => setForm({ ...form, sort: Number(e.target.value) })} /></Field>
                 <Field label="Shown to users"><Toggle checked={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} text={form.isActive ? 'Yes' : 'No'} /></Field>
               </FormGrid>

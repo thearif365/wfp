@@ -31,13 +31,17 @@ describe('projects and sites in a browser', () => {
     await app.shot(boss, '1-empty');
     await boss.getByRole('button', { name: 'Add project', exact: true }).click();
     const d = boss.getByRole('dialog');
-    await d.getByLabel('Project code').fill('canal');
     await d.getByLabel('Project name').fill('Canal Road Housing');
+    await d.getByLabel('Project code').press('Tab'); // the suggested code
+    expect(await d.getByLabel('Project code').inputValue()).toBe('CANAL');
     await d.getByLabel('Start date').fill('2026-07-01');
     await d.getByRole('button', { name: 'Save', exact: true }).click();
     await boss.getByText('Canal Road Housing').waitFor();
     await boss.getByRole('button', { name: 'Add the first site' }).click();
-    await d.getByLabel('Code', { exact: false }).first().fill('s01');
+    await app.shot(boss, '13-code-suggestion');
+    await d.getByLabel('Code', { exact: false }).first().press('Tab');
+    expect(await d.getByLabel('Code', { exact: false }).first().inputValue()).toBe('S01');
+    expect(await d.getByLabel('Name', { exact: true }).first().evaluate((el) => el === document.activeElement)).toBe(true);
     await d.getByLabel('Name', { exact: true }).first().fill('Canal Road Site');
     await d.getByLabel('Location').fill('Canal Road, Lahore');
     await d.getByRole('button', { name: 'Add person' }).click();
@@ -51,6 +55,15 @@ describe('projects and sites in a browser', () => {
     await d.waitFor({ state: 'detached' });
     await boss.getByText('Needs rights').waitFor();
     await app.shot(boss, '3-list');
+  });
+
+  it('the home page shows a board for each site, and what it needs', async () => {
+    await boss.goto(app.url);
+    const board = boss.getByRole('link', { name: /Canal Road Site/ });
+    await board.getByText('Timekeeper needs rights').waitFor();
+    await app.shot(boss, '9-home');
+    await board.click();
+    await boss.getByRole('dialog', { name: 'Canal Road Site' }).getByRole('button', { name: 'Cancel' }).click();
   });
 
   it('gives the timekeeper their rights with one button', async () => {
@@ -90,6 +103,20 @@ describe('projects and sites in a browser', () => {
     await page.getByRole('cell', { name: /Canal Road Site/ }).click();
     await page.getByRole('button', { name: 'Add person' }).scrollIntoViewIfNeeded();
     await app.shot(page, '8-phone-form');
+  });
+
+  it('signs out to the sign-in page', async () => {
+    for (const [name, width] of [['10-sign-in', 1280], ['11-sign-in-phone', 390]] as const) {
+      const page = await app.signIn('t_e2e_boss', PW, { width, height: 800 });
+      if (width < 800) await app.shot(page, '12-home-phone');
+      if (width < 800) await page.getByRole('button', { name: 'Open menu' }).click();
+      await page.getByRole('button', { name: /Super Administrator/ }).click();
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByLabel('User ID').waitFor();
+      await page.waitForTimeout(1500);
+      await app.shot(page, name);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
   });
 
   it('shows no errors in the browser', () => expect(app.problems).toEqual([]));
