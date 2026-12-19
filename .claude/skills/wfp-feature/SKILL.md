@@ -29,6 +29,8 @@ sections of `docs/REQUIREMENTS.md`.
 ## 4. Tests
 - `apps/backend/tests/<area>.test.ts`: happy path, refusals by role, another site and another company cannot see it, the
   platform owner's log stays hidden. Clean up in `afterAll`. Run the file, then everything.
+- New routes: add each one to `apps/backend/tests/site-limits.test.ts` (owner only, no site, or site with a request aimed at the
+  hidden site), and give the hidden site a record of the new kind carrying the marker name.
 - Rules: test each option, and a change of rule part-way through a period. Payroll: finalized runs stay the same after later
   changes. Keep the two pay examples in REQUIREMENTS (22,312.50 and 56,000) as tests.
 - Tick off the acceptance tests (REQUIREMENTS section 23) that belong to the phase.

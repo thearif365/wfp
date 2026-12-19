@@ -36,7 +36,7 @@ Three walls, from the outside in:
 |---|---|---|
 | Company | Row-level security on every table with `tenant_id` (`001_rls.sql`), forced, on a role that cannot bypass it | `security.audit`, `rls` |
 | Platform owner | `audit_logs.by_platform` rows hidden from companies by RLS; platform routes need the role; users of other companies and platform accounts are invisible | `rls`, `routes-security` |
-| Site | The API, through `sitesWith()` and `assertCan(..., siteId)` on every route that touches a site's data | One test per module, plus one that walks every route with a site in it |
+| Site | The API, through `sitesWith()` and `assertCan(..., siteId)` on every route that touches a site's data | One test per module, plus `site-limits.test.ts`, which walks every route and fails if a new one is not listed |
 
 - `withContext` sets the user, company and platform flag for one transaction, so they cannot leak to the next request.
 - **Hidden means not sent.** Without `wages.view` the API leaves pay out of the answer; the screen does not hide it.

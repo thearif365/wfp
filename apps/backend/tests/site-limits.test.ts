@@ -1,0 +1,173 @@
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MODULE_KEYS, permissionsFor, rolePermissions } from '@wfp/shared';
+import { createApp } from '../src/app';
+import { provisionCompany } from '../src/services/company-setup';
+import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
+import { apiRoutes, key, PUBLIC } from './routes';
+
+/**
+ * Site limits, on every API route. The person tested has EVERY right in site "Mine" and none in site "Hidden".
+ * EVERY ROUTE MUST BE IN ONE OF THE THREE LISTS BELOW. A new route fails the first test until it is:
+ *   OWNER    only the Super Administrator: the person tested is refused;
+ *   NO_SITE  holds nothing that belongs to a site (say why);
+ *   SITE     belongs to sites: give the request aimed at "Hidden" and the answer it must get.
+ * Besides, no answer of any GET route may contain anything from "Hidden".
+ */
+const app = createApp();
+const PW = 'Sl#12345';
+const MARK = 'ZZHIDDEN';
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '' };
+
+const OWNER = [
+  'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'delete /users/:id',
+  'post /lists/:kind', 'put /lists/:kind/:id', 'delete /lists/:kind/:id',
+  'get /number-formats', 'put /number-formats/:code', 'get /audit',
+  'get /backups', 'post /backups', 'get /backups/:name/download', 'post /backups/:name/restore', 'post /backups/restore', 'delete /backups/:name',
+  'post /sites/:id/people/:personId/rights',
+];
+const NO_SITE: Record<string, string> = {
+  'post /auth/logout': 'own account', 'get /auth/me': 'own account (its sites are checked below)', 'put /auth/me/theme': 'own account',
+  'put /auth/me/screen-size': 'own account', 'put /auth/me/favorites': 'own account', 'put /auth/me/create-menu': 'own account', 'put /auth/me/password': 'own account',
+  'get /lists/:kind': 'company lists, the same for every site',
+  'post /projects': 'a new project has no sites yet',
+  'get /sites/people-options': 'names of the company\'s users, to choose from',
+};
+interface Probe { path: () => string; body?: () => object; status: number }
+const project = () => ({ code: 'P9', name: 'Taken over', statusId: w.status });
+const site = (projectId: string) => ({ code: 'S9', name: 'Taken over', projectId, people: [] });
+const SITE: Record<string, Probe[]> = {
+  'get /search': [{ path: () => `/search?q=${MARK}`, status: 200 }, { path: () => '/search?q=zz', status: 200 }],
+  'get /projects': [{ path: () => '/projects', status: 200 }, { path: () => `/projects?q=${MARK}`, status: 200 }],
+  'put /projects/:id': [{ path: () => `/projects/${w.hiddenProject}`, body: project, status: 404 }],
+  'delete /projects/:id': [{ path: () => `/projects/${w.hiddenProject}`, status: 404 }],
+  'get /sites': [{ path: () => '/sites', status: 200 }, { path: () => `/sites?q=${MARK}`, status: 200 }],
+  'post /sites': [{ path: () => '/sites', body: () => site(w.hiddenProject), status: 400 }],
+  'put /sites/:id': [
+    { path: () => `/sites/${w.hidden}`, body: () => site(w.mineProject), status: 404 },
+    { path: () => `/sites/${w.mine}`, body: () => site(w.hiddenProject), status: 400 }, // moving their own site into a project they cannot see
+  ],
+  'delete /sites/:id': [{ path: () => `/sites/${w.hidden}`, status: 404 }],
+};
+
+const routes = apiRoutes(app).filter((r) => !PUBLIC.has(key(r)) && !r.path.startsWith('/api/v1/platform'));
+const short = (r: { method: string; path: string }) => `${r.method} ${r.path.replace('/api/v1', '')}`;
+const ID = '00000000-0000-4000-8000-000000000001';
+const fill = (p: string) => p.replace(':kind', 'project_status').replace(':name', 'x').replace(/:[A-Za-z]+/g, ID);
+const send = (auth: string, method: string, path: string, body?: object) => {
+  const r = (request(app) as unknown as Record<string, (p: string) => request.Test>)[method](`/api/v1${path}`).set('Authorization', auth);
+  return method === 'get' || method === 'delete' ? r : r.send(body ?? {});
+};
+
+let one = '', both = '', none = '';
+let tenantId = '', oneId = '';
+const hiddenNow = async () => ({
+  site: await admin.site.findUnique({ where: { id: w.hidden } }), project: await admin.project.findUnique({ where: { id: w.hiddenProject } }),
+  people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
+});
+
+beforeAll(async () => {
+  const { company } = await makeCompany('T_LIM', MODULE_KEYS);
+  tenantId = company.id;
+  await admin.$transaction((tx) => provisionCompany(tx, tenantId));
+  w.status = (await admin.listItem.findFirstOrThrow({ where: { tenantId, kind: 'project_status', code: 'ACTIVE' } })).id;
+  const make = async (code: string, name: string) => {
+    const p = await admin.project.create({ data: { tenantId, code: `P${code}`, name: `${name} project`, description: name, statusId: w.status } });
+    const s = await admin.site.create({ data: { tenantId, projectId: p.id, code, name: `${name} site`, address: `${name} road`, phone: name, description: name } });
+    await admin.sitePerson.create({ data: { tenantId, siteId: s.id, role: 'manager', name: `${name} manager`, fromDate: new Date('2026-01-01') } });
+    return [s.id, p.id];
+  };
+  [w.mine, w.mineProject] = await make('MINE', 'Mine');
+  [w.hidden, w.hiddenProject] = await make('ZZB', MARK);
+  const every = permissionsFor(MODULE_KEYS) as string[];
+  const user = async (id: string, access: [string, string[]][]) => {
+    const u = await makeUser(id, PW, 'user', tenantId);
+    for (const [siteId, permissions] of access) await admin.userSite.create({ data: { tenantId, userId: u.id, siteId, permissions } });
+    return u.id;
+  };
+  oneId = await user('t_lim_one', [[w.mine, every]]);
+  await user('t_lim_both', [[w.mine, every], [w.hidden, rolePermissions('management', MODULE_KEYS)]]);
+  await user('t_lim_none', []);
+  [one, both, none] = await Promise.all(['one', 'both', 'none'].map((u) => signIn(app, `t_lim_${u}`, PW)));
+});
+afterAll(async () => { await dropCompany('T_LIM'); await admin.$disconnect(); });
+
+describe('site limits on every route', () => {
+  it('every route says how it treats sites', () => {
+    const known = [...OWNER, ...Object.keys(NO_SITE), ...Object.keys(SITE)];
+    expect(routes.map(short).filter((r) => !known.includes(r)), 'new routes: add them to a list at the top of this file').toEqual([]);
+    expect(known.filter((k) => !routes.map(short).includes(k)), 'routes that no longer exist').toEqual([]);
+    expect(new Set(known).size).toBe(known.length);
+  });
+
+  it('every right in one site does not open what is only for the Super Administrator', async () => {
+    const open: string[] = [];
+    for (const r of routes.filter((x) => OWNER.includes(short(x)))) {
+      const res = await send(one, r.method, fill(r.path.replace('/api/v1', '')));
+      if (res.status !== 403) open.push(`${short(r)} → ${res.status}`);
+    }
+    expect(open).toEqual([]);
+  });
+
+  it('nothing in another site can be changed, and nothing changed', async () => {
+    const before = await hiddenNow();
+    const wrong: string[] = [];
+    for (const [name, probes] of Object.entries(SITE)) for (const p of probes) {
+      const res = await send(one, name.split(' ')[0]!, p.path(), p.body?.());
+      if (res.status !== p.status) wrong.push(`${name} ${p.path()} → ${res.status}, expected ${p.status}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(await hiddenNow()).toEqual(before);
+    expect((await admin.site.findUniqueOrThrow({ where: { id: w.mine } })).projectId).toBe(w.mineProject);
+  });
+
+  it('no answer contains anything from another site', async () => {
+    const asks = [
+      ...routes.filter((r) => r.method === 'get' && !OWNER.includes(short(r))).map((r) => ['get', fill(r.path.replace('/api/v1', '')), undefined] as const),
+      ...Object.entries(SITE).flatMap(([n, ps]) => ps.map((p) => [n.split(' ')[0]!, p.path(), p.body?.()] as const)),
+    ];
+    const leaks: string[] = [];
+    for (const [method, path, body] of asks) {
+      const text = JSON.stringify((await send(one, method, path, body)).body);
+      for (const secret of [MARK, 'ZZB', w.hidden, w.hiddenProject]) if (text.includes(secret)) leaks.push(`${method} ${path} shows ${secret}`);
+    }
+    expect(leaks).toEqual([]);
+    // The same search finds it for someone who may see it: the check above is not passing by accident.
+    expect(JSON.stringify((await send(both, 'get', `/search?q=${MARK}`)).body)).toContain(w.hidden);
+    expect((await send(one, 'get', '/auth/me')).body.data.sites.map((s: { id: string }) => s.id)).toEqual([w.mine]);
+  });
+
+  it('rights are per site: seeing a site does not mean changing it', async () => {
+    expect((await send(both, 'get', '/sites')).body.data.map((s: { id: string; mayChange: boolean }) => [s.id, s.mayChange])).toEqual([[w.mine, true], [w.hidden, false]]);
+    const before = await hiddenNow();
+    expect((await send(both, 'put', `/sites/${w.hidden}`, site(w.hiddenProject))).status).toBe(403);
+    expect((await send(both, 'delete', `/sites/${w.hidden}`)).status).toBe(403);
+    expect((await send(both, 'put', `/projects/${w.hiddenProject}`, project())).status).toBe(403);
+    expect(await hiddenNow()).toEqual(before);
+  });
+
+  it('a person without sites gets nothing', async () => {
+    expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
+    for (const p of ['/sites', '/projects', '/sites/people-options']) expect((await send(none, 'get', p)).status).toBe(403);
+    expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
+  });
+
+  it('a switched-off site leaves the daily lists; only Projects and Sites keeps it, to switch it on again', async () => {
+    await admin.site.update({ where: { id: w.mine }, data: { isActive: false } });
+    try {
+      expect((await send(one, 'get', '/auth/me')).body.data.sites).toEqual([]);
+      expect((await send(one, 'get', '/sites')).body.data.map((s: { id: string }) => s.id)).toEqual([w.mine]);
+      expect((await send(one, 'put', `/sites/${w.mine}`, { ...site(w.mineProject), isActive: true })).status).toBe(200);
+      expect((await send(one, 'get', '/auth/me')).body.data.sites.map((s: { id: string }) => s.id)).toEqual([w.mine]);
+    } finally {
+      await admin.site.update({ where: { id: w.mine }, data: { isActive: true } });
+    }
+  });
+
+  it('taking a site away works at once, without signing in again', async () => {
+    expect((await send(one, 'get', '/sites')).status).toBe(200);
+    await admin.userSite.deleteMany({ where: { userId: oneId } });
+    expect((await send(one, 'get', '/sites')).status).toBe(403);
+    expect((await send(one, 'put', `/sites/${w.mine}`, site(w.mineProject))).status).toBe(403);
+  });
+});
