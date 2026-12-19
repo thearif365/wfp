@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { CodeInput } from '@/components/CodeInput';
 import { loginIdFor } from '@/lib/codes';
 import { Icon } from '@/components/Icon';
+import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useFormat } from '@/lib/format';
 import { useOpenParam } from '@/lib/useOpenParam';
 import { askConfirm, confirmDelete } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
@@ -30,6 +32,7 @@ const toForm = (u: UserRow): Form => ({ id: u.id, loginId: u.loginId, name: u.na
 export function UsersPage() {
   const qc = useQueryClient();
   const { me } = useAuth();
+  const fmt = useFormat();
   const [q, setQ] = useState('');
   const [form, setForm] = useState<Form | null>(null);
   const list = useQuery({ queryKey: ['users', q], queryFn: () => get<UserRow[]>(`/api/v1/users?q=${encodeURIComponent(q)}`) });
@@ -69,10 +72,17 @@ export function UsersPage() {
   const others = (list.data ?? []).filter((u) => u.role === 'user' && u.id !== form?.id && u.access.length);
   const siteCodes = (u: UserRow) => u.access.map((a) => sites.data?.find((b) => b.id === a.siteId)?.code).filter(Boolean).join(', ');
 
+  const status = (u: UserRow) => (!u.isActive ? 'Switched off' : u.locked ? 'Locked' : 'Active');
+  const sitesText = (u: UserRow) => (u.role === 'company_owner' ? 'All' : siteCodes(u) || '-');
+  const lastSignIn = (u: UserRow) => (u.lastLoginAt ? fmt.dateTime(u.lastLoginAt) : 'Never');
+  const excel = () => [['Name', 'User ID', 'Role', 'Sites', 'Last sign-in', 'Phone code', 'Status'],
+    ...(list.data ?? []).map((u) => [u.name, u.loginId, ROLE_LABELS[u.role], sitesText(u), lastSignIn(u), u.phoneCode ? 'On' : 'Off', status(u)])];
+
   return (
-    <div>
-      <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} addLabel="Add user"
+    <div className="report-page">
+      <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} addLabel="Add user" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />}
         onAdd={() => setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, newSites: false, access: [] })} />
+      <PrintHead title="Users" details={[q && `Filter: ${q}`]} />
       <div className="table-wrap">
         <table className="grid">
           <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Phone code</th><th>Status</th></tr></thead>
@@ -81,10 +91,10 @@ export function UsersPage() {
               <tr key={u.id} className="clickable" onClick={() => setForm(toForm(u))}>
                 <td><div className="cell-main">{u.name}</div><div className="cell-sub">{u.loginId}</div></td>
                 <td>{ROLE_LABELS[u.role]}</td>
-                <td>{u.role === 'company_owner' ? 'All' : siteCodes(u) || '-'}</td>
-                <td className="muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}</td>
+                <td>{sitesText(u)}</td>
+                <td className="muted">{lastSignIn(u)}</td>
                 <td>{u.phoneCode ? 'On' : <span className="muted">Off</span>}</td>
-                <td>{!u.isActive ? <Badge>Switched off</Badge> : u.locked ? <Badge tone="warn">Locked</Badge> : <Badge tone="ok">Active</Badge>}</td>
+                <td><Badge tone={!u.isActive ? 'neutral' : u.locked ? 'warn' : 'ok'}>{status(u)}</Badge></td>
               </tr>
             ))}
           </tbody>

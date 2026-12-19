@@ -8,6 +8,15 @@ export function useFormat() {
   const decimals = Number(s.decimals ?? 2);
   return {
     date: (iso: string | null | undefined) => formatDate(iso, String(s.dateFormat ?? 'DD/MM/YYYY')),
+    /** A moment (ISO, UTC) as date and time in the company's time zone. */
+    dateTime: (iso: string) => {
+      const zone = String(s.timezone ?? 'Asia/Karachi');
+      const at = new Date(iso);
+      const time = (timeZone?: string) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' }).format(at);
+      let clock;
+      try { clock = time(zone); } catch { clock = time(); } // a mistyped time zone: this computer's, like todayIn
+      return `${formatDate(todayIn(zone, at), String(s.dateFormat ?? 'DD/MM/YYYY'))} ${clock}`;
+    },
     money: (n: number) => formatMoney(n, decimals),
     today: () => todayIn(String(s.timezone ?? 'Asia/Karachi')),
     symbol: String(s.currencySymbol ?? ''),

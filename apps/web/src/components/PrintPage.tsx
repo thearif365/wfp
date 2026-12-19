@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { useFormat } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
@@ -8,25 +8,30 @@ import { toast } from '@/lib/toast';
 import { makeXlsx, type XlsxCell } from '@/lib/xlsx';
 
 /**
- * Print · PDF · Excel · Email, the same four buttons on every report and printable working page (attendance register, daily
- * expenses, expense register, salary sheet, every report). They work on what the page would print: the PrintHead
+ * Print · PDF · Excel · Email, the same four buttons on every list, report and printable working page (attendance register,
+ * salary sheet). On a list: root <div className="report-page">, <ListHeader tools={<ExportButtons rows={…} />}>, then <PrintHead>. They work on what the page would print: the PrintHead
  * heading and every table on paper (the part inside .report-page that is not .no-print).
  * - Print: the browser's print window (Ctrl+P does the same).
  * - PDF: downloads a PDF file (makePagePdf), no print window.
  * - Excel: downloads an .xlsx file; `rows` gives the rows (a report's own columns), else the tables on the page.
  * - Email: makes the PDF and opens the share window (Mail, Outlook, WhatsApp …) with it attached; where the browser
  *   cannot, the PDF is saved and a new email opens for it to be attached.
+ * `prepare` runs first, for a list shown page by page: it loads and shows every row, so nothing is missing on paper.
  */
-export function ExportButtons({ disabled, rows, name }: { disabled?: boolean; rows?: () => XlsxCell[][]; name?: string }) {
-  const [busy, setBusy] = useState<'' | 'pdf' | 'excel' | 'email'>('');
-  const run = (what: 'pdf' | 'excel' | 'email') => async (e: MouseEvent<HTMLButtonElement>) => {
+export function ExportButtons({ disabled, rows, name, prepare }: { disabled?: boolean; rows?: () => XlsxCell[][]; name?: string; prepare?: () => Promise<void> }) {
+  const [busy, setBusy] = useState<'' | 'print' | 'pdf' | 'excel' | 'email'>('');
+  const latestRows = useRef(rows); // after `prepare` the page has drawn again, with more rows
+  latestRows.current = rows;
+  const run = (what: 'print' | 'pdf' | 'excel' | 'email') => async (e: MouseEvent<HTMLButtonElement>) => {
     const root = e.currentTarget.closest<HTMLElement>('.report-page');
     if (!root) return;
     setBusy(what);
     try {
+      if (prepare) try { await prepare(); } catch (err) { toast((err as Error).message, { tone: 'danger' }); return; }
       const title = name || document.title || 'Report';
-      if (what === 'excel') {
-        saveBlob(makeXlsx(excelSheet(root, title, rows)), `${fileName(title)}.xlsx`);
+      if (what === 'print') window.print();
+      else if (what === 'excel') {
+        saveBlob(makeXlsx(excelSheet(root, title, latestRows.current)), `${fileName(title)}.xlsx`);
       } else {
         const { blob, file } = await buildPagePdf(root, title);
         if (what === 'pdf') saveBlob(blob, file);
@@ -35,13 +40,16 @@ export function ExportButtons({ disabled, rows, name }: { disabled?: boolean; ro
           if (how === 'mail') toast(`${file} is in your Downloads folder. Attach it to the new email.`);
         }
       }
-    } catch {
-      toast(what === 'excel' ? 'The Excel file could not be made.' : 'The PDF could not be made. Try Print and pick “Save as PDF”.', { tone: 'danger' });
+    } catch (err) {
+      if (err instanceof NeedsPrintWindow) {
+        toast('This page has Urdu or other special letters. In the print window, pick “Save as PDF”.');
+        window.print();
+      } else toast(what === 'excel' ? 'The Excel file could not be made.' : 'The PDF could not be made. Try Print and pick “Save as PDF”.', { tone: 'danger' });
     } finally { setBusy(''); }
   };
   return (
     <div className="btn-group no-print" role="group" aria-label="Print and export">
-      <button type="button" className="btn" disabled={disabled} onClick={() => window.print()} title="Print (Ctrl+P)">
+      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('print')} title="Print (Ctrl+P)">
         <Icon name="Printer" size={16} />Print
       </button>
       <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('pdf')} title="Download as a PDF file">
@@ -90,7 +98,7 @@ export function excelSheet(root: HTMLElement, title: string, rows?: () => XlsxCe
         for (const tr of list) {
           if (isBold) bold.push(out.length);
           const cells: XlsxCell[] = [];
-          for (const td of tr.cells) { cells.push(asCell(cellText(td))); for (let k = 1; k < td.colSpan; k++) cells.push(''); }
+          for (const td of cellsOf(tr)) { cells.push(asCell(cellText(td))); for (let k = 1; k < td.colSpan; k++) cells.push(''); }
           out.push(cells);
         }
       };
@@ -99,20 +107,35 @@ export function excelSheet(root: HTMLElement, title: string, rows?: () => XlsxCe
       add(t.tFoot?.rows ?? [], true);
     });
   }
-  return { name: title, rows: out, bold };
+  // The long heading lines must not decide how wide the first column is.
+  const first = out.slice(head ? head.children.length + 1 : 0).map((r) => (typeof r[0] === 'string' ? Math.max(...r[0].split('\n').map((l) => l.length)) : 12));
+  return { name: title, rows: out, bold, widths: [Math.min(60, Math.max(12, ...first) + 2)] };
 }
 
+/** The cells that go on paper (a column of buttons does not). */
+const cellsOf = (tr: HTMLTableRowElement) => [...tr.cells].filter((td) => !td.classList.contains('no-print'));
+/** Text without screen-only parts, such as a button in a cell. */
+const textOf = (el: Element) => {
+  if (!el.querySelector('.no-print')) return el.textContent?.trim() ?? '';
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('.no-print').forEach((x) => x.remove());
+  return copy.textContent?.trim() ?? '';
+};
 /** Cell text; a cell with stacked lines (cell-main / cell-sub) keeps them on separate lines. */
 const cellText = (el: Element) => {
   const blocks = [...el.children].filter((c) => c.tagName === 'DIV');
-  return (blocks.length ? blocks.map((b) => b.textContent?.trim() ?? '') : [el.textContent?.trim() ?? '']).filter(Boolean).join('\n');
+  return (blocks.length ? blocks.map(textOf) : [textOf(el)]).filter(Boolean).join('\n');
 };
-const rowsOf = (rows: Iterable<HTMLTableRowElement>) => [...rows].map((tr) => [...tr.cells].map((td) => ({
+const rowsOf = (rows: Iterable<HTMLTableRowElement>) => [...rows].map((tr) => cellsOf(tr).map((td) => ({
   content: cellText(td), colSpan: td.colSpan,
-  styles: { halign: (td.classList.contains('num') || td.classList.contains('right') ? 'right' : 'left') as 'right' | 'left' },
+  styles: { ...(tr.classList.contains('group-row') ? { fontStyle: 'bold' as const, fillColor: 245 } : {}), halign: (td.classList.contains('num') || td.classList.contains('right') ? 'right' : 'left') as 'right' | 'left' },
 })));
 /** Inside the page, not hidden from paper (print-only parts count: they are made for paper). */
 const onPaper = (root: HTMLElement) => (el: Element) => !el.closest('.no-print') && root.contains(el);
+
+/** The PDF's built-in letters cover English and western European text only; Urdu needs the browser's own print window. */
+class NeedsPrintWindow extends Error {}
+const PDF_CAN_WRITE = /^[\u0000-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
 
 /**
  * Builds a PDF from what the page would print: the PrintHead lines, every table on paper, notes and signature lines.
@@ -122,11 +145,12 @@ export async function buildPagePdf(root: HTMLElement, title = document.title || 
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const keep = onPaper(root);
   const tables = [...root.querySelectorAll('table')].filter(keep).filter((t) => t.tBodies[0]?.rows.length);
+  const head = root.querySelector('.print-head');
+  if (![head, ...tables].every((el) => PDF_CAN_WRITE.test(el?.textContent ?? ''))) throw new NeedsPrintWindow();
   const widest = Math.max(0, ...tables.map((t) => t.tHead?.rows[0]?.cells.length ?? 0));
   const doc = new jsPDF({ orientation: widest > 7 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
   const left = 36;
   let y = 40;
-  const head = root.querySelector('.print-head');
   [...(head?.children ?? [])].forEach((line, i) => {
     doc.setFont('helvetica', i === 1 ? 'bold' : 'normal');
     doc.setFontSize(i === 0 ? 14 : i === 1 ? 11 : 8.5);
@@ -190,7 +214,7 @@ export function PrintHead({ title, details }: { title: string; details: (string 
   }, [title, details.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="report-print-head print-head">
-      <div className="cell-main">{me?.company?.name}</div>
+      <div className="cell-main">{me?.company?.name ?? currentBrand().name}</div>
       <div><strong>{title}</strong>{details.filter(Boolean).map((d) => ` · ${d}`).join('')}</div>
       <div className="print-stamp">Printed {fmt.date(fmt.today())} by {me?.user.name}</div>
     </div>

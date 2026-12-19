@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { CodeInput } from '@/components/CodeInput';
 import { nextCode, projectCode } from '@/lib/codes';
+import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, Field, FormDialog, FormGrid, FormSection, PageHeader, TableState, Toggle, useAddParam } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -122,15 +123,27 @@ export function ProjectsPage() {
   const past = openSite?.people.filter((p) => p.toDate) ?? [];
   const waiting = openSite ? current(openSite).filter((p) => p.needsRights && site?.people.some((x) => x.id === p.id)) : [];
 
+  // Excel: one line per site (and per project without sites), everything in its own column.
+  const excel = () => {
+    const about = (p?: Project) => (p ? [p.code, p.name, p.status.name, fmt.date(p.startDate), fmt.date(p.endDate)] : ['', '', '', '', '']);
+    const line = (s: Site, p?: Project) => [...about(p), s.code, s.name, s.address ?? '', s.phone ?? '',
+      ...SITE_PERSON_ROLES.map((r) => namesOf(s, r).map((x) => x.name).join(', ')), fmt.date(s.startDate), fmt.date(s.endDate), s.isActive ? 'Active' : 'Switched off'];
+    return [['Project code', 'Project', 'Project status', 'Project start', 'Project end', 'Site code', 'Site', 'Location', 'Phone', ...SITE_PERSON_ROLES.map((r) => SITE_PERSON_LABELS[r]), 'Site start', 'Site end', 'Site status'],
+      ...(showHead ? [line(head)] : []),
+      ...groups.flatMap(({ p, sites: own }) => (own.length ? own.map((s) => line(s, p)) : [about(p)]))];
+  };
+
   return (
-    <div>
+    <div className="report-page">
       <PageHeader title="Projects and Sites" subtitle="Construction projects, their sites and the Head Office." actions={
         <>
           <span className="filter"><Icon name="Search" size={16} /><input placeholder="Filter this list" value={filter} onChange={(e) => setFilter(e.target.value)} /></span>
+          <ExportButtons disabled={!showHead && !groups.length} rows={excel} />
           {mayAdd && <button type="button" className="btn" onClick={() => addSite()} disabled={!projects.data?.length} title={projects.data?.length ? undefined : 'Add a project first'}><Icon name="Plus" size={16} />Add site</button>}
           {mayAdd && <button type="button" className="btn primary" onClick={addProject}><Icon name="Plus" size={16} />Add project</button>}
         </>
       } />
+      <PrintHead title="Projects and Sites" details={[q && `Filter: ${filter.trim()}`]} />
       <div className="table-wrap table-scroll">
         <table className="grid site-list">
           <thead><tr><th>Site</th><th>Location</th>{SITE_PERSON_ROLES.map((r) => <th key={r}>{SITE_PERSON_LABELS[r]}</th>)}<th>Status</th></tr></thead>
@@ -140,13 +153,13 @@ export function ProjectsPage() {
               <Fragment key={p.id}>
                 <tr className="group-row clickable" onClick={() => editProject(p)}>
                   <td colSpan={5} className="card-title">
-                    <span className="project-line"><Icon name="HardHat" size={16} />{p.name}<span className="cell-sub code">{p.code}</span><span className="cell-sub">{dates(p.startDate, p.endDate)}</span></span>
+                    <span className="project-line"><Icon name="HardHat" size={16} />{p.name} <span className="cell-sub code">{p.code}</span> <span className="cell-sub">{dates(p.startDate, p.endDate)}</span></span>
                   </td>
                   <td><Badge>{p.status.name}</Badge></td>
                 </tr>
                 {own.map(siteLine)}
                 {!p.siteCount && (
-                  <tr><td colSpan={6} className="card-title indent-1 muted">No sites yet. {mayAdd && <button type="button" className="link-btn" onClick={() => addSite(p.id)}>Add the first site</button>}</td></tr>
+                  <tr><td colSpan={6} className="card-title indent-1 muted">No sites yet. {mayAdd && <button type="button" className="link-btn no-print" onClick={() => addSite(p.id)}>Add the first site</button>}</td></tr>
                 )}
               </Fragment>
             ))}

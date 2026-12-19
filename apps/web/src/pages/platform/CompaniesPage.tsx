@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CodeInput } from '@/components/CodeInput';
 import { initialsCode, loginIdFor } from '@/lib/codes';
 import { SettingsFields } from '@/components/SettingsFields';
+import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ChoiceGrid, Field, FormDialog, FormGrid, FormSection, ListHeader, OkText, TableState, Toggle } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import type { ThemeRow } from '@/lib/theme';
@@ -76,13 +77,17 @@ export function CompaniesPage() {
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const editing = list.data?.find((c) => c.id === form?.id);
 
+  const excel = () => [['Company', 'Code', 'Administrator', 'User ID', 'Sites', 'Users', 'Currency', 'Status'],
+    ...(list.data ?? []).map((c) => [c.name, c.code, c.owner?.name ?? '', c.owner?.loginId ?? '', c.siteCount, c.userCount, String(c.settings.currency), c.status === 'active' ? 'Active' : 'Suspended'])];
+
   return (
-    <div>
-      <ListHeader title="Companies" subtitle="Every company on the platform." search={q} onSearch={setQ} onAdd={openNew} addLabel="Add company" />
-      {resetDone && <OkText>{resetDone}</OkText>}
+    <div className="report-page">
+      <ListHeader title="Companies" subtitle="Every company on the platform." search={q} onSearch={setQ} onAdd={openNew} addLabel="Add company" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />} />
+      <PrintHead title="Companies" details={[q && `Filter: ${q}`]} />
+      {resetDone && <div className="no-print"><OkText>{resetDone}</OkText></div>}
       <div className="table-wrap">
         <table className="grid">
-          <thead><tr><th>Company</th><th>Administrator</th><th className="num">Sites</th><th className="num">Users</th><th>Currency</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Company</th><th>Administrator</th><th className="num">Sites</th><th className="num">Users</th><th>Currency</th><th>Status</th><th className="no-print" /></tr></thead>
           <tbody>
             {list.data?.map((c) => (
               <tr key={c.id} className="clickable" onClick={() => openEdit(c)}>
@@ -92,7 +97,7 @@ export function CompaniesPage() {
                 <td className="num">{c.userCount}</td>
                 <td>{String(c.settings.currency)}</td>
                 <td>{c.status === 'active' ? <Badge tone="ok">Active</Badge> : <Badge tone="danger">Suspended</Badge>}</td>
-                <td className="right nowrap row-actions">
+                <td className="right nowrap row-actions no-print">
                   <button type="button" className="btn small" onClick={(e) => { e.stopPropagation(); setResetDone(''); setResetFor(c); }}>Reset administrator password</button>
                 </td>
               </tr>

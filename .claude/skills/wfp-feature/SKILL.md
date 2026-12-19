@@ -38,6 +38,7 @@ sections of `docs/REQUIREMENTS.md`.
 ## 5. Screens
 - Page in `src/pages/<area>/`, route in `App.tsx`, parts from `components/ui.tsx`, `api()` + React Query.
 - Search provider for the records; `?open=<id>`. Hide what the user cannot do.
+- Every list gets the Print, PDF, Excel and Email buttons (see Lists in CLAUDE.md).
 - Timekeeper screens: phone width first, big buttons, few choices, works in Urdu right to left.
 - Check every theme and phone width; look at screenshots.
 

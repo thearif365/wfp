@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDocNumber } from '@wfp/shared';
 import { useState } from 'react';
+import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Field, FormDialog, FormGrid, FormSection, PageHeader, TableState } from '@/components/ui';
 import { get, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -38,16 +39,17 @@ export function NumberFormatsPage() {
   const preview = form && site ? formatDocNumber(form.format, form.prefix.toUpperCase(), site.code, d!.fiscalYear, form.used + 1, Number(form.padding) || 1) : '';
 
   return (
-    <div>
-      <PageHeader title="Number formats" subtitle="How each kind of document is numbered. Numbers restart every financial year in every site." />
+    <div className="report-page">
+      <PageHeader title="Number formats" subtitle="How each kind of document is numbered. Numbers restart every financial year in every site." actions={<ExportButtons disabled={!d?.types.length} />} />
+      <PrintHead title="Number formats" details={[site?.name]} />
       {(me?.sites.length ?? 0) > 1 && (
-        <FormGrid cols={4}>
+        <div className="no-print"><FormGrid cols={4}>
           <Field label="Next numbers in">
             <select value={site?.id ?? ''} onChange={(e) => setSiteId(e.target.value)}>
               {me!.sites.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </Field>
-        </FormGrid>
+        </FormGrid></div>
       )}
       <div className="table-wrap" style={{ marginTop: 16 }}>
         <table className="grid">

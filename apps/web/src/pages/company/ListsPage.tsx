@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CodeInput } from '@/components/CodeInput';
 import { listCode } from '@/lib/codes';
+import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, Field, FormDialog, FormGrid, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
 import { del, post, put } from '@/lib/api';
 import { useList, type ListEntry } from '@/lib/lists';
@@ -51,11 +52,14 @@ export function ListsPage() {
     return <input value={String(v ?? '')} onChange={(e) => setExtra(f.key, e.target.value)} />;
   };
 
+  const excel = () => [['Name', 'Code', ...fields.map((f) => f.label), 'Status'], ...shown.map((e) => [e.name, e.code, ...fields.map((f) => show(f, e)), e.isActive ? 'Active' : 'Switched off'])];
+
   return (
-    <div>
-      <ListHeader title="Lists" subtitle="Designations, departments, document types and other choices used across the app." search={q} onSearch={setQ}
+    <div className="report-page">
+      <ListHeader title="Lists" subtitle="Designations, departments, document types and other choices used across the app." search={q} onSearch={setQ} tools={<ExportButtons disabled={!shown.length} rows={excel} />}
         addLabel={`Add to ${kind.name.toLowerCase()}`} onAdd={() => setForm({ code: '', name: '', isActive: true, sort: '', extra: {} })} />
-      <div className="type-switch">
+      <PrintHead title={kind.name} details={[q && `Filter: ${q}`]} />
+      <div className="type-switch no-print">
         {LIST_KINDS.map((k) => <button key={k.key} type="button" className={k.key === kind.key ? 'on' : undefined} onClick={() => { setQ(''); setParams({ kind: k.key }, { replace: true }); }}>{k.name}</button>)}
       </div>
       <div className="table-wrap">

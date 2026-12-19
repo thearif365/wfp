@@ -1049,3 +1049,17 @@ fieldset:disabled .code-input button { display: none; }
 .recovery-codes li { font-size: .95rem; color: var(--text); letter-spacing: .02em; }
 input.code { color: var(--text); font-size: 1.05rem; letter-spacing: .08em; }
 .setup-box .brand-logo { width: auto; height: 72px; max-width: 220px; object-position: left; border-radius: 8px; background: #fff; align-self: flex-start; }
+
+/* Lists and reports on paper: black on white whatever the theme, no screen header, no coloured badges. */
+@media print {
+  html, .shell, .main, .page { background: #fff !important; }
+  .report-page > .page-header, .report-page .overlay { display: none !important; }
+  .report-page, .report-page * { color: #000 !important; }
+  .report-page .badge { border: 0; background: none !important; padding: 0; font-weight: 500; }
+  .report-page .table-wrap { margin-top: 0 !important; box-shadow: none !important; border-radius: 0; background: none; }
+  .report-page .grid { border-collapse: collapse; }
+  .report-page .grid th, .report-page .grid td { border-bottom: 1px solid #bbb; padding: 4px 6px !important; }
+  .report-page .grid td.indent-1 { padding-left: 18px !important; }
+  .report-page .grid .group-row td { background: #eee !important; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report-page thead { display: table-header-group; }
+}

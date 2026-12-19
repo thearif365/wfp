@@ -40,11 +40,44 @@ describe('print a working page', () => {
     expect(document.title).toBe(before);
   });
 
-  it('Print opens the browser print window', () => {
+  it('Print opens the browser print window', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     render(<div className="report-page"><PrintButtons /></div>);
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+  });
+
+  it('a list shown page by page loads every row first; when that fails nothing is printed', async () => {
+    const print = vi.spyOn(window, 'print').mockReset().mockImplementation(() => undefined);
+    const prepare = vi.fn(async () => undefined);
+    const { rerender } = render(<div className="report-page"><PrintButtons prepare={prepare} /></div>);
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(prepare).toHaveBeenCalledOnce();
+    const tooMany = vi.fn(async () => { throw new Error('Pick shorter dates'); });
+    rerender(<div className="report-page"><PrintButtons prepare={tooMany} /></div>);
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    await waitFor(() => expect(tooMany).toHaveBeenCalledOnce());
     expect(print).toHaveBeenCalledOnce();
+  });
+
+  it('a page with Urdu names opens the print window instead of making a wrong PDF', async () => {
+    const print = vi.spyOn(window, 'print').mockReset().mockImplementation(() => undefined);
+    made.saved = '';
+    render(<div className="report-page"><PrintButtons /><PrintHead title="Labor" details={[]} /><table><tbody><tr><td>محمد علی</td></tr></tbody></table></div>);
+    fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(made.saved).toBe('');
+  });
+
+  it('buttons inside a list stay off paper, as a whole column or inside a cell', () => {
+    const { container } = render(
+      <div className="report-page"><PrintHead title="Companies" details={[]} /><table>
+        <thead><tr><th>Company</th><th className="no-print" /></tr></thead>
+        <tbody><tr><td>No sites yet. <button className="no-print">Add</button></td><td className="no-print"><button>Reset</button></td></tr></tbody>
+      </table></div>,
+    );
+    expect(excelSheet(container.querySelector('.report-page')!, 'x').rows.slice(-2)).toEqual([['Company'], ['No sites yet.']]);
   });
 
   it('PDF downloads a file with the heading and the tables on paper, not the screen-only grid', async () => {

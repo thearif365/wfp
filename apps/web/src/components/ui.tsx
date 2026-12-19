@@ -200,8 +200,10 @@ export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, err
  * Keyboard: Alt+N adds. (The universal search at the top of the page searches everything.)
  * Reached with ?add=1 (the Create menu), it opens the Add form once the page's data has loaded.
  */
-export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel = 'Add' }: {
+export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel = 'Add', tools }: {
   title: string; subtitle?: ReactNode; search: string; onSearch: (s: string) => void; onAdd?: () => void; addLabel?: string;
+  /** Print and export buttons (<ExportButtons>), between the filter and Add. */
+  tools?: ReactNode;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.altKey && e.key.toLowerCase() === 'n' && onAdd) { e.preventDefault(); onAdd(); } };
@@ -216,6 +218,7 @@ export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel 
           <Icon name="Search" size={16} />
           <input placeholder="Filter this list" value={search} onChange={(e) => onSearch(e.target.value)} />
         </span>
+        {tools}
         {onAdd && <button type="button" className="btn primary" onClick={onAdd} title="Alt+N"><Icon name="Plus" size={16} />{addLabel}</button>}
       </>
     } />

@@ -39,6 +39,18 @@ Favourites.
 
 When a form asks for a code or a User ID, a suggestion shows in grey. Press **Tab** to use it, tap **Use** on a phone, or type your own.
 
+## Print, PDF and Excel
+
+Every list has the same buttons at the top. They take what the list shows, so filter it first to get only some lines.
+
+- **Print:** opens the print window.
+- **PDF:** saves a PDF file in your Downloads folder. A list with Urdu names opens the print window instead: pick **Save as PDF** there.
+- **Excel:** saves an Excel file, with each detail in its own column.
+- **Email:** makes the PDF and opens your email or share window with it.
+
+The paper shows the company, the list, the filter, the date and who printed it. The audit log prints every change in the dates you
+picked, up to 5,000 at a time.
+
 ## Projects and sites
 
 A **project** is the job, such as a housing scheme. A **site** is a place where people work for that job. One project can have
