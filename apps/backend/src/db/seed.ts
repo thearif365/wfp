@@ -155,6 +155,7 @@ async function demo() {
   await demoTransfers(tenantId, sites);
   await demoHistory(tenantId);
   await demoRules(tenantId, sites);
+  await demoRuleRequest(tenantId, sites);
   await demoHolidays(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
@@ -269,6 +270,25 @@ async function demoRules(tenantId: string, sites: Record<string, string>) {
     await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: who.siteId ?? null, action: 'create', entity: 'rule', recordId: made.id, before: { value: d.say(x.before) },
       after: { rule: d.question, for: place, category: who.category ?? null, value: d.say(x.value), from: x.fromDate, to: x.toDate, reason: x.reason, status: 'active' } } });
   }
+}
+
+/** Rule changes need approval in the demo company, and one waits for it. Only while nobody has asked for a change or decided about approval. */
+async function demoRuleRequest(tenantId: string, sites: Record<string, string>) {
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } });
+  if (!hr || await db.ruleRequest.count({ where: { tenantId } }) || await db.rule.count({ where: { tenantId, key: 'rules.approval' } })) return;
+  // A demo company made before this right existed: the HR Manager gets it, as the ready-made role now has it.
+  for (const x of await db.userSite.findMany({ where: { tenantId, userId: hr.id } })) {
+    if (x.permissions.includes('rules.change') && !x.permissions.includes('rules.approve')) await db.userSite.update({ where: { id: x.id }, data: { permissions: [...x.permissions, 'rules.approve'] } });
+  }
+  const on = ruleDef('rules.approval')!, hours = ruleDef('hours.standard')!;
+  const from = '2026-12-01', yes = { yes: true }, no = { yes: false };
+  const made = await db.rule.create({ data: { tenantId, key: on.key, value: yes, before: no, fromDate: new Date(from), reason: 'Two people look at every change', status: 'active', createdBy: hr.name, createdById: hr.id } });
+  await db.auditLog.create({ data: { tenantId, userId: hr.id, action: 'create', entity: 'rule', recordId: made.id, before: { value: on.say(no) },
+    after: { rule: on.question, for: 'Whole company', category: null, value: on.say(yes), from, to: null, reason: made.reason, status: 'active' } } });
+  const ask = { key: hours.key, siteId: sites.S01, value: { hours: 7 }, reason: 'Summer heat' }, first = '2027-06-01', last = '2027-08-31';
+  const waits = await db.ruleRequest.create({ data: { tenantId, ...ask, action: 'set', fromDate: new Date(first), toDate: new Date(last), askedBy: hr.name, askedById: hr.id } });
+  await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: sites.S01, action: 'create', entity: 'rule_request', recordId: waits.id,
+    after: { rule: hours.question, request: 'New value', for: 'Canal Road Site', category: null, value: hours.say(ask.value), from: first, to: last, reason: ask.reason, askedBy: hr.name, status: 'pending' } } });
 }
 
 /** The public holidays of 2027; one site works on Iqbal Day and has a day off of its own. Only while there are none. */

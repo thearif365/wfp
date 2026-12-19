@@ -48,9 +48,12 @@ export const openapi = {
     },
     '/api/v1/search': { get: { ...secured, summary: 'Universal search (?q= text, amount or date) across everything the user may see', responses: ok('hits') } },
     '/api/v1/rules': {
-      get: { ...secured, summary: 'HR and payroll rules with dates, for the places the user may see (rules.change or payroll.view); the rules and their starting values are in packages/shared/src/rules.ts', responses: ok('today, projects, sites, rows') },
-      post: { ...secured, summary: 'A new value from a day on ({ key, scope, scopeId, category, value, from, to, reason }); ends the old one the day before. Needs rules.change at every site it counts for', responses: { 201: { description: 'created' }, 400: { description: 'contradicts another rule, or overlaps a planned change' } } },
+      get: { ...secured, summary: 'HR and payroll rules with dates, for the places the user may see (rules.change, rules.approve or payroll.view), and the changes that wait for approval; the rules and their starting values are in packages/shared/src/rules.ts', responses: ok('today, approval, projects, sites, rows, requests') },
+      post: { ...secured, summary: 'A new value from a day on ({ key, scope, scopeId, category, value, from, to, reason, approve }); ends the old one the day before. Where the company asks for approval it waits (waiting: true), unless approve=true and the user may. Needs rules.change at every site it counts for', responses: { 201: { description: 'created' }, 400: { description: 'contradicts another rule, or overlaps a planned change' } } },
     },
+    '/api/v1/rules/requests/{id}/decide': { post: { ...secured, summary: 'Approve or refuse a change that waits ({ approve, note }); rules.approve at every site it counts for', responses: ok('id') } },
+    '/api/v1/rules/requests/{id}/cancel': { post: { ...secured, summary: 'Withdraw a change that waits', responses: ok('id') } },
+    '/api/v1/rules/person/{id}': { get: { ...secured, summary: 'Which rule applies? Every rule as it counts for one person on ?date=, where it comes from and the values it stands above', responses: ok('person, site, day, rules') } },
     '/api/v1/rules/{id}/end': { post: { ...secured, summary: 'Give a rule a last day ({ lastDay, reason })', responses: ok('id') } },
     '/api/v1/rules/{id}': { delete: { ...secured, summary: 'Take back a change that has not started', responses: ok('id') } },
     '/api/v1/attendance-statuses': {
@@ -111,6 +114,7 @@ export const openapi = {
       get: { ...secured, summary: 'Site transfers to or from the sites the user may see. ?status=pending|approved|refused|cancelled|all &siteId= &q= &page= &pageSize=', responses: ok('page of transfers') },
       post: { ...secured, summary: 'Ask to move people to another site from a date (employees.change there, employees.edit at the new site). approve=true approves at once, where allowed', responses: { 201: { description: 'transfers' } } },
     },
+    '/api/v1/transfers/rules': { get: { ...secured, summary: 'Whether a transfer needs approval today, and whether one may approve their own, for labor and for staff', responses: ok('labor, staff') } },
     '/api/v1/transfers/decide': { post: { ...secured, summary: 'Approve or refuse requests, all or none (transfer.approve at both sites)', responses: ok('transfers') } },
     '/api/v1/transfers/{id}/cancel': { post: { ...secured, summary: 'Withdraw a request, or take back an approved transfer', responses: ok('transfer') } },
     '/api/v1/employees/{id}/photo': {

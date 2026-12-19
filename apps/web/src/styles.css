@@ -1139,6 +1139,16 @@ input.code { color: var(--text); font-size: 1.05rem; letter-spacing: .08em; }
 
 /* A form that can be looked at but not changed: no frame of its own. */
 fieldset.plain > * + .form-section, [data-view="modern"] .page .dialog fieldset.plain > * + .form-section { margin-top: 20px; }
+/* Which rule applies, and rule changes that wait */
+.which-who { display: grid; grid-template-columns: minmax(260px, 1.6fr) minmax(150px, .6fr) minmax(220px, 1fr); gap: 14px 18px; align-items: start; margin-bottom: 16px; }
+.rules.which th:last-child { width: 40%; }
+.rule-rows .row-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.rules-wait { border: 1px solid var(--border); border-left: 4px solid var(--signal); border-radius: var(--radius-sm); background: var(--card); padding: 12px 16px; margin-bottom: 14px; }
+.rules-wait h2 { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin: 0 0 6px; }
+.rules-wait ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rules-wait li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
+@media (max-width: 760px) { .which-who { grid-template-columns: 1fr; } .rule-rows .row-buttons { justify-content: flex-start; } }
 /* Fill a year */
 .year-lines { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .year-lines li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid var(--border); }

@@ -109,7 +109,7 @@ export async function updateProject(tx: Tx, ctx: AuthCtx, id: string, input: Pro
 export async function deleteProject(tx: Tx, ctx: AuthCtx, id: string) {
   const { p, v } = await projectFor(tx, ctx, id, 'delete');
   if (v.used.has(id)) throw inUse('This project has sites, so it cannot be deleted. Change its status instead.');
-  if (await tx.rule.count({ where: { projectId: id } })) throw inUse('This project has HR rules of its own, so it cannot be deleted. Change its status instead.');
+  if (await tx.rule.count({ where: { projectId: id } }) + await tx.ruleRequest.count({ where: { projectId: id } })) throw inUse('This project has HR rules of its own, so it cannot be deleted. Change its status instead.');
   if (await tx.publicHoliday.count({ where: { projectId: id } })) throw inUse('This project has public holidays of its own, so it cannot be deleted. Change its status instead.');
   await tx.project.delete({ where: { id } });
   await audit(tx, ctx, { action: 'delete', entity: 'project', recordId: id, before: projectRow(p) });
@@ -283,7 +283,7 @@ export async function siteUsage(tx: Tx, id: string): Promise<string[]> {
   const reasons: string[] = [];
   if (await tx.assignment.count({ where: { siteId: id } })) return ['people work or worked there'];
   if (await tx.transfer.count({ where: { OR: [{ fromSiteId: id }, { toSiteId: id }] } })) return ['there are site transfers to or from it'];
-  if (await tx.rule.count({ where: { siteId: id } })) return ['it has HR rules of its own'];
+  if (await tx.rule.count({ where: { siteId: id } }) + await tx.ruleRequest.count({ where: { siteId: id } })) return ['it has HR rules of its own'];
   if (await tx.publicHoliday.count({ where: { siteId: id } })) return ['it has public holidays of its own'];
   if (await tx.auditLog.count({ where: { siteId: id, entity: { not: 'site' } } })) reasons.push('entries were made in it');
   if (await tx.sitePerson.count({ where: { siteId: id, toDate: { not: null } } })) reasons.push('it has a history of people who ran it');

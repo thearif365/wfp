@@ -34,6 +34,9 @@ export interface TransferPage { page: number; pageSize: number; total: number; r
 
 export const EMPLOYEES = '/api/v1/employees';
 export const TRANSFERS = '/api/v1/transfers';
+/** The two rules on transfers as they count today. */
+export type TransferRules = Record<EmployeeCategory, { approval: string; own: boolean }>;
+export const useTransferRules = (enabled: boolean) => useQuery({ queryKey: ['employees', 'transfers', 'rules'], queryFn: () => get<TransferRules>(`${TRANSFERS}/rules`), enabled });
 /** Sites this person may filter by and add people to. Every employee query starts with 'employees', so one reload refreshes all. */
 export const useEmployeeSites = () => useQuery({ queryKey: ['employees', 'sites'], queryFn: () => get<EmployeeSite[]>(`${EMPLOYEES}/sites`) });
 

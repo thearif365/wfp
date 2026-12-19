@@ -6,6 +6,7 @@ import { ErrorText } from '@/components/ui';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { TRANSFERS, type TransferPage } from '@/lib/employees';
+import { toDecide, useRules } from '@/lib/rules';
 import { buildNav, splitByReady } from '@/lib/nav';
 
 interface Project { id: string; name: string }
@@ -37,6 +38,7 @@ export function HomePage() {
       </header>
 
       {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers />}
+      {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules />}
       {maySee && <SiteBoards />}
       {me.role === 'user' && !maySee && me.sites.length > 0 && (
         <section>
@@ -72,6 +74,13 @@ function WaitingTransfers() {
   const n = data.data?.rows.filter((t) => t.mayDecide && !t.needsOther).length ?? 0;
   if (!n) return null;
   return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{n === 1 ? '1 site transfer waits' : `${n} site transfers wait`} for your approval</span></Link>;
+}
+
+/** Rule changes this person can say yes or no to. */
+function WaitingRules() {
+  const n = toDecide(useRules().data).length;
+  if (!n) return null;
+  return <Link to="/rules" className="alert warn home-note"><Icon name="Scale" size={16} /><span>{n === 1 ? '1 rule change waits' : `${n} rule changes wait`} for your approval</span></Link>;
 }
 
 const rank = (x: { s: BoardSite; needs: string | null }) => (x.needs ? 0 : x.s.kind === 'site' ? 1 : 2);

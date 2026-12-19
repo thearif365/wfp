@@ -1,20 +1,19 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { needsApproval, TRANSFER_MAX_PEOPLE } from '@wfp/shared';
+import { needsApproval, TRANSFER_MAX_PEOPLE, type EmployeeCategory } from '@wfp/shared';
 import { useEffect, useState } from 'react';
 import { Field, FormDialog, FormGrid, Toggle } from '@/components/ui';
 import { get, post } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import { EMPLOYEES, TRANSFERS, useEmployeeSites, type EmployeePage } from '@/lib/employees';
+import { EMPLOYEES, TRANSFERS, useEmployeeSites, useTransferRules, type EmployeePage } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
 import { filterSite, useWorkSite } from '@/lib/workSite';
 
-interface Mover { id: string; name: string; number: string }
+interface Mover { id: string; name: string; number: string; category: EmployeeCategory }
 
 /** Move one person (from their page) or a whole crew (from the Site Transfers list) to another site from a date. */
 export function TransferForm({ open, person, onClose }: { open: boolean; person?: Mover & { siteId: string }; onClose: () => void }) {
   const qc = useQueryClient();
   const fmt = useFormat();
-  const { me } = useAuth();
+  const rules = useTransferRules(open).data;
   const sites = useEmployeeSites();
   const [work] = useWorkSite();
   const all = sites.data ?? [];
@@ -33,8 +32,10 @@ export function TransferForm({ open, person, onClose }: { open: boolean; person?
   const here = (people.data?.rows ?? []).filter((e) => e.site.id === f.from && !e.leavingDate);
 
   const from = all.find((s) => s.id === f.from), to = all.find((s) => s.id === f.to);
-  const asks = !from || !to || needsApproval(String(me?.settings.transferApproval ?? 'always'), { projectId: from.project?.id ?? null }, { projectId: to.project?.id ?? null });
-  const mayApprove = asks && !!from?.mayApprove && !!to?.mayApprove && me?.settings.transferOwnApproval !== 'other';
+  // Labor and staff can have different rules, and a crew may hold both: each person follows their own.
+  const asking = !from || !to || !rules ? null : [...new Set(chosen.map((e) => e.category))].filter((c) => needsApproval(rules[c].approval, { projectId: from.project?.id ?? null }, { projectId: to.project?.id ?? null }));
+  const asks = !asking || !chosen.length || asking.length > 0;
+  const mayApprove = asks && !!from?.mayApprove && !!to?.mayApprove && !!asking && asking.every((c) => rules![c].own);
   const approve = mayApprove && f.approve;
 
   const save = useMutation({

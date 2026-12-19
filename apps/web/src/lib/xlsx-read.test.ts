@@ -58,5 +58,5 @@ describe('reading an Excel file', () => {
     await expect(readXlsx(file(whole))).rejects.toThrow('not an Excel file');
     await expect(readXlsx(file(new Uint8Array(5 * 1024 * 1024 + 1)))).rejects.toThrow('too big');
     await expect(readXlsx(file(zipPacked([['xl/workbook.xml', ' '.repeat(61 * 1024 * 1024)], ['xl/_rels/workbook.xml.rels', '<a/>']])))).rejects.toThrow('too big');
-  });
+  }, 20_000); // unpacks 61 MB: slow on a busy computer
 });

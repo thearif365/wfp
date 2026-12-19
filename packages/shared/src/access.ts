@@ -36,6 +36,7 @@ export const EXTRA_RIGHTS = [
   { key: 'payroll.approve', name: 'Approve payroll', about: 'Approve, finalize and reverse payroll', icon: 'ClipboardCheck', module: 'payroll' },
   { key: 'payroll.pay', name: 'Mark payroll paid', about: 'Record that a finalized payroll was paid', icon: 'HandCoins', module: 'payroll' },
   { key: 'rules.change', name: 'Change HR rules', about: 'Change HR and payroll settings', icon: 'Settings' },
+  { key: 'rules.approve', name: 'Approve rule changes', about: 'Approve changes of the HR rules, where the company asks for approval', icon: 'ClipboardCheck' },
 ] as const satisfies readonly { key: string; name: string; about: string; icon: string; module?: ModuleKey }[];
 export const EXTRA_PERMISSIONS = EXTRA_RIGHTS.map((r) => r.key);
 export type ExtraPermission = (typeof EXTRA_RIGHTS)[number]['key'];
@@ -82,7 +83,7 @@ export const ROLE_TEMPLATES = [
   {
     key: 'hr-manager', name: 'HR Manager', about: 'Employees, attendance, leave and payroll, with every approval and the HR rules.',
     levels: { projects: 'change', employees: 'delete', attendance: 'delete', leave: 'delete', medical: 'delete', payroll: 'delete', reports: 'view' },
-    rights: ['entry.backdate', 'wages.view', 'wages.change', 'documents.view', 'transfer.approve', 'attendance.approve', 'leave.approve', 'medical.approve', 'payroll.approve', 'payroll.pay', 'rules.change'],
+    rights: ['entry.backdate', 'wages.view', 'wages.change', 'documents.view', 'transfer.approve', 'attendance.approve', 'leave.approve', 'medical.approve', 'payroll.approve', 'payroll.pay', 'rules.change', 'rules.approve'],
   },
   {
     key: 'hr-officer', name: 'HR Officer', about: 'Day-to-day HR work: employees, corrections, leave, and preparing payroll. Does not approve payroll or change rules.',

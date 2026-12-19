@@ -1,6 +1,7 @@
-import { RULE_SECTIONS, RULES, ruleCategories, ruleFor, scopeOf, type EmployeeCategory, type RuleDef } from '@wfp/shared';
+import { RULE_SECTIONS, RULES, ruleCategories, ruleDef, ruleFor, scopeOf, type EmployeeCategory, type RuleDef } from '@wfp/shared';
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { ListHeader, TableState } from '@/components/ui';
 import { useFormat } from '@/lib/format';
@@ -27,6 +28,7 @@ export function RulesPage() {
   const q = find.trim().toLowerCase();
   const shown = lines.filter(({ d, cells }) => (!section || d.section === section) && (!q || [d.question, d.section, d.help, ...BOTH.map((c) => cells[c]?.text)].join(' ').toLowerCase().includes(q)));
 
+  const waiting = b?.requests.filter((r) => r.status === 'pending') ?? [];
   const excel = () => [
     ['Section', 'Rule', ...BOTH.flatMap((c) => [NAMES[c], `${NAMES[c]} set for`, `${NAMES[c]} next value`, `${NAMES[c]} changes on`]), 'Places and people with their own value'],
     ...shown.map(({ d, cells, others }) => [d.section, d.question, ...BOTH.flatMap((c) => { const x = cells[c]; return [x?.text ?? '', x?.set ?? '', x?.next?.text ?? '', x?.next ? fmt.date(x.next.from) : '']; }), others]),
@@ -37,6 +39,15 @@ export function RulesPage() {
       <ListHeader title="HR and Payroll Rules" subtitle={siteName ? `What counts today at ${siteName}. Open a rule to change it.` : 'What counts today in the whole company. Open a rule to change it.'} search={find} onSearch={setFind}
         tools={<ExportButtons disabled={!shown.length} rows={excel} />} />
       <PrintHead title="HR and Payroll Rules" details={[siteName ?? 'Whole company', b && `on ${fmt.date(b.today)}`, section, q && `Filter: ${find.trim()}`]} />
+      {waiting.length > 0 && (
+        <section className="rules-wait no-print" aria-label="Waiting for approval">
+          <h2><Icon name="CircleAlert" size={16} />Waiting for approval</h2>
+          <ul>{waiting.map((r) => {
+            const d = ruleDef(r.key)!;
+            return <li key={r.id}><Link to={`/rules/${r.key}`}>{d.question}</Link><span className="muted small">{r.place}{r.category && !d.category ? `, ${r.category} only` : ''}: {r.action === 'set' ? d.say(r.value) : r.action === 'end' ? 'end the rule' : 'remove the planned change'} · asked by {r.by}, {fmt.dayOf(r.at)}</span></li>;
+          })}</ul>
+        </section>
+      )}
       <div className="filters no-print">
         <select aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}>
           <option value="">All sections</option>{RULE_SECTIONS.map((s) => <option key={s}>{s}</option>)}

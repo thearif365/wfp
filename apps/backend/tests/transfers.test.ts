@@ -29,7 +29,11 @@ async function person(siteId = A, joined = -40) {
     assignments: { create: [{ siteId, fromDate: new Date(day(joined)) }] }, pay: { create: [{ fromDate: new Date(day(joined)), amount: 1500, setBy: 'Test' }] },
   } })).id;
 }
-const rule = (key: string, value: string) => admin.companySetting.upsert({ where: { tenantId_key: { tenantId, key } }, create: { tenantId, key, value }, update: { value } });
+/** Sets one of the two rules from today on, for everybody or for labor or staff. */
+const rule = async (key: 'transfer.approval' | 'own.transfer', value: object, category: string | null = null) => {
+  await admin.rule.deleteMany({ where: { tenantId, key, category } });
+  await admin.rule.create({ data: { tenantId, key, category, value, before: {}, fromDate: new Date(day(0)), status: 'active', reason: 'x', createdBy: 'Test', createdById: tenantId } });
+};
 const body = (id: string, more: object = {}) => ({ employeeIds: [id], toSiteId: B, startDate: day(3), reason: 'More hands needed', ...more });
 const worked = async (id: string) => (await admin.assignment.findMany({ where: { employeeId: id }, orderBy: { fromDate: 'asc' } }))
   .map((a) => [a.siteId, a.fromDate.toISOString().slice(0, 10), a.toDate?.toISOString().slice(0, 10) ?? null]);
@@ -56,7 +60,7 @@ beforeAll(async () => {
   await makeUser('t_tra_other', PW, 'company_owner', other.company.id);
   [hr, officer, atA, atB, keeper, stranger] = (await Promise.all(['hr', 'officer', 'ata', 'atb', 'keeper', 'other'].map((u) => signIn(app, `t_tra_${u}`, PW)))).map(call) as [Client, Client, Client, Client, Client, Client];
 });
-beforeEach(() => admin.companySetting.deleteMany({ where: { tenantId, key: { startsWith: 'transfer' } } }));
+beforeEach(() => admin.rule.deleteMany({ where: { tenantId } }));
 afterAll(async () => { await dropCompany('T_TRA'); await dropCompany('T_TRA2'); await admin.$disconnect(); });
 
 describe('moving to another site', () => {
@@ -135,24 +139,29 @@ describe('business rules', () => {
   });
 
   it('"No approval": the move counts at once, for an officer too', async () => {
-    await rule('transferApproval', 'never');
+    await rule('transfer.approval', { how: 'never' });
     expect((await officer.post('/transfers', body(await person()))).body.data[0]).toMatchObject({ status: 'approved', decidedBy: null, own: false });
+    // Staff can have a rule of their own.
+    await rule('transfer.approval', { how: 'always' }, 'labor');
+    expect((await officer.post('/transfers', body(await person()))).body.data[0].status).toBe('pending');
+    expect((await officer.get('/transfers/rules')).body.data).toEqual({ labor: { approval: 'always', own: true }, staff: { approval: 'never', own: true } });
+    await admin.rule.deleteMany({ where: { tenantId, category: 'labor' } });
   });
 
   it('"Only to another project": inside the project it counts at once, outside it waits', async () => {
-    await rule('transferApproval', 'project');
+    await rule('transfer.approval', { how: 'project' });
     expect((await officer.post('/transfers', body(await person()))).body.data[0].status).toBe('approved');
     expect((await officer.post('/transfers', body(await person(), { toSiteId: C }))).body.data[0].status).toBe('pending');
   });
 
   it('"Someone else must approve": not your own request', async () => {
-    await rule('transferOwnApproval', 'other');
+    await rule('own.transfer', { yes: false });
     const id = await person();
     expect(message(await hr.post('/transfers', body(id, { approve: true })))).toContain('Someone else must approve');
     const t = (await hr.post('/transfers', body(id))).body.data[0];
     expect(t).toMatchObject({ status: 'pending', needsOther: true });
     expect(message(await hr.post('/transfers/decide', { ids: [t.id], approve: true }))).toContain('Someone else must approve it');
-    await rule('transferOwnApproval', 'allowed');
+    await rule('own.transfer', { yes: true });
     expect((await hr.post('/transfers/decide', { ids: [t.id], approve: true })).body.data[0].own).toBe(true);
   });
 });

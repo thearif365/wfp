@@ -14,7 +14,7 @@ describe('menu', () => {
     expect(groups.map((g) => g.label)).toEqual(['Workforce', 'Attendance & Leave', 'Payroll', 'Setup']);
     expect(groups[0].items.map((i) => i.to)).toEqual(['/employees/labor', '/employees/staff', '/employees/transfers']);
     expect(groups[0].items[0]).toEqual(expect.objectContaining({ icon: 'Hammer' }));
-    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'HR and Payroll Rules', 'Public Holidays', 'Attendance Statuses', 'Company', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
+    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'HR and Payroll Rules', 'Which Rule Applies?', 'Public Holidays', 'Attendance Statuses', 'Company', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
   });
 
   it('a user sees only modules they can view, and no setup', () => {
@@ -26,7 +26,7 @@ describe('menu', () => {
 
   it('HR gets the rules, holidays and statuses under Setup, and nothing else there', () => {
     const me: Me = { ...base, role: 'user', enabledModules: MODULE_KEYS, sites: [{ id: 'b', code: 'B', name: 'B', permissions: rolePermissions('hr-manager', MODULE_KEYS) }] };
-    expect(buildNav(me).groups.find((g) => g.key === 'setup')?.items.map((i) => i.to)).toEqual(['/rules', '/holidays', '/attendance-statuses']);
+    expect(buildNav(me).groups.find((g) => g.key === 'setup')?.items.map((i) => i.to)).toEqual(['/rules', '/which-rule', '/holidays', '/attendance-statuses']);
   });
 
   it('the platform owner gets the Platform group only', () => {

@@ -127,7 +127,8 @@ one history with two meanings would be easy to misread.
   typed by hand is stepped over.
 - A site with people in it, now or later, cannot be switched off.
 - **Transfers.** Asking needs `employees.change` at the present site and `employees.edit` at the new one; approving needs `transfer.approve` at
-  both. Two rules: `transferApproval` (always, only to another project, never) and `transferOwnApproval` (allowed, or someone else). The log
+  both. Two rules: `transfer.approval` (always, only to another project, never) and `own.transfer` (allowed, or someone else), each for labor
+  and staff apart. The log
   carries `ownRequest` when both were the same person. Everything is checked again on approval, under a lock on the request and the person,
   because days may have passed. A crew is saved whole or not at all. The new site sees a transfer only once it is approved, and sites a
   reader may not see are "Another site", with the number left out because it holds the site code. Cancelling an approved move removes the
@@ -153,7 +154,8 @@ one history with two meanings would be easy to misread.
 
 | Table | Main fields |
 |---|---|
-| `rules` | key, project, site or employee (none = the whole company), category (`labor`, `staff` or both), value, value before, from, to, status, reason, note, created by, decided by |
+| `rules` | key, project, site or employee (none = the whole company), category (`labor`, `staff` or both), value, value before, from, to, status (`active`, `replaced`, `removed`), reason, note, created by, decided by |
+| `rule_requests` | a change that waits: action (`set`, `end`, `remove`), key, place, category, value, from, to, reason, status (`pending`, `approved`, `refused`, `cancelled`), asked by, decided by, note. One waiting per rule and place (database index) |
 | `attendance_statuses` | mark, name, Urdu name, meaning (never changes), for labor, staff or both, order, active |
 | `public_holidays` | name, Urdu name, first and last day, project or site (none = the whole company), labor and staff each `rule`, `paid`, `unpaid` or `none` (a working day), expected |
 
@@ -206,11 +208,12 @@ One question: **what is the value of rule K for employee E on date D?**
 | 7 | Company |
 | 8 | The starting value in the rule registry |
 
-**Which date?** Each rule is marked *day* or *period* in the registry.
+**Which date?** Each rule is marked *day*, *period* or *now* in the registry. `readingDay()` in the shared package gives the date.
 
 - *Day* rules are asked for each attendance date.
 - *Period* rules are asked once, for the first day of the pay period, or the first day employed if later. A change made
   mid-month therefore starts with the next period.
+- *Now* rules, about approvals, are asked on the day somebody asks or decides.
 
 **Registry.** `RULES` in `packages/shared` lists each rule's key, question, type, limits, options, starting value, day or period,
 and the scopes it allows. Settings screens are built from it. The values are in the database.
@@ -225,9 +228,21 @@ and the scopes it allows. Settings screens are built from it. The values are in 
   also needs `entry.backdate`. Reading needs `rules.change` or the payroll, and shows only the places of one's own sites.
 - A pay schedule has no last day and starts on the first day of a pay period, so periods never overlap and leave no gap.
 - One change at a time per company (a lock), so two people cannot save values that contradict each other.
-- A reason is always required. A rule can wait as `pending` for approval if the company asks for that.
+- A reason is always required.
 - From P7: a start date inside a finalized payroll period of anyone it covers is refused, with the first allowed date in the message.
 - Active rules are never edited or deleted, only ended and followed by a new one. That is the history.
+
+**Approval of rule changes** (`requests.service.ts`; rule `rules.approval`, No at the start)
+
+- A change that waits is in `rule_requests`, not in `rules`, so no calculation can read it by mistake.
+- When asked, the change is tried under a savepoint and taken back: mistakes are refused at once. On approval everything is checked again.
+- Approving needs `rules.approve` at every site the rule counts for. The rule `own.rules` decides about one's own request. When it says No
+  and nobody else could approve, the asker still may; otherwise a company with one administrator could never change a rule again.
+- Ending a rule, removing a planned one and switching approval off wait too. Public holidays and attendance statuses do not.
+
+**Which rule applies?** `GET /rules/person/:id?date=` (`lookup.service.ts`) uses the same functions as the calculations, so the screen cannot
+tell another story. It gives each rule's value, where it comes from, the date it was read on and what it stands above. What comes from a
+site the reader may not see is hidden.
 
 **Contradictions refused**, at every place with a value of its own and on every later day: a full day plus the most overtime above
 24 hours; holiday work counted as overtime while overtime is not paid; extra leave taken from next month where there is no paid
@@ -250,7 +265,7 @@ a week without a working day. What was already so before a change does not stop 
 
 ## 5. Rule catalogue
 
-Starting values come from the brief; HR confirms them before the first real payroll. D = day rule, P = period rule.
+Starting values come from the brief; HR confirms them before the first real payroll. D = day rule, P = period rule, N = read on the day somebody asks or decides.
 
 ### Attendance and hours
 
@@ -319,7 +334,9 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Final pay rounding | P | Nearest rupee | None, nearest 5 or 10, always down |
 | Most of net pay taken for advances | P | 50% | Any |
 | Approval steps | P | Review, then approve | Approve only |
-| Approving your own work | D | Allowed | Must be another person. Set separately for payroll, corrections, leave, medical leave, overtime, transfers and rules |
+| Site transfers need approval | N | Always | Only to another project, never |
+| Changes of these rules need approval | N | No | Yes |
+| Approving your own work | N | Allowed | Must be another person. Set separately for payroll, corrections, leave, medical leave, overtime, transfers and rules |
 
 Pay schedules allow only company or category scope. If sites had different schedules, a transferred worker would have
 overlapping periods.
@@ -439,6 +456,7 @@ includes the ones before. Templates fill in the ticks and any tick can be change
 | Approve attendance, leave, medical leave | Yes | Yes | – | – |
 | Approve payroll, mark it paid | Yes | – | – | – |
 | Change HR rules | Yes | – | – | – |
+| Approve rule changes | Yes | – | – | – |
 | Enter or change past dates | Yes | Yes | – | – |
 
 - The Super Administrator has every right in their own company, and alone manages users, company settings and backups.
@@ -457,7 +475,7 @@ includes the ones before. Templates fill in the ticks and any tick can be change
 | Attendance & Leave | Daily Attendance · History · Pending Submissions · Corrections · Leave · Medical Leave |
 | Payroll | Labor Payroll · Staff Payroll · Approval · History · Advances |
 | Reports | Reports |
-| Setup | Settings · HR and Payroll Rules · Public Holidays · Attendance Statuses · Company · Users · Lists · Number formats · Audit log · Backups |
+| Setup | Settings · HR and Payroll Rules · Which Rule Applies? · Public Holidays · Attendance Statuses · Company · Users · Lists · Number formats · Audit log · Backups |
 
 People see only what they have rights to. Frozen attendance is a
 filter in Attendance History, not a separate page. The timekeeper gets Daily Attendance as the home page, with History,
@@ -469,6 +487,7 @@ Corrections and Medical Leave, in English or Urdu.
 |---|---|
 | Company separation in the database | A forgotten filter in one query cannot show another company's payroll |
 | Rules in one table with a registry, not a table per policy | One engine, one history and one screen pattern; a new rule needs no migration |
+| Rule changes that wait are in their own table | A forgotten filter cannot make a waiting change count |
 | Dated rows for pay, site and rules | Any past day can be worked out again exactly |
 | Pay calculated by pure functions | Hundreds of cases can be tested in seconds |
 | Payroll keeps full copies | It can be printed the same in ten years, whatever changes since |

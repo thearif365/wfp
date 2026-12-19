@@ -4,7 +4,7 @@ export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
 /** Most people in one request. */
 export const TRANSFER_MAX_PEOPLE = 200;
 
-/** Business rule transferApproval: does this move wait for an approval? The Head Office has no project, so it counts as another one. */
+/** Rule transfer.approval: does this move wait for an approval? The Head Office has no project, so it counts as another one. */
 export function needsApproval(rule: string, from: { projectId: string | null }, to: { projectId: string | null }): boolean {
   if (rule === 'never') return false;
   return rule !== 'project' || !from.projectId || from.projectId !== to.projectId;

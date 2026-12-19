@@ -123,8 +123,8 @@ and tick who moves.
   right to back-date, and it is not possible once they moved again or left.
 - The new site sees the person from the first day there. The old site then no longer does.
 - **Left work** cancels a waiting request. An approved move that is still to come must be cancelled first.
-- The Super Administrator decides on **Company profile**, under **Business rules**, whether transfers need approval (always, only to another
-  project, or never) and whether someone may approve a transfer they asked for themselves.
+- **HR and Payroll Rules** decides whether transfers need approval (always, only to another project, or never) and whether someone may
+  approve a transfer they asked for themselves. Look under **Approvals** and **Own approval**.
 
 ### History
 
@@ -167,6 +167,29 @@ medical leave and approvals. It shows today's value for labor and for staff. Pic
 - Only people with the right **Change HR rules** can change them; a rule for the whole company needs it at every site. People who see the
   payroll can read the rules. A first day before today needs the right to enter past dates.
 
+### Approval of rule changes
+
+At the start a change counts as soon as it is saved. To have a second person look at it, set **Does a change of these rules need approval?**
+to **Yes**, in the section **Approvals**.
+
+- **Change**, **End it** and **Remove** then send the change for approval. Until it is approved, the old value counts.
+- People who may approve see waiting changes on **Home** and at the top of **HR and Payroll Rules**. They open one and choose **Approve** or
+  **Refuse**. They may say why they refuse; the person who asked can read it.
+- **Withdraw** takes back a request that still waits.
+- Approving needs the right **Approve rule changes** at every site the rule counts for. The Super Administrator always has it; for others,
+  switch it on under **Users**.
+- **May someone approve a rule change they asked for?** is in the section **Own approval**. With **No**, someone else must approve. If nobody
+  else has the right, they still may.
+
+### Which rule applies to a person?
+
+Open **Setup → Which Rule Applies?**, or choose **Rules** on a person's page. Pick the person and the day.
+
+- You see their site on that day, whether it is a working day or a holiday, and the value of every rule.
+- **Comes from** says who set the value, when and why, and which other values it stands above.
+- **Only what differs from the company** leaves out the rest.
+- A rule that is read once for each pay period shows the day it was read on.
+
 ## Public holidays
 
 Under **Setup**, **Public Holidays** is the calendar of days off. Pick the year at the top.
@@ -198,7 +221,7 @@ For the Super Administrator, under **Settings**:
 - **Company profile:** name, address, and the sign-in rules (shortest password, lock after wrong tries).
 - **Users:** who can sign in, the sites they work in, and what they may do there. Start from a ready-made role such as
   HR Manager or Timekeeper, then change any switch. **Also in new sites** gives them the same rights in every site added later.
-- **HR and Payroll Rules**, **Public Holidays** and **Attendance Statuses:** see above.
+- **HR and Payroll Rules**, **Which Rule Applies?**, **Public Holidays** and **Attendance Statuses:** see above.
 - **Lists:** designations, departments, document types and payment methods.
 - **Number formats:** how payrolls, payslips and transfers are numbered.
 - **Backups:** **Back up now** saves a copy of the company's records. A copy is also made every day. Download one now and then and keep it

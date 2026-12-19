@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', holiday: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -32,6 +32,7 @@ const NO_SITE: Record<string, string> = {
   'post /auth/me/phone-code/start': 'own account', 'post /auth/me/phone-code/confirm': 'own account', 'post /auth/me/phone-code/off': 'own account', 'post /auth/me/phone-code/recovery': 'own account',
   'get /lists/:kind': 'company lists, the same for every site',
   'post /projects': 'a new project has no sites yet',
+  'get /transfers/rules': 'two rules that are the same for the whole company',
   'get /employees/next-number': 'one number series for the whole company',
   'post /attendance-statuses': 'the same for every site; needs the right at all of them (calendar.test.ts)', 'put /attendance-statuses/:id': 'as above', 'delete /attendance-statuses/:id': 'as above',
   'get /attendance-statuses': 'the same for every site',
@@ -117,6 +118,10 @@ Object.assign(SITE, {
     { path: () => '/rules', body: () => hours({ scope: 'company' }), status: 403 }, // it would count at the hidden site too
   ],
   'post /rules/:id/end': [0, 1].map((i) => ({ path: () => `/rules/${i ? w.personRule : w.rule}/end`, body: () => ({ lastDay: '2027-02-01', reason: 'x' }), status: 404 })),
+  'post /rules/requests/:id/decide': [true, false].flatMap((approve) => [0, 1].map((i) => ({ path: () => `/rules/requests/${i ? w.personAsk : w.ask}/decide`, body: () => ({ approve }), status: 404 }))),
+  'post /rules/requests/:id/cancel': [{ path: () => `/rules/requests/${w.ask}/cancel`, status: 404 }],
+  // "moved" was at the hidden site in January: the day says "Another site" and no value.
+  'get /rules/person/:id': [{ path: () => `/rules/person/${w.worker}?date=2026-06-01`, status: 404 }, { path: () => `/rules/person/${w.moved}?date=2026-01-15`, status: 200 }, { path: () => `/rules/person/${w.moved}?date=2026-03-02`, status: 200 }],
   'delete /rules/:id': [{ path: () => `/rules/${w.rule}`, status: 404 }, { path: () => `/rules/${w.personRule}`, status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
@@ -143,6 +148,7 @@ const hiddenNow = async () => ({
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
   worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true, transfers: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
   rules: await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), holidays: await admin.publicHoliday.findMany({ where: { tenantId } }),
+  asks: await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
 });
 
 beforeAll(async () => {
@@ -183,6 +189,9 @@ beforeAll(async () => {
   const ruled = { tenantId, key: 'hours.standard', value: { hours: 7 }, before: { hours: 8 }, fromDate: new Date('2027-01-01'), status: 'active', reason: MARK, createdBy: MARK, createdById: ID };
   w.rule = (await admin.rule.create({ data: { ...ruled, siteId: w.hidden } })).id;
   w.personRule = (await admin.rule.create({ data: { ...ruled, employeeId: w.worker } })).id;
+  const asked = { tenantId, action: 'set', key: 'hours.standard', value: { hours: 7 }, fromDate: new Date('2027-01-01'), reason: MARK, askedBy: MARK, askedById: ID };
+  w.ask = (await admin.ruleRequest.create({ data: { ...asked, siteId: w.hidden } })).id;
+  w.personAsk = (await admin.ruleRequest.create({ data: { ...asked, employeeId: w.worker } })).id;
   w.holiday = (await admin.publicHoliday.create({ data: { tenantId, name: MARK, siteId: w.hidden, fromDate: new Date('2027-06-01'), toDate: new Date('2027-06-01') } })).id;
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {

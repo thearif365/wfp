@@ -89,13 +89,6 @@ export const SETTINGS: SettingDef[] = [
     help: 'A CNIC that is typed in is always checked, and cannot belong to two people who are working.' },
   { key: 'documentWarnDays', label: 'Warn how many days before a document expires?', type: 'number', scope: 'company', group: 'rules', section: 'Employees', default: 30, min: 0, max: 365,
     help: 'For documents with a "Valid until" date, such as a CNIC. 0 = only when it has expired.' },
-  { key: 'transferApproval', label: 'Does a site transfer need approval?', type: 'select', scope: 'company', group: 'rules', section: 'Site transfers', default: 'always',
-    options: [{ value: 'always', label: 'Yes, always' }, { value: 'project', label: 'Only to another project' }, { value: 'never', label: 'No, it counts at once' }],
-    help: 'Approving needs the right "Approve transfers" at both sites.' },
-  { key: 'transferOwnApproval', label: 'May someone approve a transfer they asked for?', type: 'select', scope: 'company', group: 'rules', section: 'Site transfers', default: 'allowed',
-    options: [{ value: 'allowed', label: 'Yes' }, { value: 'other', label: 'No, it must be someone else' }],
-    help: 'The log always shows when both were the same person.' },
-
 ];
 
 export const settingDef = (key: string) => SETTINGS.find((s) => s.key === key);

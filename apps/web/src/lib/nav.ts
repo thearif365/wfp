@@ -5,6 +5,7 @@ export interface NavItem { to: string; label: string; icon: string; note?: strin
 export interface NavGroup { key: string; label: string; items: NavItem[] }
 
 const RULES_ITEMS: NavItem[] = [{ to: '/rules', label: 'HR and Payroll Rules', icon: 'Scale', keywords: 'settings policy policies overtime leave days salary divisor holidays working hours pay periods approval lock rounding medical' },
+  { to: '/which-rule', label: 'Which Rule Applies?', icon: 'ListChecks', keywords: 'rule for a person employee day why value explain' },
   { to: '/holidays', label: 'Public Holidays', icon: 'Calendar', keywords: 'calendar eid gazetted days off vacation' },
   { to: '/attendance-statuses', label: 'Attendance Statuses', icon: 'ClipboardCheck', keywords: 'present absent half day leave marks urdu' }];
 

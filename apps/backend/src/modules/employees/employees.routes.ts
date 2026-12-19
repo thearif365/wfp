@@ -92,6 +92,7 @@ employeesRouter.get('/transfers', h(async (req, res) => {
   const q = transferQuery.parse(req.query);
   res.json({ data: await inCtx(req, (tx) => transfers.listTransfers(tx, req.ctx!, q)) });
 }));
+employeesRouter.get('/transfers/rules', h(async (req, res) => { res.json({ data: await inCtx(req, (tx) => transfers.transferRules(tx, req.ctx!)) }); }));
 employeesRouter.post('/transfers', h(async (req, res) => {
   const body = z.object({
     employeeIds: several('Pick who moves'), toSiteId: uuid('Pick the new site'), startDate: date,

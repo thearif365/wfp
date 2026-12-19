@@ -1,9 +1,10 @@
 import { Prisma, type Employee, type Site, type Transfer } from '@prisma/client';
-import { addDays, can, hasRight, needsApproval, type AccessInfo, type TransferStatus } from '@wfp/shared';
+import { addDays, can, hasRight, needsApproval, ruleFor, type AccessInfo, type DatedRule, type EmployeeCategory, type TransferStatus } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { assertCan } from '../../services/access';
 import { audit } from '../../services/audit';
+import { loadRules } from '../../services/rules';
 import { nextDocNumber } from '../../services/sequence';
 import { badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { checkDate, context, employeeFor, iso, openSite, toDate, type Context } from './employees.service';
@@ -13,7 +14,7 @@ import { checkDate, context, employeeFor, iso, openSite, toDate, type Context } 
  * so attendance and wages of those days stay with the site they were worked at.
  *  - Asking needs "Change" in Employees at the person's site, and "Add" at the new one.
  *  - Approving needs "Approve transfers" at BOTH sites. Whether approval is needed, and whether it may be your own request, are
- *    business rules (transferApproval, transferOwnApproval).
+ *    rules with dates (transfer.approval, own.transfer), read for today: the day somebody asks or decides.
  *  - People at the old site see every request; people at the new site see it once it is approved. A site they may not see is
  *    "Another site", also inside the number.
  */
@@ -23,9 +24,21 @@ type Full = Transfer & { employee: Employee; fromSite: Site; toSite: Site };
 
 const sees = (a: AccessInfo, siteId: string) => can(a, 'employees', 'view', siteId);
 const mayApproveAt = (a: AccessInfo, t: { fromSiteId: string; toSiteId: string }) => [t.fromSiteId, t.toSiteId].every((s) => sees(a, s) && hasRight(a, 'transfer.approve', s));
-const ownAllowed = (c: Context) => c.settings.transferOwnApproval !== 'other';
+interface View extends Context { rules: DatedRule[] }
+const look = async (tx: Tx, ctx: AuthCtx): Promise<View> => ({ ...await context(tx, ctx), rules: await loadRules(tx, ['transfer.approval', 'own.transfer']) });
+const rule = (c: View, key: string, category: string) => ruleFor(c.rules, key, { category: category as EmployeeCategory }, c.today).value;
+const approvalRule = (c: View, category: string) => String(rule(c, 'transfer.approval', category).how);
+const ownAllowed = (c: View, category: string) => rule(c, 'own.transfer', category).yes === true;
 
-function row(t: Full, c: Context, ctx: AuthCtx) {
+/** The two rules as they count today, for the form that asks for a move. */
+export async function transferRules(tx: Tx, ctx: AuthCtx) {
+  const c = await look(tx, ctx);
+  assertCan(c.access, 'employees', 'view');
+  const one = (category: EmployeeCategory) => ({ approval: approvalRule(c, category), own: ownAllowed(c, category) });
+  return { labor: one('labor'), staff: one('staff') };
+}
+
+function row(t: Full, c: View, ctx: AuthCtx) {
   const a = c.access, start = iso(t.startDate);
   const from = sees(a, t.fromSiteId), to = sees(a, t.toSiteId);
   const moved = t.status === 'approved' && start <= c.today;
@@ -38,7 +51,7 @@ function row(t: Full, c: Context, ctx: AuthCtx) {
     own: !!t.decidedById && t.decidedById === t.requestedById && t.status === 'approved',
     mayDecide: t.status === 'pending' && mayApproveAt(a, t),
     /** The rule wants somebody else to approve it. */
-    needsOther: t.status === 'pending' && t.requestedById === ctx.userId && !ownAllowed(c),
+    needsOther: t.status === 'pending' && t.requestedById === ctx.userId && !ownAllowed(c, t.employee.category),
     mayCancel: t.status === 'pending' ? can(a, 'employees', 'change', t.fromSiteId)
       : t.status === 'approved' && mayApproveAt(a, t) && (!moved || [t.fromSiteId, t.toSiteId].every((s) => hasRight(a, 'entry.backdate', s))),
   };
@@ -47,7 +60,7 @@ function row(t: Full, c: Context, ctx: AuthCtx) {
 export interface TransferQuery { status?: TransferStatus | 'all'; siteId?: string; q?: string; page?: number; pageSize?: number }
 
 export async function listTransfers(tx: Tx, ctx: AuthCtx, q: TransferQuery) {
-  const c = await context(tx, ctx);
+  const c = await look(tx, ctx);
   assertCan(c.access, 'employees', 'view');
   const ids = c.access.sites.filter((s) => sees(c.access, s.id)).map((s) => s.id);
   const page = Math.max(1, q.page ?? 1), pageSize = q.pageSize ?? PAGE_SIZE;
@@ -101,7 +114,7 @@ export interface NewTransfers { employeeIds: string[]; toSiteId: string; startDa
 
 /** One request per person, all saved or none. */
 export async function createTransfers(tx: Tx, ctx: AuthCtx, i: NewTransfers) {
-  const c = await context(tx, ctx);
+  const c = await look(tx, ctx);
   assertCan(c.access, 'employees', 'change');
   checkDate(i.startDate, 'the move');
   if (!can(c.access, 'employees', 'edit', i.toSiteId)) throw badRequest('Pick a site from the list.'); // also for a site they cannot see
@@ -114,10 +127,10 @@ export async function createTransfers(tx: Tx, ctx: AuthCtx, i: NewTransfers) {
     if (waiting) throw inUse(`${e.name} already has a transfer waiting for approval (${waiting.number}).`);
     const open = await checkMove(tx, c, e, i);
     needBackdate(c, i.startDate, [open.siteId, i.toSiteId]);
-    const ask = needsApproval(String(c.settings.transferApproval), open.site, toSite);
+    const ask = needsApproval(approvalRule(c, e.category), open.site, toSite);
     if (ask && i.approve) {
       if (!mayApproveAt(c.access, { fromSiteId: open.siteId, toSiteId: i.toSiteId })) throw forbidden('You cannot approve transfers between these sites. Send it for approval instead.');
-      if (!ownAllowed(c)) throw forbidden('Someone else must approve your request. Send it for approval instead.');
+      if (!ownAllowed(c, e.category)) throw forbidden('Someone else must approve your request. Send it for approval instead.');
     }
     const approved = !ask || !!i.approve;
     const t = await tx.transfer.create({ data: {
@@ -153,7 +166,7 @@ async function settle(tx: Tx, t: Full, data: Prisma.TransferUncheckedUpdateManyI
 
 /** Approves or refuses requests, all or none. */
 export async function decideTransfers(tx: Tx, ctx: AuthCtx, i: { ids: string[]; approve: boolean; note?: string | null }) {
-  const c = await context(tx, ctx);
+  const c = await look(tx, ctx);
   assertCan(c.access, 'employees', 'view');
   const out = [];
   for (const id of [...new Set(i.ids)].sort()) {
@@ -162,7 +175,7 @@ export async function decideTransfers(tx: Tx, ctx: AuthCtx, i: { ids: string[]; 
     if (t.status !== 'pending') throw inUse(`${t.number} was already decided. Reload the page.`);
     const own = t.requestedById === ctx.userId, start = iso(t.startDate);
     if (i.approve) {
-      if (own && !ownAllowed(c)) throw forbidden(`You asked for ${t.number} yourself. Someone else must approve it.`);
+      if (own && !ownAllowed(c, t.employee.category)) throw forbidden(`You asked for ${t.number} yourself. Someone else must approve it.`);
       const open = await checkMove(tx, c, t.employee, { fromSiteId: t.fromSiteId, toSiteId: t.toSiteId, startDate: start });
       await openSite(tx, t.toSiteId);
       needBackdate(c, start, [t.fromSiteId, t.toSiteId], `The start date of ${t.number} has passed. `);
@@ -180,7 +193,7 @@ export async function decideTransfers(tx: Tx, ctx: AuthCtx, i: { ids: string[]; 
 
 /** Withdraws a request, or takes back an approved transfer: the person stays at the old site as if it had never been. */
 export async function cancelTransfer(tx: Tx, ctx: AuthCtx, id: string, note: string | null) {
-  const c = await context(tx, ctx);
+  const c = await look(tx, ctx);
   assertCan(c.access, 'employees', 'view');
   const t = await transferFor(tx, c, id);
   if (t.status === 'pending') assertCan(c.access, 'employees', 'change', t.fromSiteId);

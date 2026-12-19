@@ -56,16 +56,17 @@ model Company {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  projects  Project[]
-  sites     Site[]
-  users     User[]
-  settings  CompanySetting[]
-  listItems ListItem[]
-  docSeries DocSeries[]
-  employees Employee[]
-  rules     Rule[]
-  statuses  AttendanceStatus[]
-  holidays  PublicHoliday[]
+  projects     Project[]
+  sites        Site[]
+  users        User[]
+  settings     CompanySetting[]
+  listItems    ListItem[]
+  docSeries    DocSeries[]
+  employees    Employee[]
+  rules        Rule[]
+  ruleRequests RuleRequest[]
+  statuses     AttendanceStatus[]
+  holidays     PublicHoliday[]
 
   @@map("companies")
 }
@@ -97,11 +98,12 @@ model Project {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company Company  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  status  ListItem @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  sites   Site[]
-  rules   Rule[]
-  holidays PublicHoliday[]
+  company      Company         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  status       ListItem        @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  sites        Site[]
+  rules        Rule[]
+  ruleRequests RuleRequest[]
+  holidays     PublicHoliday[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -128,14 +130,15 @@ model Site {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company       Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project       Project?     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  company       Company         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project?        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   userAccess    UserSite[]
   people        SitePerson[]
   assignments   Assignment[]
-  transfersFrom Transfer[]   @relation("transferFrom")
-  transfersTo   Transfer[]   @relation("transferTo")
+  transfersFrom Transfer[]      @relation("transferFrom")
+  transfersTo   Transfer[]      @relation("transferTo")
   rules         Rule[]
+  ruleRequests  RuleRequest[]
   holidays      PublicHoliday[]
 
   @@unique([tenantId, code])
@@ -303,6 +306,7 @@ model Employee {
   files         EmployeeFile[]
   transfers     Transfer[]
   rules         Rule[]
+  ruleRequests  RuleRequest[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -478,7 +482,7 @@ model Rule {
   fromDate    DateTime  @map("from_date") @db.Date
   /// Last day; null = until changed.
   toDate      DateTime? @map("to_date") @db.Date
-  /// active | pending | refused | replaced | removed
+  /// active | replaced | removed
   status      String
   reason      String
   createdBy   String    @map("created_by")
@@ -500,6 +504,45 @@ model Rule {
 
   @@index([tenantId, key, fromDate])
   @@map("rules")
+}
+
+/// A rule change that waits, or waited, for approval. Nothing here counts: approving it writes to "rules".
+model RuleRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  /// set | end | remove
+  action      String
+  key         String
+  projectId   String?   @map("project_id") @db.Uuid
+  siteId      String?   @map("site_id") @db.Uuid
+  employeeId  String?   @map("employee_id") @db.Uuid
+  /// labor | staff; null = both.
+  category    String?
+  /// The new value; for end and remove the value of the rule itself.
+  value       Json
+  fromDate    DateTime  @map("from_date") @db.Date
+  /// Last day; for end the last day asked for.
+  toDate      DateTime? @map("to_date") @db.Date
+  /// end and remove: the rule it is about. No foreign key: only a hint.
+  ruleId      String?   @map("rule_id") @db.Uuid
+  reason      String
+  /// pending | approved | refused | cancelled
+  status      String    @default("pending")
+  askedBy     String    @map("asked_by")
+  askedById   String    @map("asked_by_id") @db.Uuid
+  askedAt     DateTime  @default(now()) @map("asked_at") @db.Timestamptz(3)
+  decidedBy   String?   @map("decided_by")
+  decidedById String?   @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(3)
+  note        String?
+
+  company  Company   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project?  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  site     Site?     @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  employee Employee? @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, status, key])
+  @@map("rule_requests")
 }
 
 /// What can be picked for a day of attendance. The meaning never changes: payroll reads only that (shared/attendance.ts).

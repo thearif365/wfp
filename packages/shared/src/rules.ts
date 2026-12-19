@@ -9,7 +9,10 @@ import type { EmployeeCategory } from './employees';
  */
 export type RuleScope = 'company' | 'project' | 'site' | 'employee';
 export type RuleValue = Record<string, string | number | boolean | number[]>;
-export type RuleStatus = 'active' | 'pending' | 'refused' | 'replaced' | 'removed';
+export type RuleStatus = 'active' | 'replaced' | 'removed';
+/** A change that waits for a yes or no. It counts for nothing until it is approved. */
+export type RuleRequestAction = 'set' | 'end' | 'remove';
+export type RuleRequestStatus = 'pending' | 'approved' | 'refused' | 'cancelled';
 
 export interface RuleField {
   key: string;
@@ -32,8 +35,10 @@ export interface RuleDef {
   question: string;
   help?: string;
   fields: RuleField[];
-  /** day: asked for each attendance date. period: asked once, for the first day of the pay period. */
-  timing: 'day' | 'period';
+  /** day: asked for each attendance date. period: asked once, for the first day of the pay period. now: asked on the day somebody asks or decides. */
+  timing: 'day' | 'period' | 'now';
+  /** About the company's way of working, not about a person: never apart for labor and staff. */
+  everybody?: boolean;
   /** Only labor or only staff; both when left out. */
   category?: EmployeeCategory;
   scopes: readonly RuleScope[];
@@ -47,6 +52,7 @@ export interface RuleDef {
 const ALL = ['company', 'project', 'site', 'employee'] as const;
 const PLACES = ['company', 'project', 'site'] as const;
 const COMPANY = ['company'] as const;
+const LOG = 'The log always shows when both were the same person.';
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const weekdayOptions = WEEKDAYS.map((label, i) => ({ value: String(i), label }));
 
@@ -168,9 +174,15 @@ export const RULES: RuleDef[] = [
     fields: [{ key: 'percent', label: 'At most', type: 'number', min: 0, max: 100, unit: '% of net pay' }], start: { percent: 50 }, say: (v) => `At most ${n(v.percent)}% of net pay` },
   pickOne('payroll.steps', 'Payroll', 'Which steps does a payroll go through?', [['review', 'HR reviews it, then it is approved'], ['approve', 'It is approved at once']], 'review', { timing: 'period', scopes: COMPANY }),
 
+  // ---- Site transfers and rule changes ----
+  pickOne('transfer.approval', 'Approvals', 'Does a site transfer need approval?', [['always', 'Yes, always'], ['project', 'Only to another project'], ['never', 'No, it counts at once']], 'always', { timing: 'now', scopes: COMPANY, help: 'Approving needs the right "Approve transfers" at both sites.' }),
+  yesNo('rules.approval', 'Approvals', 'Does a change of these rules need approval?', false, { timing: 'now', scopes: COMPANY, everybody: true, help: 'Approving needs the right "Approve rule changes" at every site the rule counts for. A change that waits counts for nothing.' }),
+
   // ---- Approving your own work ----
   ...([['payroll', 'a payroll they prepared'], ['corrections', 'an attendance correction they asked for'], ['overtime', 'overtime they entered'], ['leave', 'leave they asked for'], ['medical', 'medical leave they reported']] as const)
-    .map(([k, what]) => yesNo(`own.${k}`, 'Own approval', `May someone approve ${what}?`, true, { scopes: k === 'payroll' ? COMPANY : PLACES, help: 'The log always shows when both were the same person.' })),
+    .map(([k, what]) => yesNo(`own.${k}`, 'Own approval', `May someone approve ${what}?`, true, { timing: 'now', scopes: k === 'payroll' ? COMPANY : PLACES, help: LOG })),
+  yesNo('own.transfer', 'Own approval', 'May someone approve a site transfer they asked for?', true, { timing: 'now', scopes: COMPANY, help: LOG }),
+  yesNo('own.rules', 'Own approval', 'May someone approve a rule change they asked for?', true, { timing: 'now', scopes: COMPANY, everybody: true, help: `If nobody else has the right to approve it, they still may. ${LOG}` }),
 ];
 function monthSay(v: RuleValue) { return Number(v.startDay) === 1 ? 'Every calendar month' : `Every month, from day ${n(v.startDay)}`; }
 
@@ -260,6 +272,29 @@ export function ruleFor(rows: DatedRule[], key: string, who: RuleWho, date: stri
     if (s > top) { top = s; best = r; }
   }
   return { value: best ? best.value : startValue(d, who.category), rule: best };
+}
+
+/** Every rule that fits somebody on a date, the strongest first: the one that counts, then those it stands above. */
+export const rulesFor = (rows: DatedRule[], key: string, who: RuleWho, date: string) =>
+  rows.filter((r) => r.key === key && r.from <= date && (!r.to || r.to >= date) && strength(r, who) > 0).sort((a, b) => strength(b, who) - strength(a, who));
+
+/** Where somebody worked and when, without end = until further notice. */
+export interface Stay { siteId: string; projectId: string | null; from: string; to: string | null }
+const stayOn = (stays: Stay[], date: string) => stays.find((s) => s.from <= date && (!s.to || s.to >= date));
+
+/**
+ * The day on which a rule is read for somebody's work on `date`, and where they were then. A rule for a pay period is read on the first
+ * day of that period, or on their first day of work in it. null = they did not work here on `date`. PAYROLL ASKS HERE TOO.
+ */
+export function readingDay(rows: DatedRule[], d: RuleDef, person: { category: EmployeeCategory; employeeId: string; stays: Stay[] }, date: string): { on: string; who: RuleWho & { siteId: string } } | null {
+  if (!stayOn(person.stays, date)) return null;
+  let on = date;
+  if (d.timing === 'period') {
+    const { from } = payPeriod(ruleFor(rows, `${person.category}.schedule`, { category: person.category }, date).value, date);
+    on = stayOn(person.stays, from) ? from : person.stays.map((s) => s.from).filter((x) => x > from && x <= date).sort()[0]!;
+  }
+  const at = stayOn(person.stays, on)!;
+  return { on, who: { category: person.category, employeeId: person.employeeId, siteId: at.siteId, projectId: at.projectId } };
 }
 
 // ---- Rules that contradict each other ----

@@ -6,9 +6,11 @@ import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ErrorText, Field, FormDialog, FormGrid, PageHeader, Segmented } from '@/components/ui';
 import { api, del, get, post } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { confirmDelete } from '@/lib/confirm';
 import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type Employee } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
+import { maySeeRules } from '@/lib/rules';
 import { Documents } from './Documents';
 import { EmployeeForm } from './EmployeeForm';
 import { History } from './History';
@@ -23,6 +25,7 @@ export function EmployeePage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const fmt = useFormat();
+  const { me } = useAuth();
   const sites = useEmployeeSites();
   const data = useQuery({ queryKey: ['employees', 'one', id], queryFn: () => get<Employee>(`${EMPLOYEES}/${id}`) });
   const [tab, setTab] = useState<'profile' | 'history'>('profile');
@@ -62,6 +65,7 @@ export function EmployeePage() {
         <PageHeader title={e.name} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name} <Badge tone={status.tone}>{status.text}</Badge></>} actions={
         <>
           <ExportButtons name={`${e.number} ${e.name}`} />
+          {me && maySeeRules(me) && <Link className="btn" to={`/which-rule?person=${e.id}`}><Icon name="Scale" size={16} />Rules</Link>}
           {mayMove && <button type="button" className="btn" onClick={() => setMoving(true)}><Icon name="ArrowRightLeft" size={16} />Move</button>}
           {e.mayChange && !e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'leave', lastDay: fmt.today(), reason: '' })}>Left work</button>}
           {e.mayChange && e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'back', fromDate: fmt.today(), siteId: openTo.find((s) => s.id === e.site.id)?.id ?? openTo[0]?.id ?? '' })}>Came back</button>}
@@ -125,7 +129,7 @@ export function EmployeePage() {
       {e.mayDelete && <p className="no-print"><button type="button" className="link danger" onClick={() => void confirmDelete(`Delete the record of ${e.name}? Do this only when it was added by mistake. For someone who stopped working, choose Left work.`, () => remove.mutateAsync())}>Delete this record</button></p>}
       </>}
 
-      <TransferForm open={moving} person={{ id: e.id, name: e.name, number: e.number, siteId: e.site.id }} onClose={() => setMoving(false)} />
+      <TransferForm open={moving} person={{ id: e.id, name: e.name, number: e.number, category: e.category, siteId: e.site.id }} onClose={() => setMoving(false)} />
       <EmployeeForm open={editing} category={e.category} employee={e} onClose={() => setEditing(false)} />
       <FormDialog open={!!box} onClose={close} onSubmit={() => box && save.mutate(box)} busy={save.isPending} error={save.error}
         title={box?.kind === 'pay' ? `${e.payHistory?.length ? 'Change' : 'Set'} ${label.toLowerCase()}` : box?.kind === 'leave' ? 'Left work' : 'Came back'}
