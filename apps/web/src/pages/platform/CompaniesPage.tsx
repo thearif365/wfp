@@ -82,21 +82,21 @@ export function CompaniesPage() {
 
   return (
     <div className="report-page">
-      <ListHeader title="Companies" subtitle="Every company on the platform." search={q} onSearch={setQ} onAdd={openNew} addLabel="Add company" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />} />
+      <ListHeader title="Companies" subtitle="Every company on the platform." search={q} onSearch={setQ} filters={<span className="list-count">{list.data?.length ?? 0} {list.data?.length === 1 ? 'company' : 'companies'}</span>} onAdd={openNew} addLabel="Add company" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />} />
       <PrintHead title="Companies" details={[q && `Filter: ${q}`]} />
       {resetDone && <div className="no-print"><OkText>{resetDone}</OkText></div>}
       <div className="table-wrap">
-        <table className="grid">
+        <table className="grid phone-cards companies">
           <thead><tr><th>Company</th><th>Administrator</th><th className="num">Sites</th><th className="num">Users</th><th>Currency</th><th>Status</th><th className="no-print" /></tr></thead>
           <tbody>
             {list.data?.map((c) => (
               <tr key={c.id} className="clickable" onClick={() => openEdit(c)}>
-                <td><div className="cell-main">{c.name}</div><div className="cell-sub code">{c.code}</div></td>
-                <td>{c.owner ? <><div>{c.owner.name}</div><div className="cell-sub">{c.owner.loginId}</div></> : '-'}</td>
-                <td className="num">{c.siteCount}</td>
-                <td className="num">{c.userCount}</td>
-                <td>{String(c.settings.currency)}</td>
-                <td>{c.status === 'active' ? <Badge tone="ok">Active</Badge> : <Badge tone="danger">Suspended</Badge>}</td>
+                <td className="card-title"><div className="cell-main">{c.name}</div><div className="cell-sub code">{c.code}</div></td>
+                <td data-label="Administrator">{c.owner ? <><div>{c.owner.name}</div><div className="cell-sub">{c.owner.loginId}</div></> : '-'}</td>
+                <td className="num" data-label="Sites">{c.siteCount}</td>
+                <td className="num" data-label="Users">{c.userCount}</td>
+                <td data-label="Currency">{String(c.settings.currency)}</td>
+                <td data-label="Status">{c.status === 'active' ? <Badge tone="ok">Active</Badge> : <Badge tone="danger">Suspended</Badge>}</td>
                 <td className="right nowrap row-actions no-print">
                   <button type="button" className="btn small" onClick={(e) => { e.stopPropagation(); setResetDone(''); setResetFor(c); }}>Reset administrator password</button>
                 </td>
@@ -107,15 +107,15 @@ export function CompaniesPage() {
         <TableState loading={list.isLoading} error={list.error} empty={list.data?.length === 0} emptyText="No companies yet. Add the first one." />
       </div>
 
-      <FormDialog size="lg" title={form?.id ? form.name || 'Edit company' : 'Add company'} subtitle={form?.id ? 'Change details, modules or settings.' : 'Creates the company, its Head Office and its Super Administrator.'}
+      <FormDialog size="lg" parts title={form?.id ? form.name || 'Edit company' : 'Add company'} subtitle={form?.id ? 'Change details, modules or settings.' : 'Creates the company, its Head Office and its Super Administrator.'}
         open={!!form} onClose={close} onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error}
         extraButtons={editing && <button type="button" className="btn danger" onClick={() => void confirmDelete(`Delete ${editing.name}? This cannot be undone.`, () => remove.mutateAsync(editing))}>Delete</button>}>
         {form && (
           <>
             <FormSection title="Company">
               <FormGrid cols={3}>
-                <Field label="Company name" span={2}><input value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-                <Field label="Code" hint="Short, e.g. TCL"><CodeInput value={form.code} onChange={(code) => set({ code })} suggestion={form.id ? undefined : initialsCode(form.name, all.data?.map((c) => c.code) ?? [])} /></Field>
+                <Field label="Company name" needed span={2}><input value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+                <Field label="Code" needed hint="Short, e.g. TCL"><CodeInput value={form.code} onChange={(code) => set({ code })} suggestion={form.id ? undefined : initialsCode(form.name, all.data?.map((c) => c.code) ?? [])} /></Field>
                 <Field label="Phone"><input value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
                 <Field label="Email" span={2}><input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
                 <Field label="Address" span={2}><input value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
@@ -128,11 +128,11 @@ export function CompaniesPage() {
             {!form.id && (
               <FormSection title="Head Office and administrator" description="The administrator signs in and sets up the rest.">
                 <FormGrid cols={3}>
-                  <Field label="Head Office code"><CodeInput value={form.siteCode} onChange={(v) => set({ siteCode: v.toUpperCase() })} suggestion="HO" /></Field>
-                  <Field label="Head Office name" span={2}><input value={form.siteName} onChange={(e) => set({ siteName: e.target.value })} /></Field>
-                  <Field label="Administrator name"><input value={form.owner.name} onChange={(e) => set({ owner: { ...form.owner, name: e.target.value } })} /></Field>
-                  <Field label="User ID" hint="Used to sign in"><CodeInput maxLength={30} value={form.owner.loginId} onChange={(loginId) => set({ owner: { ...form.owner, loginId } })} suggestion={loginIdFor(form.owner.name, all.data?.flatMap((c) => c.owner?.loginId ?? []) ?? [])} /></Field>
-                  <Field label="Password" hint={`At least ${PASSWORD_MIN} characters`}>
+                  <Field label="Head Office code" needed><CodeInput value={form.siteCode} onChange={(v) => set({ siteCode: v.toUpperCase() })} suggestion="HO" /></Field>
+                  <Field label="Head Office name" needed span={2}><input value={form.siteName} onChange={(e) => set({ siteName: e.target.value })} /></Field>
+                  <Field label="Administrator name" needed><input value={form.owner.name} onChange={(e) => set({ owner: { ...form.owner, name: e.target.value } })} /></Field>
+                  <Field label="User ID" needed hint="Used to sign in"><CodeInput maxLength={30} value={form.owner.loginId} onChange={(loginId) => set({ owner: { ...form.owner, loginId } })} suggestion={loginIdFor(form.owner.name, all.data?.flatMap((c) => c.owner?.loginId ?? []) ?? [])} /></Field>
+                  <Field label="Password" needed hint={`At least ${PASSWORD_MIN} characters`}>
                     <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={form.owner.password} onChange={(e) => set({ owner: { ...form.owner, password: e.target.value } })} />
                   </Field>
                 </FormGrid>
@@ -154,7 +154,7 @@ export function CompaniesPage() {
       <FormDialog title="Reset administrator password" subtitle={resetFor ? `${resetFor.name} · ${resetFor.owner?.loginId ?? ''}` : undefined}
         open={!!resetFor} onClose={() => { setResetFor(null); setCodeOff(false); reset.reset(); }} onSubmit={() => reset.mutate()} busy={reset.isPending} error={reset.error} submitLabel="Set password">
         <FormGrid cols={1}>
-          <Field label="New password" hint={`At least ${PASSWORD_MIN} characters, or the company's own minimum if longer. Also unlocks the account and signs them out everywhere.`}>
+          <Field label="New password" needed hint={`At least ${PASSWORD_MIN} characters, or the company's own minimum if longer. Also unlocks the account and signs them out everywhere.`}>
             <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
           </Field>
           <Field label="Also switch off their phone code" hint="Only if they lost their phone and recovery codes"><Toggle checked={codeOff} onChange={setCodeOff} text={codeOff ? 'Yes' : 'No'} /></Field>

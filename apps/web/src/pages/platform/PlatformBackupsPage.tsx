@@ -45,7 +45,7 @@ export function PlatformBackupsPage() {
   const busy = runAll.isPending || dump.isPending || !!d?.running;
 
   return (
-    <div>
+    <div className="platform-backups">
       <PageHeader title="Backups" subtitle="The whole database and every company's own backup files." />
 
       <FormSection title="Daily backup" description={d && (
@@ -55,7 +55,7 @@ export function PlatformBackupsPage() {
           <br />Files are kept in <span className="code">{d.folder}</span>. Copy this folder to another disk or computer now and then.
         </>
       )}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="list-bar">
           <button type="button" className="btn primary" disabled={busy} onClick={() => { setDone(''); runAll.mutate(); }}>{runAll.isPending || d?.running ? 'Backing up…' : 'Back up everything now'}</button>
           <button type="button" className="btn" disabled={busy || !d?.pgDump} onClick={() => { setDone(''); dump.mutate(); }}>{dump.isPending ? 'Copying…' : 'Copy the whole database only'}</button>
         </div>
@@ -65,17 +65,18 @@ export function PlatformBackupsPage() {
         {done && <OkText>{done}</OkText>}
       </FormSection>
 
-      <FormSection title="Whole database" description="Every company, user, setting and the audit log in one file. It is put back by hand with pg_restore: see the README.">
+      <section className="panel">
+        <div className="section-row"><div><h2>Whole database</h2><p className="muted small">Every company, user, setting and the audit log in one file. It is put back by hand with pg_restore: see the README.</p></div></div>
         <div className="table-wrap">
-          <table className="grid">
+          <table className="grid phone-cards">
             <thead><tr><th>Made</th><th>Kind</th><th className="num">Size</th><th /></tr></thead>
             <tbody>
               {d?.database.map((x) => (
                 <tr key={x.name}>
-                  <td><div className="cell-main">{whenText(x.createdAt, tz)}</div><div className="cell-sub code">{x.name}</div></td>
-                  <td><Badge tone={x.kind === 'auto' ? 'ok' : 'neutral'}>{x.kind === 'auto' ? 'Daily' : 'Made by hand'}</Badge></td>
-                  <td className="num">{fileSize(x.size)}</td>
-                  <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                  <td className="card-title"><div className="cell-main">{whenText(x.createdAt, tz)}</div><div className="cell-sub code">{x.name}</div></td>
+                  <td data-label="Kind"><Badge tone={x.kind === 'auto' ? 'ok' : 'neutral'}>{x.kind === 'auto' ? 'Daily' : 'Made by hand'}</Badge></td>
+                  <td className="num" data-label="Size">{fileSize(x.size)}</td>
+                  <td className="num nowrap row-buttons">
                     <button type="button" className="btn small ghost" onClick={() => { setDlError(null); downloadFile(`/api/v1/platform/backups/database/${encodeURIComponent(x.name)}/download`, x.name).catch(setDlError); }}>Download</button>
                     <button type="button" className="btn small ghost danger" onClick={() => void confirmDelete(`Delete the copy made ${whenText(x.createdAt, tz)}?`, () => removeDump.mutateAsync(x))}>Delete</button>
                   </td>
@@ -85,9 +86,10 @@ export function PlatformBackupsPage() {
           </table>
           <TableState loading={data.isLoading} error={data.error} empty={!!d && !d.database.length} emptyText="No copies of the whole database yet." />
         </div>
-      </FormSection>
+      </section>
 
-      <FormSection title="Companies" description="Pick a company to see its backups, make one, download it or restore it.">
+      <section className="panel">
+        <div className="section-row"><div><h2>Companies</h2><p className="muted small">Pick a company to see its backups, make one, download it or restore it.</p></div></div>
         <div className="table-wrap">
           <table className="grid">
             <thead><tr><th>Company</th><th className="num">Backups</th><th>Newest</th></tr></thead>
@@ -103,12 +105,13 @@ export function PlatformBackupsPage() {
           </table>
           <TableState loading={data.isLoading} empty={!!d && !d.companies.length} />
         </div>
-      </FormSection>
+      </section>
 
       {company && (
-        <FormSection title={`Backups of ${company.name}`}>
+        <section>
+          <h2>Backups of {company.name}</h2>
           <CompanyBackups key={company.id} base={`/api/v1/platform/backups/companies/${company.id}`} companyCode={company.code} canDeleteAuto />
-        </FormSection>
+        </section>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Badge, ErrorText, Field, FormDialog, FormGrid, FormSection, OkText, PageHeader, TableState } from '@/components/ui';
+import { Badge, ErrorText, Field, FormDialog, FormGrid, OkText, PageHeader, TableState } from '@/components/ui';
 import { del, downloadFile, get, post, uploadFile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirmDelete } from '@/lib/confirm';
@@ -59,22 +59,22 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div className="list-bar">
         <button type="button" className="btn primary" disabled={make.isPending} onClick={() => { setDone(''); make.mutate(); }}>{make.isPending ? 'Backing up…' : 'Back up now'}</button>
         <button type="button" className="btn" onClick={() => { setDone(''); setRestore({ file: null }); }}>Restore from a file…</button>
       </div>
       <ErrorText error={make.error ?? remove.error ?? dlError} />
       {done && <OkText>{done}</OkText>}
-      <div className="table-wrap" style={{ marginTop: 12 }}>
-        <table className="grid">
+      <div className="table-wrap">
+        <table className="grid phone-cards">
           <thead><tr><th>Made</th><th>Kind</th><th className="num">Size</th><th /></tr></thead>
           <tbody>
             {rows.map((b) => (
               <tr key={b.name}>
-                <td><div className="cell-main">{whenText(b.createdAt, tz)}</div><div className="cell-sub code">{b.name}</div></td>
-                <td><Badge tone={KIND[b.kind].tone}>{KIND[b.kind].label}</Badge></td>
-                <td className="num">{fileSize(b.size)}</td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                <td className="card-title"><div className="cell-main">{whenText(b.createdAt, tz)}</div><div className="cell-sub code">{b.name}</div></td>
+                <td data-label="Kind"><Badge tone={KIND[b.kind].tone}>{KIND[b.kind].label}</Badge></td>
+                <td className="num" data-label="Size">{fileSize(b.size)}</td>
+                <td className="num nowrap row-buttons">
                   <button type="button" className="btn small ghost" onClick={() => download(b)}>Download</button>
                   <button type="button" className="btn small ghost" onClick={() => { setDone(''); setRestore({ backup: b }); }}>Restore</button>
                   {(b.kind !== 'auto' || canDeleteAuto) && (
@@ -97,22 +97,22 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
         }} busy={run.isPending} error={run.error}>
         {restore && (
           <>
-            <FormSection title="What happens" description={
-              <>All of this company's data today is replaced by the backup{restore.backup ? ` made ${whenText(restore.backup.createdAt, tz)}` : ''}.
+            <div className="alert warn restore-note">
+              <div><strong>What happens</strong>
+                <p>All of this company's data today is replaced by the backup{restore.backup ? ` made ${whenText(restore.backup.createdAt, tz)}` : ''}.
                 A safety copy of today's data is made first, so you can go back. The audit log is kept. You stay signed in;
-                everyone else must sign in again. Users added after the backup are switched off.</>}>
+                everyone else must sign in again. Users added after the backup are switched off.</p></div>
+            </div>
               <FormGrid cols={2}>
                 {!restore.backup && (
-                  <Field label="Backup file" span="full" hint="A .json.gz file made by Back up now or Download">
+                  <Field label="Backup file" needed span="full" hint="A .json.gz file made by Back up now or Download">
                     <input type="file" accept=".gz,.json,application/gzip,application/json" onChange={(e) => setRestore({ file: e.target.files?.[0] ?? null })} />
                   </Field>
                 )}
-                <Field label={`Type ${companyCode} to confirm`} span="full" hint="The company code, so nobody restores by mistake">
+                <Field label={`Type ${companyCode} to confirm`} needed span="full" error={typed && typed.trim().toUpperCase() !== companyCode.toUpperCase() ? 'That is not the company code.' : undefined} hint="The company code, so nobody restores by mistake">
                   <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
                 </Field>
               </FormGrid>
-            </FormSection>
-            {typed && typed.trim().toUpperCase() !== companyCode.toUpperCase() && <p className="muted">That is not the company code.</p>}
           </>
         )}
       </FormDialog>

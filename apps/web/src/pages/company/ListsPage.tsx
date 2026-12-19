@@ -56,12 +56,13 @@ export function ListsPage() {
 
   return (
     <div className="report-page">
-      <ListHeader title="Lists" subtitle="Designations, departments, document types and other choices used across the app." search={q} onSearch={setQ} tools={<ExportButtons disabled={!shown.length} rows={excel} />}
+      <ListHeader title="Lists" subtitle="Designations, departments, document types and other choices used across the app." search={q} onSearch={setQ} filters={<span className="list-count">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}</span>} tools={<ExportButtons disabled={!shown.length} rows={excel} />}
         addLabel={`Add to ${kind.name.toLowerCase()}`} onAdd={() => setForm({ code: '', name: '', isActive: true, sort: '', extra: {} })} />
       <PrintHead title={kind.name} details={[q && `Filter: ${q}`]} />
-      <div className="type-switch no-print">
-        {LIST_KINDS.map((k) => <button key={k.key} type="button" className={k.key === kind.key ? 'on' : undefined} onClick={() => { setQ(''); setParams({ kind: k.key }, { replace: true }); }}>{k.name}</button>)}
-      </div>
+      <div className="lists-layout">
+      <nav className="lists-kinds no-print" aria-label="Lists">
+        {LIST_KINDS.map((k) => <button key={k.key} type="button" className={k.key === kind.key ? 'on' : undefined} aria-current={k.key === kind.key || undefined} onClick={() => { setQ(''); setParams({ kind: k.key }, { replace: true }); }}>{k.name}</button>)}
+      </nav>
       <div className="table-wrap">
         <table className="grid">
           <thead><tr><th>Name</th>{fields.map((f) => <th key={f.key} className={f.type === 'number' ? 'num' : undefined}>{f.label}</th>)}<th>Status</th></tr></thead>
@@ -77,13 +78,14 @@ export function ListsPage() {
         </table>
         <TableState loading={list.isLoading} error={list.error} empty={shown.length === 0} emptyText={q ? 'Nothing matches.' : 'This list is empty.'} emptyAdd={!q ? 'Add the first entry' : undefined} />
       </div>
+      </div>
 
       <FormDialog title={form?.id ? form.name || kind.name : `Add to ${kind.name.toLowerCase()}`} open={!!form} onClose={close}
         onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error}
         extraButtons={form?.id && <button type="button" className="btn danger" onClick={() => void confirmDelete(`Delete "${form.name}"?`, () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && (
           <FormGrid cols={2}>
-            <Field label="Name"><input value={form.name} onChange={(e) => set({ name: e.target.value })} autoFocus /></Field>
+            <Field label="Name" needed><input value={form.name} onChange={(e) => set({ name: e.target.value })} autoFocus /></Field>
             <Field label="Code" hint="Short code, e.g. MASON"><CodeInput maxLength={30} value={form.code} onChange={(v) => set({ code: v.toUpperCase() })} suggestion={form.id ? undefined : listCode(form.name, list.data?.map((e) => e.code) ?? [])} /></Field>
             {fields.map((f) => <Field key={f.key} label={f.label} hint={f.help} span={f.type === 'select' ? 2 : undefined}>{editor(f)}</Field>)}
             <Field label="Order" hint="Lower numbers come first"><input className="num-input" inputMode="numeric" value={form.sort} onChange={(e) => set({ sort: e.target.value })} /></Field>

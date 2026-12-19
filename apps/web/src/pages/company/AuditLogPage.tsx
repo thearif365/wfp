@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
+import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, Field, FormDialog, FormGrid, PageHeader, TableState } from '@/components/ui';
+import { Badge, FormDialog, PageHeader, Pager, TableState } from '@/components/ui';
 import { useFormat } from '@/lib/format';
 import { get } from '@/lib/api';
 
@@ -70,34 +71,33 @@ export function AuditLogPage({ platform = false }: { platform?: boolean }) {
       <PrintHead title="Audit log" details={[`${fmt.date(f.from)} to ${fmt.date(f.to)}`, f.entity && words(f.entity), f.action && words(f.action),
         platform && f.companyId && (f.companyId === 'platform' ? 'Platform only' : companies.data?.find((c) => c.id === f.companyId)?.name),
         f.q && `Search: ${f.q}`, !all && pages > 1 && `page ${f.page} of ${pages}`]} />
-      <div className="no-print"><FormGrid cols={4}>
-        <Field label="From"><input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></Field>
-        <Field label="To"><input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} /></Field>
-        <Field label="Record">
-          <select value={f.entity} onChange={(e) => set({ entity: e.target.value })}>
-            <option value="">All records</option>
-            {(d?.entities ?? []).map((e) => <option key={e} value={e}>{words(e)}</option>)}
-          </select>
-        </Field>
-        <Field label="Action">
-          <select value={f.action} onChange={(e) => set({ action: e.target.value })}>
-            <option value="">All actions</option>
-            {ACTIONS.map((a) => <option key={a} value={a}>{words(a)}</option>)}
-          </select>
-        </Field>
+      <div className="list-bar log-bar no-print">
+        <span className="filter">
+          <Icon name="Search" size={16} />
+          <input type="search" aria-label="Search" placeholder="Record id or word, then Enter" defaultValue={f.q} onKeyDown={(e) => e.key === 'Enter' && set({ q: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.q && set({ q: e.target.value })} />
+        </span>
+        <span className="bar-dates">
+          <label><span>From</span><input type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></label>
+          <label><span>To</span><input type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} /></label>
+        </span>
+        <select aria-label="Record" value={f.entity} onChange={(e) => set({ entity: e.target.value })}>
+          <option value="">All records</option>
+          {(d?.entities ?? []).map((e) => <option key={e} value={e}>{words(e)}</option>)}
+        </select>
+        <select aria-label="Action" value={f.action} onChange={(e) => set({ action: e.target.value })}>
+          <option value="">All actions</option>
+          {ACTIONS.map((a) => <option key={a} value={a}>{words(a)}</option>)}
+        </select>
         {platform && (
-          <Field label="Company">
-            <select value={f.companyId} onChange={(e) => set({ company: e.target.value })}>
-              <option value="">All</option><option value="platform">Platform only</option>
-              {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </Field>
+          <select aria-label="Company" value={f.companyId} onChange={(e) => set({ company: e.target.value })}>
+            <option value="">All companies</option><option value="platform">Platform only</option>
+            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
         )}
-        <Field label="Search" hint="Record id or word"><input type="search" defaultValue={f.q} onKeyDown={(e) => e.key === 'Enter' && set({ q: (e.target as HTMLInputElement).value })} onBlur={(e) => e.target.value !== f.q && set({ q: e.target.value })} /></Field>
-      </FormGrid></div>
+      </div>
 
-      <div className="table-wrap" style={{ marginTop: 16 }}>
-        <table className="grid">
+      <div className="table-wrap">
+        <table className="grid log">
           <thead><tr><th>When</th><th>Who</th><th>What</th>{platform && <th>Company</th>}<th>Site</th></tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -113,17 +113,11 @@ export function AuditLogPage({ platform = false }: { platform?: boolean }) {
         </table>
         <TableState loading={data.isLoading} error={data.error} empty={!!d && !d.rows.length} emptyText="No changes in these dates." />
       </div>
-      {all && <p className="table-note no-print">All {all.length} changes are shown.</p>}
-      {!all && d && d.total > d.pageSize && (
-        <p className="table-note no-print">
-          {d.total} changes · page {f.page} of {pages}{' '}
-          {f.page > 1 && <button type="button" className="link" onClick={() => set({ page: String(f.page - 1) })}>Newer</button>}{' '}
-          {f.page < pages && <button type="button" className="link" onClick={() => set({ page: String(f.page + 1) })}>Older</button>}
-        </p>
-      )}
+      {all && <p className="pager no-print">All {all.length} changes are shown.</p>}
+      {!all && d && d.total > 0 && <Pager total={d.total} one="change" many="changes" page={f.page} pages={pages} onPage={(p) => set({ page: String(p) })} />}
 
       <FormDialog size="lg" open={!!open} title={open ? `${words(open.action)} ${words(open.entity)}` : ''} subtitle={open ? `${time(open.at)} · ${open.user ?? 'System'}` : undefined}
-        onClose={() => setOpen(null)} onSubmit={() => setOpen(null)} submitLabel="Close">
+        onClose={() => setOpen(null)} onSubmit={() => setOpen(null)} readOnly>
         {open && <Changes before={open.before} after={open.after} recordId={open.recordId} />}
       </FormDialog>
     </div>

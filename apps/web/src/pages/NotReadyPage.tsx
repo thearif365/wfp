@@ -8,8 +8,8 @@ export function NotReadyPage() {
   const m = MODULES.find((x) => x.pages.some((p) => path === p.path || path.startsWith(`${p.path}/`)));
   const page = m?.pages.find((p) => path === p.path || path.startsWith(`${p.path}/`));
   return (
-    <div className="narrow hello">
-      {m && <span className="gsearch-icon" style={{ width: 44, height: 44, marginBottom: 16 }}><Icon name={page?.icon ?? m.icon} size={22} /></span>}
+    <div className="hello not-ready">
+      {m && <span className="gsearch-icon" style={{ width: 52, height: 52, marginBottom: 16 }}><Icon name={page?.icon ?? m.icon} size={22} /></span>}
       <h1>{page?.label ?? 'Page not found'}</h1>
       <p className="subtitle">{m ? `This screen arrives in Phase ${m.phase}.` : 'This page does not exist.'}</p>
       <p><Link to="/" className="btn" style={{ marginTop: 12 }}>Back to Home</Link></p>

@@ -34,7 +34,7 @@ export function ThemesPage() {
 
   return (
     <div>
-      <ListHeader title="Themes" subtitle="Colour themes users can pick on their profile." search={q} onSearch={setQ} onAdd={openNew} addLabel="Add theme" />
+      <ListHeader title="Themes" subtitle="Colour themes users can pick on their profile." search={q} onSearch={setQ} filters={<span className="list-count">{rows?.length ?? 0} {rows?.length === 1 ? 'theme' : 'themes'}</span>} onAdd={openNew} addLabel="Add theme" />
       <div className="table-wrap">
         <table className="grid">
           <thead><tr><th>Theme</th><th>Colours</th><th className="num">Order</th><th>Status</th></tr></thead>
@@ -52,21 +52,21 @@ export function ThemesPage() {
         <TableState loading={list.isLoading} error={list.error} empty={rows?.length === 0} />
       </div>
 
-      <FormDialog size="lg" title={form?.id ? form.name || 'Edit theme' : 'Add theme'} open={!!form} onClose={close}
+      <FormDialog size="lg" parts title={form?.id ? form.name || 'Edit theme' : 'Add theme'} open={!!form} onClose={close}
         onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error}
         extraButtons={form?.id && <button type="button" className="btn danger" onClick={() => void confirmDelete('Delete this theme?', () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && (
           <>
             <FormSection title="Theme">
               <FormGrid cols={4}>
-                <Field label="Name" span={2}><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-                <Field label="Key" hint="e.g. ocean-blue"><CodeInput maxLength={30} value={form.key} onChange={(key) => setForm({ ...form, key })} suggestion={form.id ? undefined : dashKey(form.name, list.data?.map((t) => t.key) ?? [])} /></Field>
+                <Field label="Name" needed span={2}><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                <Field label="Key" needed hint="e.g. ocean-blue"><CodeInput maxLength={30} value={form.key} onChange={(key) => setForm({ ...form, key })} suggestion={form.id ? undefined : dashKey(form.name, list.data?.map((t) => t.key) ?? [])} /></Field>
                 <Field label="Order"><input type="number" value={form.sort} onChange={(e) => setForm({ ...form, sort: Number(e.target.value) })} /></Field>
                 <Field label="Shown to users"><Toggle checked={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} text={form.isActive ? 'Yes' : 'No'} /></Field>
               </FormGrid>
             </FormSection>
             <FormSection title="Colours">
-              <FormGrid cols={4}>
+              <FormGrid cols={3}>
                 {THEME_TOKEN_KEYS.map((k) => (
                   <Field key={k} label={TOKEN_LABELS[k]}>
                     <span className="color-input">

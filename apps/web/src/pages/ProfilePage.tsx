@@ -37,7 +37,7 @@ export function ProfilePage() {
   if (!me) return null;
   const size = resize.isPending && resize.variables ? resize.variables : toScreenSize(me.user.screenSize);
   return (
-    <div className="narrow">
+    <div className="settings-page">
       <PageHeader title={me.user.name} subtitle={`${ROLE_LABELS[me.role]} · User ID ${me.user.loginId}`} />
 
       <FormSection title="Theme" description="Saved to your account and used whenever you sign in.">
@@ -73,9 +73,9 @@ export function ProfilePage() {
       <FormSection title="Change password" description="Other devices are signed out.">
         <form onSubmit={submit}>
           <FormGrid cols={3}>
-            <Field label="Current password"><input type="password" autoComplete="current-password" maxLength={PASSWORD_MAX} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
-            <Field label="New password" hint={`At least ${passwordMin(me?.settings.passwordMinLength)} characters`}><input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
-            <Field label="New password again"><input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
+            <Field label="Current password" needed><input type="password" autoComplete="current-password" maxLength={PASSWORD_MAX} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
+            <Field label="New password" needed hint={`At least ${passwordMin(me?.settings.passwordMinLength)} characters`}><input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+            <Field label="New password again" needed><input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></Field>
           </FormGrid>
           <ErrorText error={change.error} />
           {done && <OkText>Password changed. Other devices have been signed out.</OkText>}

@@ -5,7 +5,7 @@ import { CodeInput } from '@/components/CodeInput';
 import { loginIdFor } from '@/lib/codes';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, Field, FormDialog, FormGrid, FormSection, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
+import { Badge, Field, FormDialog, FormGrid, FormSection, Initials, ListHeader, Segmented, TableState, Toggle } from '@/components/ui';
 import { del, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFormat } from '@/lib/format';
@@ -86,21 +86,21 @@ export function UsersPage() {
 
   return (
     <div className="report-page">
-      <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} addLabel="Add user" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />}
+      <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} filters={<span className="list-count">{list.data?.length ?? 0} {list.data?.length === 1 ? 'user' : 'users'}</span>} addLabel="Add user" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />}
         onAdd={() => { setAllSites(true); setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, newSites: false, access: [] }); }} />
       <PrintHead title="Users" details={[q && `Filter: ${q}`]} />
       <div className="table-wrap">
-        <table className="grid">
+        <table className="grid phone-cards">
           <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Phone code</th><th>Status</th></tr></thead>
           <tbody>
             {list.data?.map((u) => (
               <tr key={u.id} className="clickable" onClick={() => edit(u)}>
-                <td><div className="cell-main">{u.name}</div><div className="cell-sub">{u.loginId}</div></td>
-                <td>{ROLE_LABELS[u.role]}</td>
-                <td>{sitesText(u)}</td>
-                <td className="muted">{lastSignIn(u)}</td>
-                <td>{u.phoneCode ? 'On' : <span className="muted">Off</span>}</td>
-                <td><Badge tone={!u.isActive ? 'neutral' : u.locked ? 'warn' : 'ok'}>{status(u)}</Badge></td>
+                <td className="who card-title"><Initials name={u.name} /><div className="cell-main">{u.name}</div><div className="cell-sub">{u.loginId}</div></td>
+                <td data-label="Role">{ROLE_LABELS[u.role]}</td>
+                <td data-label="Sites">{sitesText(u)}</td>
+                <td className="muted" data-label="Last sign-in">{lastSignIn(u)}</td>
+                <td data-label="Phone code">{u.phoneCode ? 'On' : <span className="muted">Off</span>}</td>
+                <td data-label="Status"><Badge tone={!u.isActive ? 'neutral' : u.locked ? 'warn' : 'ok'}>{status(u)}</Badge></td>
               </tr>
             ))}
           </tbody>
@@ -108,16 +108,16 @@ export function UsersPage() {
         <TableState loading={list.isLoading} error={list.error} empty={list.data?.length === 0} />
       </div>
 
-      <FormDialog size="lg" title={form?.id ? form.name || 'Edit user' : 'Add user'} open={!!form} onClose={close}
+      <FormDialog size="lg" parts title={form?.id ? form.name || 'Edit user' : 'Add user'} open={!!form} onClose={close}
         onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error ?? codeOff.error}
         extraButtons={form?.id && form.id !== me?.user.id && <button type="button" className="btn danger" onClick={() => void confirmDelete('Delete this user?', () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && (
           <>
             <FormSection title="Sign-in">
               <FormGrid cols={3}>
-                <Field label="Name"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-                <Field label="User ID" hint="Used to sign in"><CodeInput maxLength={30} value={form.loginId} onChange={(loginId) => setForm({ ...form, loginId })} suggestion={form.id ? undefined : loginIdFor(form.name, all.data?.map((u) => u.loginId) ?? [])} /></Field>
-                <Field label={form.id ? 'New password' : 'Password'} hint={form.id ? 'Leave empty to keep the current one' : `At least ${passwordMin(me?.settings.passwordMinLength)} characters`}>
+                <Field label="Name" needed><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+                <Field label="User ID" needed hint="Used to sign in"><CodeInput maxLength={30} value={form.loginId} onChange={(loginId) => setForm({ ...form, loginId })} suggestion={form.id ? undefined : loginIdFor(form.name, all.data?.map((u) => u.loginId) ?? [])} /></Field>
+                <Field label={form.id ? 'New password' : 'Password'} needed={!form.id} hint={form.id ? 'Leave empty to keep the current one' : `At least ${passwordMin(me?.settings.passwordMinLength)} characters`}>
                   <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 </Field>
                 <Field label="Role" span={2}>
@@ -159,7 +159,7 @@ export function UsersPage() {
                     </Field>
                   )}
                 </FormGrid>
-                <div className="table-wrap table-scroll">
+                <div className="table-wrap table-scroll wide-part">
                   <table className="grid matrix">
                     <thead><tr><th>Module</th>{activeSites.map((b) => <th key={b.id}>{b.code}</th>)}</tr></thead>
                     <tbody>

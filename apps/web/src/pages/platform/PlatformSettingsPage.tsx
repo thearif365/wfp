@@ -41,7 +41,7 @@ export function PlatformSettingsPage() {
   const submit = (e: FormEvent) => { e.preventDefault(); setSaved(false); if (form) save.mutate(form); };
 
   return (
-    <form className="narrow" onSubmit={submit}>
+    <form className="settings-page" onSubmit={submit}>
       <PageHeader title="Platform settings" subtitle="Defaults for new and existing companies, and settings for the whole installation. A company's own setting (on the Companies screen) wins over a default." />
       {form && (
         <>
@@ -82,7 +82,7 @@ export function PlatformSettingsPage() {
       )}
       <ErrorText error={data.error ?? save.error} />
       {saved && <OkText>Saved.</OkText>}
-      <div className="form-actions"><button className="btn primary" disabled={save.isPending || !form}>{save.isPending ? 'Saving…' : 'Save changes'}</button></div>
+      <div className="form-actions sticky"><button className="btn primary" disabled={save.isPending || !form}>{save.isPending ? 'Saving…' : 'Save changes'}</button></div>
     </form>
   );
 }

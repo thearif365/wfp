@@ -33,19 +33,19 @@ export function CompanyPage() {
   const setValue = (k: string, v: Value) => form && setForm({ ...form, settings: { ...form.settings, [k]: v } });
   const submit = (e: FormEvent) => { e.preventDefault(); setSaved(false); save.mutate(); };
 
-  if (!form || !data.data) return <div className="narrow"><ErrorText error={data.error} /></div>;
+  if (!form || !data.data) return <div className="settings-page"><ErrorText error={data.error} /></div>;
   return (
-    <form className="narrow" onSubmit={submit}>
+    <form className="settings-page" onSubmit={submit}>
       <PageHeader title="Company" subtitle={`Code ${data.data.company.code}`} />
       <FormSection title="Profile" description="Printed on reports, registers and payslips.">
         <FormGrid cols={2}>
-          <Field label="Company name" span="full"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="Company name" needed span="full"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="Phone"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
           <Field label="Email"><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
           <Field label="Address" span="full"><input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
         </FormGrid>
       </FormSection>
-      <FormSection title="Settings">
+      <FormSection title="Settings" description="Sign-in, look and numbering for your company.">
         <SettingsFields keys={data.data.editable.filter((k) => !isBusinessRule(k))} values={form.settings} onChange={setValue} />
       </FormSection>
       <div id="rules" />
@@ -57,7 +57,7 @@ export function CompanyPage() {
       </FormSection>
       <ErrorText error={save.error} />
       {saved && <OkText>Saved.</OkText>}
-      <div className="form-actions"><button className="btn primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</button></div>
+      <div className="form-actions sticky"><button className="btn primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save changes'}</button></div>
     </form>
   );
 }
