@@ -34,7 +34,6 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
     if (me.role === 'company_owner') {
       add('setup', { to: '/settings', label: 'Settings', icon: 'SlidersHorizontal', keywords: 'setup configuration all settings' });
       add('setup', { to: '/company', label: 'Company', icon: 'Settings', keywords: 'profile settings financial year' });
-      add('setup', { to: '/sites', label: 'Sites', icon: 'MapPin', keywords: 'project location head office' });
       add('setup', { to: '/users', label: 'Users', icon: 'Users', keywords: 'people access permissions' });
       add('setup', { to: '/lists', label: 'Lists', icon: 'List', keywords: 'designations departments document types payment methods' });
       add('setup', { to: '/number-formats', label: 'Number formats', icon: 'FileText', keywords: 'document numbering prefix series payslip payroll' });

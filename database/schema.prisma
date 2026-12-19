@@ -56,10 +56,11 @@ model Company {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  projects  Project[]
   sites     Site[]
-  users        User[]
-  settings     CompanySetting[]
-  listItems    ListItem[]
+  users     User[]
+  settings  CompanySetting[]
+  listItems ListItem[]
   docSeries DocSeries[]
 
   @@map("companies")
@@ -78,25 +79,82 @@ model CompanySetting {
   @@map("company_settings")
 }
 
-/// A construction site of a company, or its Head Office. Every record of work carries a site.
-model Site {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  /// Short code used in document numbers, e.g. "HO", "S01".
-  code      String
-  name      String
-  address   String?
-  phone     String?
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+/// A construction project: one or more sites.
+model Project {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  code        String
+  name        String
+  /// An entry of the company list "project_status".
+  statusId    String    @map("status_id") @db.Uuid
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company     Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  userAccess  UserSite[]
+  company Company  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  status  ListItem @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  sites   Site[]
 
   @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@map("projects")
+}
+
+/// A construction site of a company, or its Head Office. Every record of work carries a site.
+/// The database also checks (migration projects_and_sites): one Head Office per company; a site has a project, the Head Office none.
+model Site {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  /// Short code used in document numbers, e.g. "HO", "S01".
+  code        String
+  name        String
+  /// head_office | site. Fixed when the site is made.
+  kind        String    @default("site")
+  projectId   String?   @map("project_id") @db.Uuid
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  description String?
+  address     String?
+  phone       String?
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company    Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project?     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  userAccess UserSite[]
+  people     SitePerson[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
   @@index([tenantId])
   @@map("sites")
+}
+
+/// The manager, supervisor and timekeepers of a site, with dates. A row is ended, not overwritten, when someone else takes over.
+model SitePerson {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  siteId    String    @map("site_id") @db.Uuid
+  /// manager | supervisor | timekeeper
+  role      String
+  /// Their sign-in, if they have one. A timekeeper always has.
+  userId    String?   @map("user_id") @db.Uuid
+  name      String
+  phone     String?
+  fromDate  DateTime  @map("from_date") @db.Date
+  /// Their last day; null = still in place.
+  toDate    DateTime? @map("to_date") @db.Date
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  site Site  @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: Cascade)
+  user User? @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, siteId])
+  @@index([tenantId, userId])
+  @@map("site_people")
 }
 
 /// Everyone who signs in. Platform owners have no company (tenant_id is null).
@@ -119,6 +177,8 @@ model User {
   navFavorites String[]  @default([]) @map("nav_favorites")
   /// Actions picked for the Create menu (keys from the web app's CREATE_ACTIONS); empty = all the user may use.
   createMenu   String[]  @default([]) @map("create_menu")
+  /// Sites added later: give this user the rights they have in all their sites.
+  newSites     Boolean   @default(false) @map("new_sites")
   /// Raised on logout / password change: older sign-in tokens stop working.
   tokenVersion Int       @default(0) @map("token_version")
   failedLogins Int       @default(0) @map("failed_logins")
@@ -127,9 +187,11 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company      Company?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  company    Company?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   siteAccess UserSite[]
+  sitePeople SitePerson[]
 
+  @@unique([tenantId, id])
   @@index([tenantId])
   @@map("users")
 }
@@ -139,11 +201,11 @@ model UserSite {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId    String   @map("tenant_id") @db.Uuid
   userId      String   @map("user_id") @db.Uuid
-  siteId    String   @map("site_id") @db.Uuid
+  siteId      String   @map("site_id") @db.Uuid
   /// Permission keys such as "leave.view", "leave.edit" (packages/shared/src/modules.ts).
   permissions String[] @default([])
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
 
   @@unique([userId, siteId])
@@ -168,6 +230,9 @@ model ListItem {
 
   company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  projects Project[]
+
+  @@unique([tenantId, id])
   @@unique([tenantId, kind, code])
   @@index([tenantId, kind])
   @@map("list_items")
@@ -194,12 +259,12 @@ model DocSeries {
 
 /// The last number used per series, site and financial year.
 model NumberSequence {
-  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String @map("tenant_id") @db.Uuid
-  series      String
-  siteId    String @map("site_id") @db.Uuid
-  fiscalYear  Int    @map("fiscal_year")
-  lastNumber  Int    @default(0) @map("last_number")
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  series     String
+  siteId     String @map("site_id") @db.Uuid
+  fiscalYear Int    @map("fiscal_year")
+  lastNumber Int    @default(0) @map("last_number")
 
   @@unique([tenantId, series, siteId, fiscalYear])
   @@map("number_sequences")
@@ -207,24 +272,23 @@ model NumberSequence {
 
 /// Who changed what and when. Append-only (the API role cannot update or delete rows).
 model AuditLog {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// null for platform-level actions (e.g. changing a theme).
-  tenantId  String?  @map("tenant_id") @db.Uuid
-  userId    String?  @map("user_id") @db.Uuid
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
   /// Done by the platform owner. Row-level security shows these rows only to the platform owner.
-  byPlatform Boolean @default(false) @map("by_platform")
-  siteId  String?  @map("site_id") @db.Uuid
+  byPlatform Boolean  @default(false) @map("by_platform")
+  siteId     String?  @map("site_id") @db.Uuid
   /// create | update | delete | login | logout | ...
-  action    String
+  action     String
   /// Table / thing changed, e.g. "site", "user".
-  entity    String
-  recordId  String?  @map("record_id")
-  before    Json?
-  after     Json?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  entity     String
+  recordId   String?  @map("record_id")
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([tenantId, createdAt])
   @@index([tenantId, entity, recordId])
   @@map("audit_logs")
 }
-

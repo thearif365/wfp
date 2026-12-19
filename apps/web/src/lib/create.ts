@@ -18,7 +18,8 @@ export interface CreateAction {
 
 // Each phase adds its own (with `module`) once the page it opens works.
 export const CREATE_ACTIONS: CreateAction[] = [
-  { key: 'site', label: 'Site', to: '/sites?add=1', icon: 'MapPin', group: 'setup', roles: ['company_owner'] },
+  { key: 'project', label: 'Project', to: '/projects?add=1', icon: 'HardHat', group: 'workforce', module: 'projects' },
+  { key: 'site', label: 'Site', to: '/projects?add=site', icon: 'MapPin', group: 'workforce', module: 'projects' },
   { key: 'user', label: 'User', to: '/users?add=1', icon: 'Users', group: 'setup', roles: ['company_owner'] },
   { key: 'backup', label: 'Backup', to: '/backups', icon: 'DatabaseBackup', group: 'setup', roles: ['company_owner'] },
 

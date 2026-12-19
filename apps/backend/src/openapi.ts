@@ -4,7 +4,7 @@ const secured = { security: [{ bearer: [] }] };
 
 export const openapi = {
   openapi: '3.0.3',
-  info: { title: 'Workforce & Payroll API', version: '0.1.0', description: 'Multi-site construction workforce, attendance, leave and payroll. Every company is isolated inside the database. What the platform owner does is logged only for the platform owner.' },
+  info: { title: 'Workforce & Payroll API', version: '0.2.0', description: 'Multi-site construction workforce, attendance, leave and payroll. Every company is isolated inside the database. What the platform owner does is logged only for the platform owner.' },
   servers: [{ url: '/' }],
   components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
   paths: {
@@ -46,14 +46,24 @@ export const openapi = {
       get: { ...secured, summary: 'Super Administrator: company profile and settings', responses: ok('company') },
       put: { ...secured, summary: 'Super Administrator: change profile and company settings', responses: ok('company') },
     },
+    '/api/v1/projects': {
+      get: { ...secured, summary: 'Projects the user may see (?q= search). Needs projects.view in a site', responses: ok('projects') },
+      post: { ...secured, summary: 'Add a project (projects.edit)', responses: { 201: { description: 'created' } } },
+    },
+    '/api/v1/projects/{id}': {
+      put: { ...secured, summary: 'Change a project (projects.change in every one of its sites)', responses: ok('project') },
+      delete: { ...secured, summary: 'Delete a project without sites (projects.delete)', responses: { 200: { description: 'deleted' }, 409: { description: 'has sites' } } },
+    },
     '/api/v1/sites': {
-      get: { ...secured, summary: 'Super Administrator: sites (?q= search)', responses: ok('sites') },
-      post: { ...secured, summary: 'Super Administrator: add a site', responses: { 201: { description: 'created' } } },
+      get: { ...secured, summary: 'Sites the user may see, with the people who run them, past and present (?q= search)', responses: ok('sites') },
+      post: { ...secured, summary: 'Add a site to a project (projects.edit). Users marked "also in new sites" get their rights there', responses: { 201: { description: 'created' } } },
     },
+    '/api/v1/sites/people-options': { get: { ...secured, summary: 'Names of active users, to choose who runs a site', responses: ok('people') } },
     '/api/v1/sites/{id}': {
-      put: { ...secured, summary: 'Super Administrator: change a site', responses: ok('site') },
-      delete: { ...secured, summary: 'Super Administrator: delete an unused site', responses: { 200: { description: 'deleted' }, 409: { description: 'in use' } } },
+      put: { ...secured, summary: 'Change a site (projects.change there). people = who runs it now; anyone left out gets an end date', responses: ok('site') },
+      delete: { ...secured, summary: 'Delete an unused site (projects.delete there); never the Head Office', responses: { 200: { description: 'deleted' }, 409: { description: 'in use' } } },
     },
+    '/api/v1/sites/{id}/people/{personId}/rights': { post: { ...secured, summary: 'Super Administrator: give the timekeeper of a site the Timekeeper rights there', responses: ok('ok') } },
     '/api/v1/users': {
       get: { ...secured, summary: 'Super Administrator: users with site access (?q= search)', responses: ok('users') },
       post: { ...secured, summary: 'Super Administrator: add a user', responses: { 201: { description: 'created' } } },

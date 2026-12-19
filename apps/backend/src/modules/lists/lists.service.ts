@@ -64,8 +64,9 @@ export async function updateItem(tx: Tx, ctx: AuthCtx, kind: string, id: string,
 }
 
 /** How many records use a list entry (by kind). EVERY PHASE THAT STORES A LIST ENTRY'S ID ADDS ITS COUNT HERE. */
-async function usage(_tx: Tx, kind: string, _id: string): Promise<number> {
+async function usage(tx: Tx, kind: string, id: string): Promise<number> {
   switch (kind) {
+    case 'project_status': return tx.project.count({ where: { statusId: id } });
     default: return 0;
   }
 }

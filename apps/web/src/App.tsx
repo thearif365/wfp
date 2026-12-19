@@ -1,4 +1,4 @@
-import type { UserRole } from '@wfp/shared';
+import { can, type ModuleKey, type UserRole } from '@wfp/shared';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
@@ -8,7 +8,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NotReadyPage } from './pages/NotReadyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { HelpPage } from './pages/HelpPage';
-import { SitesPage } from './pages/company/SitesPage';
+import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { CompanyPage } from './pages/company/CompanyPage';
 import { UsersPage } from './pages/company/UsersPage';
 import { ListsPage } from './pages/company/ListsPage';
@@ -27,7 +27,13 @@ function Only({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
   return me && roles.includes(me.role) ? <>{children}</> : <Navigate to="/" replace />;
 }
 
-// Each phase adds its pages here. Module pages also check the right: copy Only() into an Allowed() that uses can(me, module, need).
+/** Shows a module's page only to people with a right in it; others go home. */
+function Allowed({ module, children }: { module: ModuleKey; children: ReactNode }) {
+  const { me } = useAuth();
+  return me && can(me, module) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+// Each phase adds its pages here.
 export function App() {
   const { signedIn, loading } = useAuth();
   if (loading) return <p className="muted pad">Loading…</p>;
@@ -42,7 +48,8 @@ export function App() {
         <Route path="platform/settings" element={<Only roles={['platform_owner']}><PlatformSettingsPage /></Only>} />
         <Route path="platform/themes" element={<Only roles={['platform_owner']}><ThemesPage /></Only>} />
         <Route path="company" element={<Only roles={['company_owner']}><CompanyPage /></Only>} />
-        <Route path="sites" element={<Only roles={['company_owner']}><SitesPage /></Only>} />
+        <Route path="projects" element={<Allowed module="projects"><ProjectsPage /></Allowed>} />
+        <Route path="sites" element={<Navigate to="/projects" replace />} />
         <Route path="users" element={<Only roles={['company_owner']}><UsersPage /></Only>} />
         <Route path="lists" element={<Only roles={['company_owner']}><ListsPage /></Only>} />
         <Route path="settings" element={<Only roles={['company_owner']}><SettingsHome /></Only>} />

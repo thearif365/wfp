@@ -147,7 +147,7 @@ export async function exportCompany(tx: Tx, companyId: string, kind: BackupKind)
     out.tables[t.name] = row.rows;
   }
   out.users = (await tx.user.findMany({ where: { tenantId: companyId } })).map((u) => ({
-    id: u.id, loginId: u.loginId, name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey, screenSize: u.screenSize, isActive: u.isActive,
+    id: u.id, loginId: u.loginId, name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey, screenSize: u.screenSize, isActive: u.isActive, newSites: u.newSites,
   }));
   return out;
 }
@@ -223,11 +223,11 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
   const fileIds = new Set<string>();
   let usersRestored = 0;
   const usersSkipped: string[] = [];
-  for (const u of f.users as { id: string; loginId: string; name: string; passwordHash: string; role: string; themeKey: string | null; screenSize?: string; isActive: boolean }[]) {
+  for (const u of f.users as { id: string; loginId: string; name: string; passwordHash: string; role: string; themeKey: string | null; screenSize?: string; isActive: boolean; newSites?: boolean }[]) {
     fileIds.add(u.id);
     if (u.id === ctx.userId) continue;
     if (!['company_owner', 'user'].includes(u.role)) continue;
-    const data = { name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey ?? null, screenSize: toScreenSize(u.screenSize), isActive: !!u.isActive, failedLogins: 0, lockedUntil: null };
+    const data = { name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey ?? null, screenSize: toScreenSize(u.screenSize), isActive: !!u.isActive, newSites: !!u.newSites, failedLogins: 0, lockedUntil: null };
     // Is the User ID now held by someone else (any company)? Checked first: a failed statement would end the transaction.
     const holder = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM auth_find_user(${u.loginId})`;
     const taken = holder.length > 0 && holder[0].id !== u.id;
@@ -254,6 +254,8 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
   for (const t of tables) {
     let data = f.tables[t.name] ?? [];
     if (t.name === 'user_sites') data = data.filter((r) => users.has(String(r.user_id)));
+    // A user who did not come back: the site keeps their name in its history, without the link.
+    if (t.name === 'site_people') data = data.map((r) => (r.user_id && !users.has(String(r.user_id)) ? { ...r, user_id: null } : r));
     if (!data.length) continue;
     const cols = (f.columns[t.name] ?? t.columns).map(q).join(', ');
     for (let i = 0; i < data.length; i += 2000) {

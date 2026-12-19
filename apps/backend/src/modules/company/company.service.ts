@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { COMPANY_SETTINGS, PLATFORM_ASSIGNED_SETTINGS, passwordProblem, permissionsFor } from '@wfp/shared';
+import { COMPANY_SETTINGS, PLATFORM_ASSIGNED_SETTINGS, passwordProblem, permissionsFor, withCoreModules } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit } from '../../services/audit';
@@ -40,58 +40,8 @@ export async function updateCompany(tx: Tx, ctx: AuthCtx, input: CompanyProfileI
   return after;
 }
 
-// ---- Sites ----
-
-export interface SiteInput { code: string; name: string; address?: string | null; phone?: string | null; isActive?: boolean }
-
-export const listSites = (tx: Tx, q?: string) => tx.site.findMany({
-  where: q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { code: { contains: q, mode: 'insensitive' } }] } : undefined,
-  orderBy: { code: 'asc' },
-});
-
-async function limitOf(tx: Tx, ctx: AuthCtx, key: 'maxSites' | 'maxUsers') {
+async function limitOf(tx: Tx, ctx: AuthCtx, key: 'maxUsers') {
   return Number((await getSettings(tx, ctx.tenantId!))[key]) || 0;
-}
-
-export async function createSite(tx: Tx, ctx: AuthCtx, input: SiteInput) {
-  const max = await limitOf(tx, ctx, 'maxSites');
-  if (max && (await tx.site.count()) >= max) throw new AppError(403, 'limit', `Your plan allows ${max} site${max === 1 ? '' : 's'}. Ask the platform owner to raise the limit.`);
-  const site = await tx.site.create({ data: { ...input, tenantId: ctx.tenantId! } });
-  await audit(tx, ctx, { action: 'create', entity: 'site', recordId: site.id, siteId: site.id, after: site });
-  return site;
-}
-
-export async function updateSite(tx: Tx, ctx: AuthCtx, id: string, input: SiteInput) {
-  const before = await tx.site.findUnique({ where: { id } });
-  if (!before) throw notFound('Site');
-  if (input.isActive === false && before.isActive && (await tx.site.count({ where: { isActive: true } })) <= 1)
-    throw badRequest('You need at least one active site.');
-  const after = await tx.site.update({ where: { id }, data: input });
-  await audit(tx, ctx, { action: 'update', entity: 'site', recordId: id, siteId: id, before, after });
-  return after;
-}
-
-/**
- * Why a site cannot be deleted (empty = it can). Later phases add their checks here
- * (projects, employees, attendance...).
- */
-export async function siteUsage(tx: Tx, id: string): Promise<string[]> {
-  const reasons: string[] = [];
-  const users = await tx.userSite.count({ where: { siteId: id } });
-  if (users) reasons.push(`${users} user${users === 1 ? ' has' : 's have'} access to it`);
-  const entries = await tx.auditLog.count({ where: { siteId: id, entity: { not: 'site' } } });
-  if (entries) reasons.push('entries were made in it');
-  return reasons;
-}
-
-export async function deleteSite(tx: Tx, ctx: AuthCtx, id: string) {
-  const before = await tx.site.findUnique({ where: { id } });
-  if (!before) throw notFound('Site');
-  if ((await tx.site.count()) <= 1) throw inUse('This is your only site, so it cannot be deleted.');
-  const reasons = await siteUsage(tx, id);
-  if (reasons.length) throw inUse(`This site cannot be deleted because ${reasons.join(' and ')}. Switch it off instead.`);
-  await tx.site.delete({ where: { id } });
-  await audit(tx, ctx, { action: 'delete', entity: 'site', recordId: id, before });
 }
 
 // ---- Users ----
@@ -103,12 +53,14 @@ export interface UserInput {
   password?: string;
   role: 'company_owner' | 'user';
   isActive?: boolean;
+  /** Sites added later: give the rights they have in all their sites. */
+  newSites?: boolean;
   /** Per site: the permission keys, e.g. ["leave.view", "leave.edit"]. Ignored for Super Administrators (they have all). */
   access: { siteId: string; permissions: string[] }[];
 }
 
-const publicUser = (u: { id: string; loginId: string; name: string; role: string; isActive: boolean; lastLoginAt: Date | null; lockedUntil: Date | null; siteAccess?: { siteId: string; permissions: string[] }[] }) => ({
-  id: u.id, loginId: u.loginId, name: u.name, role: u.role, isActive: u.isActive, lastLoginAt: u.lastLoginAt,
+const publicUser = (u: { id: string; loginId: string; name: string; role: string; isActive: boolean; newSites: boolean; lastLoginAt: Date | null; lockedUntil: Date | null; siteAccess?: { siteId: string; permissions: string[] }[] }) => ({
+  id: u.id, loginId: u.loginId, name: u.name, role: u.role, isActive: u.isActive, newSites: u.newSites, lastLoginAt: u.lastLoginAt,
   locked: !!u.lockedUntil && u.lockedUntil > new Date(),
   access: (u.siteAccess ?? []).map((a) => ({ siteId: a.siteId, permissions: a.permissions })),
 });
@@ -126,7 +78,7 @@ export async function listUsers(tx: Tx, ctx: AuthCtx, q?: string) {
 async function cleanAccess(tx: Tx, ctx: AuthCtx, role: UserInput['role'], access: UserInput['access']) {
   if (role === 'company_owner') return [];
   const company = await tx.company.findUniqueOrThrow({ where: { id: ctx.tenantId! } });
-  const allowed = permissionsFor(company.enabledModules) as string[];
+  const allowed = permissionsFor(withCoreModules(company.enabledModules)) as string[];
   const siteIds = new Set((await tx.site.findMany({ select: { id: true } })).map((b) => b.id));
   const out = new Map<string, string[]>();
   for (const a of access) {
@@ -158,10 +110,10 @@ export async function createUser(tx: Tx, ctx: AuthCtx, input: UserInput) {
   if (problem) throw badRequest(problem);
   const access = await cleanAccess(tx, ctx, input.role, input.access);
   const user = await tx.user.create({
-    data: { tenantId: ctx.tenantId!, loginId, name: input.name, role: input.role, isActive: input.isActive ?? true, passwordHash: await argon2.hash(input.password!) },
+    data: { tenantId: ctx.tenantId!, loginId, name: input.name, role: input.role, isActive: input.isActive ?? true, newSites: input.newSites ?? false, passwordHash: await argon2.hash(input.password!) },
   });
   await writeAccess(tx, ctx, user.id, access);
-  const after = { loginId, name: user.name, role: user.role, isActive: user.isActive, access };
+  const after = { loginId, name: user.name, role: user.role, isActive: user.isActive, newSites: user.newSites, access };
   await audit(tx, ctx, { action: 'create', entity: 'user', recordId: user.id, after });
   return { id: user.id, ...after };
 }
@@ -176,7 +128,7 @@ export async function updateUser(tx: Tx, ctx: AuthCtx, id: string, input: UserIn
 
   let loginId = existing.loginId;
   if (input.loginId.trim().toLowerCase() !== existing.loginId) loginId = await checkNewLoginId(input.loginId);
-  const data: Record<string, unknown> = { loginId, name: input.name, role: input.role, isActive };
+  const data: Record<string, unknown> = { loginId, name: input.name, role: input.role, isActive, newSites: input.newSites ?? existing.newSites };
   if (input.password) {
     const problem = passwordProblem(input.password, (await signInRules(tx, ctx.tenantId)).minLength);
     if (problem) throw badRequest(problem);
@@ -202,6 +154,7 @@ export async function deleteUser(tx: Tx, ctx: AuthCtx, id: string) {
   if (existing.role === 'company_owner') await keepAnOwner(tx, ctx, id);
   const work = await tx.auditLog.count({ where: { userId: id, action: { notIn: ['login', 'logout', 'login_failed', 'password'] } } });
   if (work) throw inUse('This user has already entered data, so they cannot be deleted. Switch them off instead.');
+  if (await tx.sitePerson.count({ where: { userId: id } })) throw inUse('This user is named as running a site, so they cannot be deleted. Switch them off instead.');
   await tx.user.delete({ where: { id } });
   await audit(tx, ctx, { action: 'delete', entity: 'user', recordId: id, before: publicUser(existing) });
 }

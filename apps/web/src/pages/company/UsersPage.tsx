@@ -11,13 +11,13 @@ import { confirmDelete } from '@/lib/confirm';
 const YES_NO = [{ value: 'no' as const, label: '–' }, { value: 'yes' as const, label: 'Yes' }];
 
 interface Access { siteId: string; permissions: string[] }
-interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; lastLoginAt: string | null; locked: boolean; access: Access[] }
+interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; lastLoginAt: string | null; locked: boolean; access: Access[] }
 interface Site { id: string; code: string; name: string; isActive: boolean }
-interface Form { id?: string; loginId: string; name: string; password: string; role: 'company_owner' | 'user'; isActive: boolean; access: Access[] }
+interface Form { id?: string; loginId: string; name: string; password: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; access: Access[] }
 /** Reports only has View; the others have the whole ladder. */
 const levelsOf = (m: ModuleKey) => ACCESS_LEVELS.filter((l) => l === 'none' || levelKeys(m, l).length === ACCESS_LEVELS.indexOf(l))
   .filter((l) => m !== 'reports' || l === 'none' || l === 'view').map((value) => ({ value, label: ACCESS_LEVEL_LABELS[value] }));
-const toForm = (u: UserRow): Form => ({ id: u.id, loginId: u.loginId, name: u.name, password: '', role: u.role, isActive: u.isActive, access: u.access });
+const toForm = (u: UserRow): Form => ({ id: u.id, loginId: u.loginId, name: u.name, password: '', role: u.role, isActive: u.isActive, newSites: u.newSites, access: u.access });
 
 /**
  * Super Administrator: who can sign in, and what each user may do in each site: per module – / View / Add / Change / Delete
@@ -54,7 +54,7 @@ export function UsersPage() {
   const has = (f: Form, siteId: string, key: string) => keysIn(f, siteId).includes(key);
   const setKey = (siteId: string, key: string, on: boolean) => change(siteId, (keys) => [...keys.filter((k) => k !== key), ...(on ? [key] : [])]);
   /** Every site gets the same keys (a role, or another user's first site). */
-  const fillAll = (keys: string[]) => setForm((f) => f && { ...f, access: activeSites.map((b) => ({ siteId: b.id, permissions: [...keys] })) });
+  const fillAll = (keys: string[], newSites: boolean) => setForm((f) => f && { ...f, newSites, access: activeSites.map((b) => ({ siteId: b.id, permissions: [...keys] })) });
   const rights = extraRightsFor(me?.enabledModules ?? []);
   const others = (list.data ?? []).filter((u) => u.role === 'user' && u.id !== form?.id && u.access.length);
   const siteCodes = (u: UserRow) => u.access.map((a) => sites.data?.find((b) => b.id === a.siteId)?.code).filter(Boolean).join(', ');
@@ -62,7 +62,7 @@ export function UsersPage() {
   return (
     <div>
       <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} addLabel="Add user"
-        onAdd={() => setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, access: [] })} />
+        onAdd={() => setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, newSites: false, access: [] })} />
       <div className="table-wrap">
         <table className="grid">
           <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Status</th></tr></thead>
@@ -107,16 +107,19 @@ export function UsersPage() {
               <FormSection title="Access per site" description="Each step includes the ones before: View sees, Add makes new entries, Change changes saved ones, Delete deletes. – hides the module.">
                 <FormGrid cols={3}>
                   <Field label="Start from a role" hint="Fills every site; change any step after">
-                    <select value="" onChange={(e) => e.target.value && fillAll(rolePermissions(e.target.value, me?.enabledModules ?? []))}>
+                    <select value="" onChange={(e) => e.target.value && fillAll(rolePermissions(e.target.value, me?.enabledModules ?? []), e.target.value !== 'timekeeper')}>
                       <option value="">Pick a role…</option>
                       {ROLE_TEMPLATES.map((r) => <option key={r.key} value={r.key} title={r.about}>{r.name}</option>)}
                     </select>
                   </Field>
                   <Field label="Copy from user" hint="Their access in their first site, for every site">
-                    <select value="" onChange={(e) => { const u = others.find((x) => x.id === e.target.value); if (u) fillAll(u.access[0]!.permissions); }} disabled={!others.length}>
+                    <select value="" onChange={(e) => { const u = others.find((x) => x.id === e.target.value); if (u) fillAll(u.access[0]!.permissions, u.newSites); }} disabled={!others.length}>
                       <option value="">{others.length ? 'Pick a user…' : 'No other users yet'}</option>
                       {others.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                     </select>
+                  </Field>
+                  <Field label="Also in new sites" hint="Sites added later: the rights they have in all their sites">
+                    <Toggle checked={form.newSites} onChange={(v) => setForm({ ...form, newSites: v })} text={form.newSites ? 'Yes' : 'No, only the sites below'} />
                   </Field>
                   {activeSites.length > 1 && (
                     <Field label="Same for all sites" hint="A change in one site applies to every site">

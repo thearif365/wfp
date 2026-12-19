@@ -74,9 +74,23 @@ async function demo() {
   await db.$transaction((tx) => provisionCompany(tx, tenantId));
 
   const sites: Record<string, string> = {};
-  for (const [code, name] of [['HO', 'Head Office'], ['S01', 'Canal Road Site'], ['S02', 'Ring Road Site']] as const) {
-    sites[code] = (await db.site.upsert({ where: { tenantId_code: { tenantId, code } }, create: { tenantId, code, name }, update: {} })).id;
+  sites.HO = (await db.site.upsert({ where: { tenantId_code: { tenantId, code: 'HO' } }, create: { tenantId, code: 'HO', name: 'Head Office', kind: 'head_office' }, update: {} })).id;
+  const status = await db.listItem.findFirstOrThrow({ where: { tenantId, kind: 'project_status' }, orderBy: { code: 'asc' } }); // "Active"
+  // Demo data from before projects existed sits in a project called "General": move it to the demo projects once.
+  const general = await db.project.findUnique({ where: { tenantId_code: { tenantId, code: 'GENERAL' } } });
+  for (const [project, projectName, code, name, address] of [
+    ['CANAL', 'Canal Road Housing', 'S01', 'Canal Road Site', 'Canal Road, Lahore'],
+    ['RING', 'Ring Road Flyover', 'S02', 'Ring Road Site', 'Ring Road, Lahore'],
+  ] as const) {
+    const p = await db.project.upsert({
+      where: { tenantId_code: { tenantId, code: project } },
+      create: { tenantId, code: project, name: projectName, statusId: status.id, startDate: new Date('2026-07-01') }, update: {},
+    });
+    const s = await db.site.upsert({ where: { tenantId_code: { tenantId, code } }, create: { tenantId, code, name, address, projectId: p.id }, update: {} });
+    if (general && s.projectId === general.id) await db.site.update({ where: { id: s.id }, data: { projectId: p.id, address: s.address ?? address } });
+    sites[code] = s.id;
   }
+  if (general && !(await db.site.count({ where: { projectId: general.id } }))) await db.project.delete({ where: { id: general.id } });
 
   await ensureUser({ loginId: 'demo.admin', name: 'Demo Administrator', password, role: 'company_owner', tenantId });
   const all = Object.keys(sites);
@@ -94,7 +108,21 @@ async function demo() {
       });
     }
   }
-  console.log('demo company ready: Demo Construction (3 sites, 5 users)');
+  // Who runs the demo sites, and who also works in sites added later. Only while nobody was named yet.
+  if (!(await db.sitePerson.count({ where: { tenantId } }))) {
+    const from = new Date('2026-07-01');
+    for (const [code, keeper, manager, supervisor] of [['S01', 'demo.keeper1', 'Demo Manager One', 'Demo Supervisor One'], ['S02', 'demo.keeper2', 'Demo Manager Two', 'Demo Supervisor Two']] as const) {
+      const u = await db.user.findUniqueOrThrow({ where: { loginId: keeper } });
+      const siteId = sites[code];
+      await db.sitePerson.createMany({ data: [
+        { tenantId, siteId, role: 'manager', name: manager, fromDate: from },
+        { tenantId, siteId, role: 'supervisor', name: supervisor, fromDate: from },
+        { tenantId, siteId, role: 'timekeeper', userId: u.id, name: u.name, fromDate: from },
+      ] });
+    }
+    await db.user.updateMany({ where: { tenantId, loginId: { in: ['demo.hr', 'demo.manager'] } }, data: { newSites: true } });
+  }
+  console.log('demo company ready: Demo Construction (2 projects, 3 sites, 5 users)');
 }
 
 main()

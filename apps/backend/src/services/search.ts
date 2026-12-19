@@ -2,6 +2,7 @@ import { parseSearch, type ParsedSearch, type SearchHit } from '@wfp/shared';
 import type { Tx } from '../db/prisma';
 import type { AuthCtx } from '../middleware/auth';
 import { companySearch } from '../modules/company/company.search';
+import { projectsSearch } from '../modules/projects/projects.search';
 import { platformSearch } from '../modules/platform/platform.search';
 
 /**
@@ -17,7 +18,7 @@ export interface SearchProvider {
   search: (tx: Tx, ctx: AuthCtx, q: ParsedSearch, limit: number) => Promise<SearchHit[]>;
 }
 
-const PROVIDERS: SearchProvider[] = [...platformSearch, ...companySearch];
+const PROVIDERS: SearchProvider[] = [...platformSearch, ...projectsSearch, ...companySearch];
 
 /** Runs every allowed provider. Row-level security still applies inside each one. */
 export async function universalSearch(tx: Tx, ctx: AuthCtx, raw: string, limit = 6): Promise<SearchHit[]> {

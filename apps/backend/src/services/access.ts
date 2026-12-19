@@ -1,4 +1,4 @@
-import { can, MODULES, MODULE_KEYS, permissionsFor, type AccessInfo, type ModuleKey, type PermissionAction, type UserRole } from '@wfp/shared';
+import { can, MODULES, MODULE_KEYS, permissionsFor, withCoreModules, type AccessInfo, type ModuleKey, type PermissionAction, type UserRole } from '@wfp/shared';
 import type { Tx } from '../db/prisma';
 import type { AuthCtx } from '../middleware/auth';
 import { forbidden } from '../utils/errors';
@@ -6,14 +6,15 @@ import { forbidden } from '../utils/errors';
 /**
  * What the signed-in user may do: company modules switched on, and per active site the permission keys.
  * Super Administrators get every site with every key of the switched-on modules.
+ * `switchedOff`: include sites that are switched off (only the Projects and Sites screen needs them).
  * Used by GET /auth/me (for the screens) and by every route that checks a permission (for the API).
  */
-export async function loadAccess(tx: Tx, ctx: AuthCtx): Promise<AccessInfo> {
+export async function loadAccess(tx: Tx, ctx: AuthCtx, opts: { switchedOff?: boolean } = {}): Promise<AccessInfo> {
   const company = ctx.tenantId ? await tx.company.findUnique({ where: { id: ctx.tenantId } }) : null;
-  const enabledModules = company ? company.enabledModules : [...MODULE_KEYS];
+  const enabledModules = company ? withCoreModules(company.enabledModules) : [...MODULE_KEYS];
   let sites: AccessInfo['sites'] = [];
   if (company) {
-    const all = await tx.site.findMany({ where: { tenantId: company.id, isActive: true }, orderBy: { code: 'asc' } });
+    const all = await tx.site.findMany({ where: { tenantId: company.id, ...(opts.switchedOff ? {} : { isActive: true }) }, orderBy: { code: 'asc' } });
     const allowed = permissionsFor(enabledModules) as string[];
     if (ctx.role === 'company_owner') {
       sites = all.map((b) => ({ id: b.id, code: b.code, name: b.name, permissions: allowed }));

@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { MODULE_KEYS, THEME_TOKEN_KEYS, THEME_OPTIONAL_TOKEN_KEYS, normalizeLoginId, passwordProblem, LOGIN_ID_PATTERN } from '@wfp/shared';
+import { withCoreModules, MODULE_KEYS, THEME_TOKEN_KEYS, THEME_OPTIONAL_TOKEN_KEYS, normalizeLoginId, passwordProblem, LOGIN_ID_PATTERN } from '@wfp/shared';
 import { setContext, type Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit } from '../../services/audit';
@@ -29,7 +29,7 @@ export interface NewCompanyInput extends CompanyInput {
 const cleanModules = (mods: string[]) => {
   const bad = mods.filter((m) => !(MODULE_KEYS as string[]).includes(m));
   if (bad.length) throw badRequest(`Unknown module: ${bad.join(', ')}.`);
-  return [...new Set(mods)];
+  return withCoreModules(mods);
 };
 
 /** Throws when a User ID is badly formed or already used anywhere on the platform. */
@@ -76,7 +76,7 @@ export async function createCompany(tx: Tx, ctx: AuthCtx, input: NewCompanyInput
   await asCompany(tx, ctx, company.id);
   await saveCompanySettings(tx, company.id, settings);
   const site = await tx.site.create({
-    data: { tenantId: company.id, code: input.firstSite?.code ?? 'HO', name: input.firstSite?.name ?? 'Head Office' },
+    data: { tenantId: company.id, code: input.firstSite?.code ?? 'HO', name: input.firstSite?.name ?? 'Head Office', kind: 'head_office' },
   });
   await provisionCompany(tx, company.id);
   const owner = await tx.user.create({

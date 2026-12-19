@@ -10,7 +10,7 @@ export function SitePicker() {
   if (sites.length < 2) return null;
   return (
     <label className="site-picker" title="Forms and lists start on this site">
-      <Icon name="Store" size={16} />
+      <Icon name="MapPin" size={16} />
       <select value={work} onChange={(e) => setWork(e.target.value)} aria-label="Working site">
         <option value="">All sites</option>
         {sites.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

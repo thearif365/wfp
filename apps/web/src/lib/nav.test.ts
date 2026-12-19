@@ -14,7 +14,7 @@ describe('menu', () => {
     expect(groups.map((g) => g.label)).toEqual(['Workforce', 'Attendance & Leave', 'Payroll', 'Setup']);
     expect(groups[0].items.map((i) => i.to)).toEqual(['/employees/labor', '/employees/staff', '/employees/transfers']);
     expect(groups[0].items[0]).toEqual(expect.objectContaining({ icon: 'Hammer' }));
-    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'Company', 'Sites', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
+    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'Company', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
   });
 
   it('a user sees only modules they can view, and no setup', () => {

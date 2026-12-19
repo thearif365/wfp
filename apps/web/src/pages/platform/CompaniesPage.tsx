@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MODULES, PASSWORD_MAX, PASSWORD_MIN, PLATFORM_ASSIGNED_SETTINGS } from '@wfp/shared';
+import { CORE_MODULES, MODULES, PASSWORD_MAX, PASSWORD_MIN, PLATFORM_ASSIGNED_SETTINGS } from '@wfp/shared';
 import { useState } from 'react';
 import { SettingsFields } from '@/components/SettingsFields';
 import { Badge, ChoiceGrid, Field, FormDialog, FormGrid, FormSection, ListHeader, OkText, TableState } from '@/components/ui';
@@ -24,7 +24,7 @@ interface Form {
 }
 
 const PLATFORM_KEYS = PLATFORM_ASSIGNED_SETTINGS.map((s) => s.key);
-const MODULE_OPTIONS = MODULES.map((m) => ({ value: m.key, label: m.name, icon: m.icon }));
+const MODULE_OPTIONS = MODULES.filter((m) => !CORE_MODULES.includes(m.key)).map((m) => ({ value: m.key, label: m.name, icon: m.icon }));
 
 /** Platform owner: every company, with filter, add, edit, suspend, reset owner password, delete. */
 export function CompaniesPage() {
@@ -98,7 +98,7 @@ export function CompaniesPage() {
         <TableState loading={list.isLoading} error={list.error} empty={list.data?.length === 0} emptyText="No companies yet. Add the first one." />
       </div>
 
-      <FormDialog size="lg" title={form?.id ? form.name || 'Edit company' : 'Add company'} subtitle={form?.id ? 'Change details, modules or settings.' : 'Creates the company, its first site and its Super Administrator.'}
+      <FormDialog size="lg" title={form?.id ? form.name || 'Edit company' : 'Add company'} subtitle={form?.id ? 'Change details, modules or settings.' : 'Creates the company, its Head Office and its Super Administrator.'}
         open={!!form} onClose={close} onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error}
         extraButtons={editing && <button type="button" className="btn danger" onClick={() => void confirmDelete(`Delete ${editing.name}? This cannot be undone.`, () => remove.mutateAsync(editing))}>Delete</button>}>
         {form && (
@@ -117,10 +117,10 @@ export function CompaniesPage() {
             </FormSection>
 
             {!form.id && (
-              <FormSection title="First site and administrator" description="The administrator signs in and sets up the rest.">
+              <FormSection title="Head Office and administrator" description="The administrator signs in and sets up the rest.">
                 <FormGrid cols={3}>
-                  <Field label="Site code"><input value={form.siteCode} onChange={(e) => set({ siteCode: e.target.value.toUpperCase() })} /></Field>
-                  <Field label="Site name" span={2}><input value={form.siteName} onChange={(e) => set({ siteName: e.target.value })} /></Field>
+                  <Field label="Head Office code"><input value={form.siteCode} onChange={(e) => set({ siteCode: e.target.value.toUpperCase() })} /></Field>
+                  <Field label="Head Office name" span={2}><input value={form.siteName} onChange={(e) => set({ siteName: e.target.value })} /></Field>
                   <Field label="Administrator name"><input value={form.owner.name} onChange={(e) => set({ owner: { ...form.owner, name: e.target.value } })} /></Field>
                   <Field label="User ID" hint="Used to sign in"><input autoComplete="off" value={form.owner.loginId} onChange={(e) => set({ owner: { ...form.owner, loginId: e.target.value } })} /></Field>
                   <Field label="Password" hint={`At least ${PASSWORD_MIN} characters`}>
@@ -130,7 +130,7 @@ export function CompaniesPage() {
               </FormSection>
             )}
 
-            <FormSection title="Modules" description="What this company can use.">
+            <FormSection title="Modules" description="What this company can use. Projects and Sites is always on.">
               <ChoiceGrid options={MODULE_OPTIONS} selected={form.enabledModules} onChange={(v) => set({ enabledModules: v })} />
             </FormSection>
 

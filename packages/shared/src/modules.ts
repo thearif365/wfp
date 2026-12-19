@@ -30,8 +30,8 @@ export interface ModulePage {
 
 export const MODULES = [
   {
-    key: 'projects', name: 'Projects', phase: 1, group: 'workforce', icon: 'HardHat',
-    pages: [{ path: '/projects', label: 'Projects', icon: 'HardHat', need: 'view', keywords: 'project site construction manager supervisor timekeeper' }],
+    key: 'projects', name: 'Projects and Sites', phase: 1, group: 'workforce', icon: 'HardHat',
+    pages: [{ path: '/projects', label: 'Projects and Sites', icon: 'HardHat', need: 'view', keywords: 'project site location head office construction manager supervisor timekeeper' }],
   },
   {
     key: 'employees', name: 'Employees', phase: 2, group: 'workforce', icon: 'IdCard',
@@ -75,10 +75,19 @@ export const MODULES = [
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 0;
+export const BUILT_PHASE: number = 1;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
+
+/** Part of every company: the platform owner cannot switch these off, because everything else hangs on them. */
+export const CORE_MODULES: ModuleKey[] = ['projects'];
+export const withCoreModules = (keys: string[]) => [...new Set([...CORE_MODULES, ...keys])];
+
+/** Who runs a site (table site_people). */
+export const SITE_PERSON_ROLES = ['manager', 'supervisor', 'timekeeper'] as const;
+export type SitePersonRole = (typeof SITE_PERSON_ROLES)[number];
+export const SITE_PERSON_LABELS: Record<SitePersonRole, string> = { manager: 'Project Manager', supervisor: 'Site Supervisor', timekeeper: 'Timekeeper' };
 
 /**
  * view = see; edit = add new entries; change = change entries already saved; delete = delete them.

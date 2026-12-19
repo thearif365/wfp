@@ -73,10 +73,16 @@ erDiagram
 | `projects` (new) | code, name, status (list), start and end date, description | Code unique in the company |
 | `sites` (extended) | kind (`head_office` or `site`), project, location, dates, description, active | A site needs a project; Head Office has none. One Head Office per company |
 | `site_people` (new) | site, role, user or typed name, phone, from and to date | Managers and supervisors may have no sign-in. A timekeeper must be a user |
-| `users` (extended) | phone code secret (encrypted), recovery codes (hashed) | Optional second step at sign-in |
+| `users` (extended) | `new_sites`; phone code secret (encrypted), recovery codes (hashed) | Rights in sites added later; optional second step at sign-in |
 | `files` (new) | owner type and id, name, type, size, checksum, uploaded by | Company logo first; photos and documents in P2 |
 
 Naming a timekeeper does not silently give rights: the screen shows what is missing and offers to add it.
+
+- The database checks that a company has one Head Office, that every site has a project and that the Head Office has none.
+- A new site is given to users marked "also in new sites" and to whoever adds it. They get only the rights they hold in **every**
+  one of their sites, so nobody gains a right.
+- Changing a project needs the right in all its sites. A site you cannot see answers "not found", not "not allowed".
+- The projects module is part of every company and cannot be switched off.
 
 ### Employees (P2)
 
@@ -136,7 +142,7 @@ erDiagram
 
 - `payroll_items` has an exclusion constraint on employee and period for every run that is not reversed. The database itself
   refuses to pay anyone twice for the same days, even after the pay schedule changes.
-- `payroll_item_days` copies each day's site, status, hours, wage and cost. Site and project cost comes from these rows.
+- `payroll_item_days` copies each day's site, project, status, hours, wage and cost. Site and project cost comes from these rows.
 
 ## 4. Rules engine
 
@@ -386,7 +392,7 @@ includes the ones before. Templates fill in the ticks and any tick can be change
 | Reports | Reports |
 | Setup | Settings · HR and Payroll Rules · Company · Users · Lists · Number formats · Audit log · Backups |
 
-People see only what they have rights to. Sites move from Setup into "Projects and Sites" in Phase 1. Frozen attendance is a
+People see only what they have rights to. Frozen attendance is a
 filter in Attendance History, not a separate page. The timekeeper gets Daily Attendance as the home page, with History,
 Corrections and Medical Leave, in English or Urdu.
 

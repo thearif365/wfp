@@ -7,7 +7,7 @@ import { favoriteItems, moved, toggled } from './favorites';
 
 const me: Me = {
   role: 'company_owner', enabledModules: ['attendance'], sites: [],
-  user: { id: 'u-fav', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: ['/attendance/history', '/gone-page', '/sites'], createMenu: [] },
+  user: { id: 'u-fav', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: ['/attendance/history', '/gone-page', '/lists'], createMenu: [] },
   company: { id: 'c', code: 'C', name: 'Build Co' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
 };
 
@@ -36,10 +36,10 @@ describe('favourites', () => {
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Shell /></MemoryRouter></QueryClientProvider>);
     const nav = screen.getByRole('navigation');
     const favGroup = within(nav).getByText('Favourites').closest('.nav-group') as HTMLElement;
-    expect([...favGroup.querySelectorAll('.nav-label')].map((n) => n.textContent)).toEqual(['Attendance History', 'Sites']);
+    expect([...favGroup.querySelectorAll('.nav-label')].map((n) => n.textContent)).toEqual(['Attendance History', 'Lists']);
     fireEvent.click(within(nav).getByRole('button', { name: 'Add Users to Favourites' }));
-    expect(putMock).toHaveBeenCalledWith('/api/v1/auth/me/favorites', { paths: ['/attendance/history', '/gone-page', '/sites', '/users'] });
-    fireEvent.click(within(favGroup).getByRole('button', { name: 'Remove Sites from Favourites' }));
+    expect(putMock).toHaveBeenCalledWith('/api/v1/auth/me/favorites', { paths: ['/attendance/history', '/gone-page', '/lists', '/users'] });
+    fireEvent.click(within(favGroup).getByRole('button', { name: 'Remove Lists from Favourites' }));
     expect(putMock).toHaveBeenLastCalledWith('/api/v1/auth/me/favorites', { paths: ['/attendance/history', '/gone-page'] });
   }, 20_000); // loads the whole menu the first time
 });

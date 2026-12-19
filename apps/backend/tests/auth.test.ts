@@ -68,7 +68,7 @@ describe('me, theme, password, logout', () => {
     const auth = await signIn(app, 't_auth_owner', PW);
     const me = (await request(app).get('/api/v1/auth/me').set('Authorization', auth)).body.data;
     expect(me.company.code).toBe('T_AUTH');
-    expect(me.sites[0].permissions).toEqual(permissionsFor(['leave', 'payroll']));
+    expect(me.sites[0].permissions).toEqual(permissionsFor(['projects', 'leave', 'payroll']));
     expect(me.theme.key).toBeTruthy();
   });
 

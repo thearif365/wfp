@@ -910,3 +910,20 @@ a.tp-tile:hover, .tp-hero:hover { box-shadow: var(--shadow); }
   .pl-table .pl-total td.num, .pl-table .pl-net td.num { border-color: #000; }
   .pl-period, .pl-foot, .pl-table thead th { color: #000; }
 }
+
+/* Projects and Sites */
+fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+.project-line { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.person-row { display: grid; grid-template-columns: 1.35fr 1.4fr 1.3fr .9fr 1.1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.past-people { margin: 6px 0 0; padding-left: 18px; font-size: .85rem; color: var(--muted); }
+.alert.warn { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 760px) {
+  .person-row { grid-template-columns: 1fr 1fr; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+  .person-row .person-blank { display: none; }
+}
+.alert.warn { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
+/* Working site, next to the search box */
+.site-picker { display: inline-flex; align-items: center; gap: 4px; height: var(--control-h); padding-left: 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); flex: none; }
+.site-picker select { border: 0; height: 100%; width: auto; max-width: 170px; padding: 0 8px 0 4px; background: none; box-shadow: none !important; }
+@media (max-width: 760px) { .site-picker svg { display: none; } .site-picker select { max-width: 96px; } }

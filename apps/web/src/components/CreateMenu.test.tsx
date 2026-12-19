@@ -9,7 +9,7 @@ import { CreateMenu } from './CreateMenu';
 import { ListHeader } from './ui';
 
 const owner: Me = {
-  role: 'company_owner', enabledModules: ['employees', 'attendance'], sites: [{ id: 'b', code: 'B', name: 'B', permissions: [] }],
+  role: 'company_owner', enabledModules: ['projects', 'employees', 'attendance'], sites: [{ id: 'b', code: 'B', name: 'B', permissions: [] }],
   user: { id: 'u-create', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: [], createMenu: [] },
   company: { id: 'c', code: 'C', name: 'Build Co' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
 };
@@ -34,7 +34,7 @@ describe('Create menu', () => {
     expect(keys).not.toContain('company');    // platform only
     const clerk: Me = { ...owner, role: 'user', sites: [{ id: 'b', code: 'B', name: 'B', permissions: ['attendance.edit'] }] };
     expect(allowedActions(clerk).map((a) => a.key)).not.toContain('user');
-    expect(createColumns(owner, []).map((c) => c.label)).toEqual(['Setup']);
+    expect(createColumns(owner, []).map((c) => c.label)).toEqual(['Workforce', 'Setup']);
     // A saved choice that no longer applies falls back to everything.
     expect(createColumns(owner, ['company']).flatMap((c) => c.actions.map((a) => a.key))).toEqual(keys);
   });
@@ -44,7 +44,7 @@ describe('Create menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByText('Setup')).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Site' }));
-    expect(screen.getByTestId('where').textContent).toBe('/sites?add=1');
+    expect(screen.getByTestId('where').textContent).toBe('/projects?add=site');
   });
 
   it('the person picks what it shows; the choice is saved', () => {

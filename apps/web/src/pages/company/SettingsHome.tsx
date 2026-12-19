@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui';
 /** Everything a Super Administrator can set up, in one place (Phase 9). */
 const ITEMS = [
   { area: 'Company', to: '/company', icon: 'Settings', label: 'Company profile', about: 'Name, address, financial year, sign-in rules.' },
-  { area: 'Company', to: '/sites', icon: 'MapPin', label: 'Sites', about: 'Construction sites and the Head Office.' },
+  { area: 'Company', to: '/projects', icon: 'HardHat', label: 'Projects and Sites', about: 'Projects, their sites, the Head Office and who runs them.' },
   { area: 'Company', to: '/users', icon: 'Users', label: 'Users', about: 'People, their sites and what they may do.' },
   { area: 'Records', to: '/lists', icon: 'List', label: 'Lists', about: 'Designations, departments, document types, payment methods.' },
   { area: 'Records', to: '/number-formats', icon: 'FileText', label: 'Number formats', about: 'How payrolls, payslips and transfers are numbered.' },

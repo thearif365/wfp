@@ -10,7 +10,7 @@ export const admin = new PrismaClient({ datasources: { db: { url: process.env.DA
 export async function makeCompany(code: string, enabledModules: string[] = []) {
   await dropCompany(code);
   const company = await admin.company.create({ data: { code, name: `Test ${code}`, enabledModules } });
-  const site = await admin.site.create({ data: { tenantId: company.id, code: 'B1', name: 'Site 1' } });
+  const site = await admin.site.create({ data: { tenantId: company.id, code: 'B1', name: 'Site 1', kind: 'head_office' } });
   return { company, site };
 }
 
