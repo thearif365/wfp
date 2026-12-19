@@ -153,6 +153,7 @@ async function demo() {
   await demoEmployees(tenantId, sites);
   await demoDocuments(tenantId);
   await demoTransfers(tenantId, sites);
+  await demoHistory(tenantId);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -206,6 +207,46 @@ async function demoEmployees(tenantId: string, sites: Record<string, string>) {
         ] },
       } });
     }
+  }
+}
+
+/** The history of the made-up people: joining, raises, leaving and coming back. Only for those whose record has no "made" line yet. */
+async function demoHistory(tenantId: string) {
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } });
+  if (!hr) return;
+  const people = await db.employee.findMany({
+    where: { tenantId, name: { endsWith: ' Demo' } },
+    include: { designation: true, pay: { orderBy: { fromDate: 'asc' } }, assignments: { orderBy: { fromDate: 'asc' }, include: { site: true } } },
+  });
+  const made = new Set((await db.auditLog.findMany({ where: { tenantId, entity: 'employee', action: 'create', recordId: { in: people.map((e) => e.id) } }, select: { recordId: true } })).map((l) => l.recordId));
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  for (const e of people) {
+    const first = e.assignments[0];
+    if (made.has(e.id) || !first) continue;
+    const line = (on: Date, entity: string, action: string, siteId: string, before: object | null, after: object) => ({
+      tenantId, userId: hr.id, siteId, entity, action, recordId: e.id, ...(before ? { before } : {}), after, createdAt: new Date(on.getTime() + 6 * 3_600_000),
+    });
+    const start = e.pay[0] && iso(e.pay[0].fromDate) === iso(e.joiningDate) ? e.pay[0] : undefined;
+    const lines = [line(e.joiningDate, 'employee', 'create', first.siteId, null, {
+      number: e.number, name: e.name, joiningDate: iso(e.joiningDate), designation: { id: e.designation.id, name: e.designation.name }, site: { id: first.site.id, name: first.site.name },
+      pay: start ? { amount: Number(start.amount), fromDate: iso(start.fromDate) } : null,
+    })];
+    for (const [i, p] of e.pay.entries()) {
+      if (!i || p.reason !== 'Yearly raise' || p.setBy !== hr.name) continue; // changes made on the screen have their own line
+      const old = e.pay[i - 1]!;
+      lines.push(line(p.fromDate, 'employee_pay', 'create', first.siteId, { employee: e.number, fromDate: iso(old.fromDate), amount: Number(old.amount) }, { employee: e.number, fromDate: iso(p.fromDate), amount: Number(p.amount), reason: p.reason }));
+    }
+    for (const [i, a] of e.assignments.entries()) {
+      const old = e.assignments[i - 1];
+      if (!old?.toDate || a.fromDate.getTime() - old.toDate.getTime() <= 86_400_000) continue; // the next day: a transfer
+      lines.push(line(old.toDate, 'employee', 'update', old.siteId, { number: e.number, leavingDate: null }, { number: e.number, leavingDate: iso(old.toDate), leavingReason: 'Harvest at home' }));
+      lines.push(line(a.fromDate, 'employee', 'update', a.siteId, { number: e.number, leavingDate: iso(old.toDate) }, { number: e.number, leavingDate: null, cameBack: iso(a.fromDate), siteId: a.siteId }));
+    }
+    if (e.leavingDate && e.leavingReason) {
+      const last = e.assignments.at(-1)!;
+      lines.push(line(e.leavingDate, 'employee', 'update', last.siteId, { number: e.number, leavingDate: null }, { number: e.number, leavingDate: iso(e.leavingDate), leavingReason: e.leavingReason }));
+    }
+    await db.auditLog.createMany({ data: lines });
   }
 }
 

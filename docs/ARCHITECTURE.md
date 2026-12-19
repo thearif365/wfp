@@ -1,7 +1,7 @@
 # Architecture
 
 How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
-[PHASES.md](PHASES.md). Tables and rules marked P2 to P9 are the design for that phase and do not exist yet. A phase may refine
+[PHASES.md](PHASES.md). Tables and rules marked P3 to P9 are the design for that phase and do not exist yet. A phase may refine
 its part, and then updates this file.
 
 1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·
@@ -62,7 +62,7 @@ Three walls, from the outside in:
 Every company table has `tenant_id`, an index that starts with it, and RLS. References between company tables include
 `tenant_id` in the foreign key from P2 on, so a row cannot point at another company's record. Money is `Decimal(19,4)`.
 
-### Now and Phase 1
+### Companies, projects and sites
 
 ```mermaid
 erDiagram
@@ -95,7 +95,7 @@ Naming a timekeeper does not silently give rights: the screen shows what is miss
 - Changing a project needs the right in all its sites. A site you cannot see answers "not found", not "not allowed".
 - The projects module is part of every company and cannot be switched off.
 
-### Employees (P2)
+### Employees
 
 ```mermaid
 erDiagram
@@ -114,10 +114,8 @@ erDiagram
 | `employee_files` | kind (`photo` or `document`), document type, file name, type, size, checksum, valid until, note, added by | One photo per person. The content is on disk, see below |
 | `transfers` | number, from and to site, first day, reason, status (`pending`, `approved`, `refused`, `cancelled`), who asked and who decided (name and id), note | Approval closes one assignment and opens the next. One waiting request per person (database index) |
 
-A person who changes between labor and staff leaves one record and starts another, linked to it. The pay basis differs, and
+A person who changes between labor and staff leaves one record and starts another; the same CNIC shows it is one person. The pay basis differs, and
 one history with two meanings would be easy to misread.
-
-Built so far: records, dated pay, leaving and coming back, photo and documents, transfers, history, Excel import.
 
 - **Whose record is it?** The site of the latest assignment begun by today (else the first one to come). Rights are checked there, also
   when that site is switched off. Earlier sites a user may not see are shown to them as "Another site".
@@ -138,6 +136,8 @@ Built so far: records, dated pay, leaving and coming back, photo and documents, 
   of text. `POST /employees/import` adds every row with the same code as the form, each under a savepoint, and rolls everything back when it
   only checks, so the check cannot disagree with the save. Saving is all or nothing; the screen leaves out rows with a problem. Numbers typed
   by hand go in first, so automatic ones step over them. Long numbers that Excel shortened, and cells with an Excel error, are refused.
+- **Print and files of a list in pages** go through `useWholeList` (`lib/wholeList.ts`): it fetches every row, and keeps them when the page on the
+  screen loads again meanwhile. Without that a file could hold one page only.
 - **History** is read from `audit_logs` (entries of a person use the employee id), filtered by the same rights as the profile. A change the
   reader may not see, such as a bank account, leaves no line at all. Later phases add their entries in `history.service.ts`.
 - **Photo and documents.** Whoever sees the person sees the photo. Documents need `documents.view`; adding or removing also needs

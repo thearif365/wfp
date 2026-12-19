@@ -26,7 +26,7 @@ export interface ModulePage {
   path: string; label: string; icon: string; need: 'view' | 'edit'; keywords?: string;
   /** Shown only when a company setting has this value. */
   when?: { setting: string; is: string };
-  /** Finished before the rest of its phase: no "P2" note in the menu. Remove it when BUILT_PHASE reaches the phase. */
+  /** Finished before the rest of its phase: no "P4" note in the menu. Remove it when BUILT_PHASE reaches the phase. */
   built?: boolean;
 }
 
@@ -38,9 +38,9 @@ export const MODULES = [
   {
     key: 'employees', name: 'Employees', phase: 2, group: 'workforce', icon: 'IdCard',
     pages: [
-      { path: '/employees/labor', label: 'Labor', icon: 'Hammer', need: 'view', built: true, keywords: 'worker daily wage employee cnic' },
-      { path: '/employees/staff', label: 'Staff', icon: 'IdCard', need: 'view', built: true, keywords: 'employee monthly salary cnic' },
-      { path: '/employees/transfers', label: 'Site Transfers', icon: 'ArrowRightLeft', need: 'view', built: true, keywords: 'approve move employee site transfer' },
+      { path: '/employees/labor', label: 'Labor', icon: 'Hammer', need: 'view', keywords: 'worker daily wage employee cnic' },
+      { path: '/employees/staff', label: 'Staff', icon: 'IdCard', need: 'view', keywords: 'employee monthly salary cnic' },
+      { path: '/employees/transfers', label: 'Site Transfers', icon: 'ArrowRightLeft', need: 'view', keywords: 'approve move employee site transfer' },
     ],
   },
   {
@@ -77,7 +77,7 @@ export const MODULES = [
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 1;
+export const BUILT_PHASE: number = 2;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
