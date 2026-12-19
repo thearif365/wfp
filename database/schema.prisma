@@ -123,11 +123,13 @@ model Site {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company     Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project     Project?     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  userAccess  UserSite[]
-  people      SitePerson[]
-  assignments Assignment[]
+  company       Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project?     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  userAccess    UserSite[]
+  people        SitePerson[]
+  assignments   Assignment[]
+  transfersFrom Transfer[]   @relation("transferFrom")
+  transfersTo   Transfer[]   @relation("transferTo")
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -243,9 +245,9 @@ model ListItem {
   company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   projects        Project[]
-  designationOf   Employee[] @relation("designation")
-  departmentOf    Employee[] @relation("department")
-  paymentMethodOf Employee[] @relation("paymentMethod")
+  designationOf   Employee[]     @relation("designation")
+  departmentOf    Employee[]     @relation("department")
+  paymentMethodOf Employee[]     @relation("paymentMethod")
   documentTypeOf  EmployeeFile[]
 
   @@unique([tenantId, id])
@@ -285,13 +287,14 @@ model Employee {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company       Company       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  designation   ListItem      @relation("designation", fields: [tenantId, designationId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  department    ListItem?     @relation("department", fields: [tenantId, departmentId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  paymentMethod ListItem?     @relation("paymentMethod", fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  company       Company        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  designation   ListItem       @relation("designation", fields: [tenantId, designationId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  department    ListItem?      @relation("department", fields: [tenantId, departmentId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  paymentMethod ListItem?      @relation("paymentMethod", fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   pay           EmployeePay[]
   assignments   Assignment[]
   files         EmployeeFile[]
+  transfers     Transfer[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -361,6 +364,38 @@ model EmployeeFile {
 
   @@index([tenantId, employeeId])
   @@map("employee_files")
+}
+
+/// A request to move a person to another site. Approval closes one assignment and opens the next.
+model Transfer {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  number        String
+  employeeId    String    @map("employee_id") @db.Uuid
+  fromSiteId    String    @map("from_site_id") @db.Uuid
+  toSiteId      String    @map("to_site_id") @db.Uuid
+  /// First day at the new site.
+  startDate     DateTime  @map("start_date") @db.Date
+  reason        String
+  /// pending | approved | refused | cancelled
+  status        String
+  /// Names are kept as they were; the ids tell whether both were the same person.
+  requestedBy   String    @map("requested_by")
+  requestedById String    @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime  @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedBy     String?   @map("decided_by")
+  decidedById   String?   @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
+  note          String?
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  fromSite Site     @relation("transferFrom", fields: [tenantId, fromSiteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  toSite   Site     @relation("transferTo", fields: [tenantId, toSiteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, requestedAt])
+  @@index([tenantId, employeeId])
+  @@map("transfers")
 }
 
 /// Number series of a company with their numbering format (data, editable on screen).

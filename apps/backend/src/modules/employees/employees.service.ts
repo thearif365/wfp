@@ -1,4 +1,4 @@
-import { Prisma, type Assignment, type Employee, type EmployeeFile, type EmployeePay, type ListItem, type Site } from '@prisma/client';
+import { Prisma, type Assignment, type Employee, type EmployeeFile, type EmployeePay, type ListItem, type Site, type Transfer } from '@prisma/client';
 import {
   addDays, can, CATEGORY_LABELS, cnicDigits, employeeNumber, employeeStatus, hasRight, isIsoDate, PAY_LABELS, todayIn,
   type AccessInfo, type EmployeeCategory, type ExtraPermission, type ModuleKey, type PermissionAction,
@@ -9,6 +9,7 @@ import { assertCan, loadAccess } from '../../services/access';
 import { audit } from '../../services/audit';
 import { getSettings } from '../../services/settings';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
+import { dropPending } from './transfers.service';
 
 /**
  * Employees (labor and staff), their dated pay and the sites they work at.
@@ -20,16 +21,16 @@ import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/er
  */
 const MOD: ModuleKey = 'employees';
 export const PAGE_SIZE = 50;
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+export const iso = (d: Date) => d.toISOString().slice(0, 10);
 const isoOrNull = (d: Date | null) => (d ? iso(d) : null);
 export const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
 
-async function context(tx: Tx, ctx: AuthCtx) {
+export async function context(tx: Tx, ctx: AuthCtx) {
   const access = await loadAccess(tx, ctx, { switchedOff: true });
   const settings = await getSettings(tx, ctx.tenantId!);
   return { access, settings, today: todayIn(String(settings.timezone)) };
 }
-type Context = Awaited<ReturnType<typeof context>>;
+export type Context = Awaited<ReturnType<typeof context>>;
 
 const maySee = (a: AccessInfo, siteId: string) => can(a, MOD, 'view', siteId);
 const seesPay = (a: AccessInfo, siteId: string) => maySee(a, siteId) && hasRight(a, 'wages.view', siteId);
@@ -69,9 +70,12 @@ const RELATIONS = { designation: true, department: true, paymentMethod: true, as
 type Full = Employee & {
   designation: ListItem; department: ListItem | null; paymentMethod: ListItem | null; pay: EmployeePay[]; assignments: (Assignment & { site: Site })[];
 };
-/** One person with everything on the profile; lists leave the files out. */
-const WITH_FILES = { ...RELATIONS, files: { include: { type: true }, orderBy: { createdAt: 'desc' } } } as const;
-type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[] };
+/** One person with everything on the profile; lists leave the files and transfers out. */
+const WITH_FILES = {
+  ...RELATIONS, files: { include: { type: true }, orderBy: { createdAt: 'desc' } },
+  transfers: { where: { status: { in: ['pending', 'approved'] } }, include: { toSite: true }, orderBy: { startDate: 'desc' } },
+} satisfies Prisma.EmployeeInclude;
+type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[]; transfers: (Transfer & { toSite: Site })[] };
 const entry = (l: ListItem | null) => (l ? { id: l.id, name: l.name } : null);
 const byDate = (pay: EmployeePay[]) => [...pay].sort((a, b) => b.fromDate.getTime() - a.fromDate.getTime());
 /** The pay in force on a day; before the first row, the first row. */
@@ -138,7 +142,7 @@ export async function employeeSites(tx: Tx, ctx: AuthCtx) {
   const sites = await tx.site.findMany({ include: { project: true }, orderBy: [{ kind: 'asc' }, { code: 'asc' }] });
   return sites.filter((s) => maySee(access, s.id)).map((s) => ({
     id: s.id, code: s.code, name: s.name, isActive: s.isActive, project: s.project ? { id: s.project.id, name: s.project.name } : null,
-    mayAdd: s.isActive && can(access, MOD, 'edit', s.id), seesPay: seesPay(access, s.id), maySetPay: seesPay(access, s.id) && hasRight(access, 'wages.change', s.id),
+    mayAdd: s.isActive && can(access, MOD, 'edit', s.id), mayMove: can(access, MOD, 'change', s.id), mayApprove: hasRight(access, 'transfer.approve', s.id), seesPay: seesPay(access, s.id), maySetPay: seesPay(access, s.id) && hasRight(access, 'wages.change', s.id),
   }));
 }
 
@@ -158,8 +162,11 @@ function profile(e: Person, c: Context) {
   const line = row(e, c);
   const at = line.site.id;
   const sites = [...e.assignments].sort((a, b) => b.fromDate.getTime() - a.fromDate.getTime());
+  const next = e.transfers.find((t) => t.status === 'pending' || iso(t.startDate) > c.today);
   return {
     ...line,
+    /** A transfer that waits for approval, or is approved and still to come. */
+    moving: next ? { status: next.status as 'pending' | 'approved', to: maySee(c.access, next.toSiteId) ? next.toSite.name : 'Another site', startDate: iso(next.startDate) } : null,
     sites: sites.map((a) => ({ id: a.id, site: maySee(c.access, a.siteId) ? a.site.name : 'Another site', fromDate: iso(a.fromDate), toDate: isoOrNull(a.toDate) })),
     ...(line.seesPay ? { payHistory: byDate(e.pay).map(payRow) } : {}),
     photo: e.files.find((f) => f.kind === 'photo')?.id ?? null,
@@ -270,7 +277,7 @@ async function details(tx: Tx, c: Context, category: EmployeeCategory, i: Employ
   };
 }
 
-async function openSite(tx: Tx, siteId: string) {
+export async function openSite(tx: Tx, siteId: string) {
   const site = await tx.site.findUnique({ where: { id: siteId } });
   if (!site) throw badRequest('Pick a site from the list.');
   if (!site.isActive) throw badRequest(`${site.name} is switched off. Pick another site.`);
@@ -393,8 +400,12 @@ export async function leaveWork(tx: Tx, ctx: AuthCtx, id: string, i: { lastDay: 
   if (i.lastDay < iso(e.joiningDate)) throw badRequest('The last day is before they joined.');
   needBackdate(c, i.lastDay, siteId);
   const open = e.assignments.find((a) => !a.toDate)!;
-  if (iso(open.fromDate) > i.lastDay) throw badRequest('They started at their present site after that day. Pick a later last day.');
+  if (iso(open.fromDate) > i.lastDay) {
+    throw badRequest(e.assignments.length > 1 && iso(open.fromDate) > c.today
+      ? 'They move to another site after that day. Cancel that transfer first.' : 'They started at their present site after that day. Pick a later last day.');
+  }
   if (e.pay.some((p) => iso(p.fromDate) > i.lastDay)) throw badRequest('A new wage starts after that day. Pick a later last day, or ask HR to remove that wage.');
+  await dropPending(tx, ctx, id);
   await tx.assignment.update({ where: { id: open.id }, data: { toDate: toDate(i.lastDay) } });
   await tx.employee.update({ where: { id }, data: { leavingDate: toDate(i.lastDay), leavingReason: i.reason ?? null } });
   await audit(tx, ctx, {

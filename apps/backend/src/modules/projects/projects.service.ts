@@ -280,6 +280,7 @@ export async function updateSite(tx: Tx, ctx: AuthCtx, id: string, input: SiteIn
 export async function siteUsage(tx: Tx, id: string): Promise<string[]> {
   const reasons: string[] = [];
   if (await tx.assignment.count({ where: { siteId: id } })) return ['people work or worked there'];
+  if (await tx.transfer.count({ where: { OR: [{ fromSiteId: id }, { toSiteId: id }] } })) return ['there are site transfers to or from it'];
   if (await tx.auditLog.count({ where: { siteId: id, entity: { not: 'site' } } })) reasons.push('entries were made in it');
   if (await tx.sitePerson.count({ where: { siteId: id, toDate: { not: null } } })) reasons.push('it has a history of people who ran it');
   return reasons;

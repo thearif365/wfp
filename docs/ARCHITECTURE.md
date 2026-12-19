@@ -102,7 +102,6 @@ erDiagram
   employees ||--o{ employee_pay : "dated pay"
   employees ||--o{ assignments : "dated site"
   employees ||--o{ transfers : "request and approval"
-  transfers |o--o| assignments : creates
   sites ||--o{ assignments : ""
   employees ||--o{ employee_files : "photo and documents"
 ```
@@ -113,12 +112,12 @@ erDiagram
 | `employee_pay` | from date, amount, reason, set by | Daily wage for labor, monthly salary for staff. Separate table so `wages.view` guards it in one place |
 | `assignments` | site, from date, to date | No two may overlap for one person (database constraint) |
 | `employee_files` | kind (`photo` or `document`), document type, file name, type, size, checksum, valid until, note, added by | One photo per person. The content is on disk, see below |
-| `transfers` | from and to site, effective date, reason, status, approver | Approval closes one assignment and opens the next |
+| `transfers` | number, from and to site, first day, reason, status (`pending`, `approved`, `refused`, `cancelled`), who asked and who decided (name and id), note | Approval closes one assignment and opens the next. One waiting request per person (database index) |
 
 A person who changes between labor and staff leaves one record and starts another, linked to it. The pay basis differs, and
 one history with two meanings would be easy to misread.
 
-Built so far: records, dated pay, leaving and coming back, photo and documents. Transfers and import follow.
+Built so far: records, dated pay, leaving and coming back, photo and documents, transfers, history. Import follows.
 
 - **Whose record is it?** The site of the latest assignment begun by today (else the first one to come). Rights are checked there, also
   when that site is switched off. Earlier sites a user may not see are shown to them as "Another site".
@@ -129,6 +128,14 @@ Built so far: records, dated pay, leaving and coming back, photo and documents. 
 - **Numbers** come from `number_sequences`, one series each for labor and staff, with the prefix and digits from settings. A number
   typed by hand is stepped over.
 - A site with people in it, now or later, cannot be switched off.
+- **Transfers.** Asking needs `employees.change` at the present site and `employees.edit` at the new one; approving needs `transfer.approve` at
+  both. Two rules: `transferApproval` (always, only to another project, never) and `transferOwnApproval` (allowed, or someone else). The log
+  carries `ownRequest` when both were the same person. Everything is checked again on approval, under a lock on the request and the person,
+  because days may have passed. A crew is saved whole or not at all. The new site sees a transfer only once it is approved, and sites a
+  reader may not see are "Another site", with the number left out because it holds the site code. Cancelling an approved move removes the
+  new assignment and opens the old one again, only while nothing came after it. **Phase 4** must refuse both when attendance would be cut off.
+- **History** is read from `audit_logs` (entries of a person use the employee id), filtered by the same rights as the profile. A change the
+  reader may not see, such as a bank account, leaves no line at all. Later phases add their entries in `history.service.ts`.
 - **Photo and documents.** Whoever sees the person sees the photo. Documents need `documents.view`; adding or removing also needs
   `employees.change`. A timekeeper's ready-made role has neither.
 - **Content on disk** is `FILES_DIR/<company>/<SHA-256>`. The kind of file is read from its bytes (PDF, JPG, PNG, WebP), never from its

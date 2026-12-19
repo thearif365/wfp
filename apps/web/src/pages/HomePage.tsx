@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { can, SITE_PERSON_LABELS, SITE_PERSON_ROLES, type SitePersonRole } from '@wfp/shared';
+import { can, hasRight, SITE_PERSON_LABELS, SITE_PERSON_ROLES, type SitePersonRole } from '@wfp/shared';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ErrorText } from '@/components/ui';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { TRANSFERS, type TransferPage } from '@/lib/employees';
 import { buildNav, splitByReady } from '@/lib/nav';
 
 interface Project { id: string; name: string }
@@ -35,6 +36,7 @@ export function HomePage() {
         <p className="subtitle">{me.role === 'platform_owner' ? 'You run the platform.' : me.role === 'user' && !me.sites.length ? 'You have no sites yet. Ask your administrator to give you access.' : me.company?.name}</p>
       </header>
 
+      {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers />}
       {maySee && <SiteBoards />}
       {me.role === 'user' && !maySee && me.sites.length > 0 && (
         <section>
@@ -62,6 +64,14 @@ export function HomePage() {
       )}
     </div>
   );
+}
+
+/** Transfers this person can say yes or no to. Nothing shows when none wait. */
+function WaitingTransfers() {
+  const data = useQuery({ queryKey: ['employees', 'transfers', 'waiting'], queryFn: () => get<TransferPage>(`${TRANSFERS}?status=pending&pageSize=500`) });
+  const n = data.data?.rows.filter((t) => t.mayDecide && !t.needsOther).length ?? 0;
+  if (!n) return null;
+  return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{n === 1 ? '1 site transfer waits' : `${n} site transfers wait`} for your approval</span></Link>;
 }
 
 const rank = (x: { s: BoardSite; needs: string | null }) => (x.needs ? 0 : x.s.kind === 'site' ? 1 : 2);

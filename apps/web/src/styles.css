@@ -1048,6 +1048,19 @@ fieldset:disabled .code-input button { display: none; }
 .documents .row-buttons { display: flex; justify-content: flex-end; gap: 2px; }
 .file-drop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
+/* Site transfers: who moves, and the notes about a move. */
+.pick-people { border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 14px 0; padding: 4px 12px 8px; max-height: 260px; overflow-y: auto; min-width: 0; }
+.pick-people legend { padding: 0 6px; font-weight: 500; }
+.pick-people label { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; }
+.pick-people input[type=checkbox], .transfers td.pick input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; }
+.pick-people label.all { border-bottom: 1px solid var(--border); font-weight: 500; }
+.transfers .row-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.transfers td.pick { width: 1%; }
+.dialog-body > .form-grid + .toggle { margin-top: 14px; }
+.person-tabs { margin: 14px 0 18px; }
+.alert.moving { align-items: center; margin: 0 0 14px; }
+.home .home-note { display: flex; align-items: center; justify-content: flex-start; margin: 0 0 20px; color: var(--text); font-weight: 600; }
+
 /* A person's page: details beside wages and sites; one column on phones. */
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--muted); }
 .person-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px 36px; align-items: start; }

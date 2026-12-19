@@ -13,7 +13,7 @@ interface Row {
 }
 interface Data { page: number; pageSize: number; total: number; entities: string[]; rows: Row[] }
 
-const ACTIONS = ['create', 'update', 'delete', 'login', 'logout', 'login_failed', 'password', 'password_reset', 'phone_code_on', 'phone_code_off', 'recovery_code', 'recovery_codes_new', 'restore', 'backup'];
+const ACTIONS = ['create', 'update', 'delete', 'approve', 'refuse', 'cancel', 'login', 'logout', 'login_failed', 'password', 'password_reset', 'phone_code_on', 'phone_code_off', 'recovery_code', 'recovery_codes_new', 'restore', 'backup'];
 /** Most changes in one print or file. */
 const MOST = 5000;
 const words = (s: string) => s.replace(/_/g, ' ');

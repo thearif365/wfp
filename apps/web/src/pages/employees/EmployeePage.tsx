@@ -4,18 +4,20 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, ErrorText, Field, FormDialog, FormGrid, PageHeader } from '@/components/ui';
+import { Badge, ErrorText, Field, FormDialog, FormGrid, PageHeader, Segmented } from '@/components/ui';
 import { api, del, get, post } from '@/lib/api';
 import { confirmDelete } from '@/lib/confirm';
 import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type Employee } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
 import { Documents } from './Documents';
 import { EmployeeForm } from './EmployeeForm';
+import { History } from './History';
 import { Photo, PhotoButtons } from './Photo';
+import { TransferForm } from './TransferForm';
 
 type Box = { kind: 'pay'; fromDate: string; amount: string; reason: string } | { kind: 'leave'; lastDay: string; reason: string } | { kind: 'back'; fromDate: string; siteId: string };
 
-/** One worker or staff member: details, wages over time and the sites they worked at. */
+/** One worker or staff member: details, wages over time, the sites they worked at, and the history of the record. */
 export function EmployeePage() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
@@ -23,7 +25,9 @@ export function EmployeePage() {
   const fmt = useFormat();
   const sites = useEmployeeSites();
   const data = useQuery({ queryKey: ['employees', 'one', id], queryFn: () => get<Employee>(`${EMPLOYEES}/${id}`) });
+  const [tab, setTab] = useState<'profile' | 'history'>('profile');
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
 
   const close = () => { setBox(null); save.reset(); };
@@ -45,6 +49,7 @@ export function EmployeePage() {
   const money = (n: number) => `${fmt.symbol} ${fmt.money(n)}`.trim();
   const status = STATUS_WORDS[e.status];
   const openTo = (sites.data ?? []).filter((s) => s.isActive && (s.mayAdd || s.id === e.site.id));
+  const mayMove = e.mayChange && !e.leavingDate && !e.moving && !!sites.data?.some((s) => s.mayAdd && s.id !== e.site.id);
   const facts = (rows: [string, ReactNode][]) => (
     <div className="table-wrap facts"><table className="grid"><tbody>{rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v || <span className="muted">-</span>}</td></tr>)}</tbody></table></div>
   );
@@ -57,6 +62,7 @@ export function EmployeePage() {
         <PageHeader title={e.name} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name} <Badge tone={status.tone}>{status.text}</Badge></>} actions={
         <>
           <ExportButtons name={`${e.number} ${e.name}`} />
+          {mayMove && <button type="button" className="btn" onClick={() => setMoving(true)}><Icon name="ArrowRightLeft" size={16} />Move</button>}
           {e.mayChange && !e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'leave', lastDay: fmt.today(), reason: '' })}>Left work</button>}
           {e.mayChange && e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'back', fromDate: fmt.today(), siteId: openTo.find((s) => s.id === e.site.id)?.id ?? openTo[0]?.id ?? '' })}>Came back</button>}
           {e.mayChange && <button type="button" className="btn primary" onClick={() => setEditing(true)}><Icon name="Pencil" size={16} />Edit</button>}
@@ -65,7 +71,15 @@ export function EmployeePage() {
       </div>
       <PrintHead title={`${e.name} (${e.number})`} details={[CATEGORY_LABELS[e.category], e.site.name, status.text]} />
       <ErrorText error={removePay.error ?? remove.error} />
+      {e.moving && (
+        <p className={`alert moving ${e.moving.status === 'pending' ? 'warn' : 'ok'}`}>
+          <Icon name="ArrowRightLeft" size={16} />
+          <span>{e.moving.status === 'pending' ? 'A move waits for approval' : 'Moves'}: {e.moving.to}, from {fmt.date(e.moving.startDate)}. <Link className="no-print" to={`/employees/transfers?q=${encodeURIComponent(e.number)}`}>See the transfer</Link></span>
+        </p>
+      )}
+      <div className="person-tabs no-print"><Segmented label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, { value: 'history', label: 'History' }]} /></div>
 
+      {tab === 'history' ? <History id={e.id} /> : <>
       <div className="person-grid">
         <section>
           <div className="section-row"><h2>Details</h2>{e.mayChange && <PhotoButtons employee={e} />}</div>
@@ -109,7 +123,9 @@ export function EmployeePage() {
         </div>
       </div>
       {e.mayDelete && <p className="no-print"><button type="button" className="link danger" onClick={() => void confirmDelete(`Delete the record of ${e.name}? Do this only when it was added by mistake. For someone who stopped working, choose Left work.`, () => remove.mutateAsync())}>Delete this record</button></p>}
+      </>}
 
+      <TransferForm open={moving} person={{ id: e.id, name: e.name, number: e.number, siteId: e.site.id }} onClose={() => setMoving(false)} />
       <EmployeeForm open={editing} category={e.category} employee={e} onClose={() => setEditing(false)} />
       <FormDialog open={!!box} onClose={close} onSubmit={() => box && save.mutate(box)} busy={save.isPending} error={save.error}
         title={box?.kind === 'pay' ? `${e.payHistory?.length ? 'Change' : 'Set'} ${label.toLowerCase()}` : box?.kind === 'leave' ? 'Left work' : 'Came back'}

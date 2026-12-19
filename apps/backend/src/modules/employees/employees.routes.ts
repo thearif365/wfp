@@ -1,4 +1,4 @@
-import { DOCUMENT_MAX_MB, EMPLOYEE_CATEGORIES } from '@wfp/shared';
+import { DOCUMENT_MAX_MB, EMPLOYEE_CATEGORIES, TRANSFER_MAX_PEOPLE, TRANSFER_STATUSES } from '@wfp/shared';
 import express, { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
@@ -8,10 +8,12 @@ import { h, inCtx } from '../../utils/http';
 import { date, num, optUuid, uuid } from '../../utils/schemas';
 import * as docs from './documents.service';
 import * as svc from './employees.service';
+import { employeeHistory } from './history.service';
+import * as transfers from './transfers.service';
 
 /** Labor and staff. The service checks the "employees" right, and the wage rights, at the person's own site. */
 export const employeesRouter = Router();
-employeesRouter.use('/employees', requireAuth, requireRole('company_owner', 'user'));
+employeesRouter.use(['/employees', '/transfers'], requireAuth, requireRole('company_owner', 'user'));
 
 const text = (max = 120) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
 const category = z.enum(EMPLOYEE_CATEGORIES, { errorMap: () => ({ message: 'Pick labor or staff' }) });
@@ -72,6 +74,37 @@ employeesRouter.post('/employees/:id/leave', h(async (req, res) => {
 employeesRouter.post('/employees/:id/come-back', h(async (req, res) => {
   const body = z.object({ fromDate: date, siteId: uuid('Pick a site') }).parse(req.body);
   res.json({ data: await inCtx(req, (tx) => svc.comeBack(tx, req.ctx!, req.params.id, body)) });
+}));
+
+employeesRouter.get('/employees/:id/history', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => employeeHistory(tx, req.ctx!, req.params.id)) });
+}));
+
+// ---- Site transfers ----
+
+const transferQuery = z.object({
+  status: blank.or(z.enum([...TRANSFER_STATUSES, 'all']).optional()), siteId: id, q: z.string().trim().max(100).optional().transform((v) => v || undefined),
+  page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(500).optional(),
+});
+const several = (msg: string) => z.array(z.string().uuid(), { required_error: msg }).min(1, msg).max(TRANSFER_MAX_PEOPLE, `Pick ${TRANSFER_MAX_PEOPLE} at most.`);
+employeesRouter.get('/transfers', h(async (req, res) => {
+  const q = transferQuery.parse(req.query);
+  res.json({ data: await inCtx(req, (tx) => transfers.listTransfers(tx, req.ctx!, q)) });
+}));
+employeesRouter.post('/transfers', h(async (req, res) => {
+  const body = z.object({
+    employeeIds: several('Pick who moves'), toSiteId: uuid('Pick the new site'), startDate: date,
+    reason: z.string({ required_error: 'Enter the reason' }).trim().min(1, 'Enter the reason').max(250), approve: z.boolean().optional(),
+  }).parse(req.body);
+  res.status(201).json({ data: await inCtx(req, (tx) => transfers.createTransfers(tx, req.ctx!, body)) });
+}));
+employeesRouter.post('/transfers/decide', h(async (req, res) => {
+  const body = z.object({ ids: several('Pick a transfer'), approve: z.boolean(), note: text(250) }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => transfers.decideTransfers(tx, req.ctx!, body)) });
+}));
+employeesRouter.post('/transfers/:id/cancel', h(async (req, res) => {
+  const { note } = z.object({ note: text(250) }).parse(req.body ?? {});
+  res.json({ data: await inCtx(req, (tx) => transfers.cancelTransfer(tx, req.ctx!, req.params.id, note)) });
 }));
 
 // ---- Photo and documents: the file is the raw request body, the details are in the address ----

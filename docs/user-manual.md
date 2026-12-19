@@ -90,6 +90,30 @@ Click a name to open the person's page.
 - **From labor to staff, or back:** choose **Left work** on the old record, then add the person to the other list.
 - **Delete this record** is only for someone added by mistake.
 
+### Moving to another site
+
+One person: choose **Move** on their page. A whole crew: open **Workforce → Site Transfers**, choose **New transfer**, pick the site they leave
+and tick who moves.
+
+1. Pick the new site, the first day there and the reason. The days before stay with the old site, so attendance and wages of that time
+   do not change.
+2. Choose **Send for approval**. If you may approve transfers at both sites, **Approve it now** does both in one step.
+3. People who may approve see the waiting requests on **Home**. They choose **Approve** or **Refuse** in the list, one by one or several
+   together. Until then nothing changes.
+
+- **Waiting**, **Approved** (the day is still to come), **Moved**, **Refused** and **Cancelled** show where each transfer stands.
+- **Cancel** withdraws a request, or takes back an approved move: the person stays at the old site. After the first day this needs the
+  right to back-date, and it is not possible once they moved again or left.
+- The new site sees the person from the first day there. The old site then no longer does.
+- **Left work** cancels a waiting request. An approved move that is still to come must be cancelled first.
+- The Super Administrator decides on **Company profile**, under **Business rules**, whether transfers need approval (always, only to another
+  project, or never) and whether someone may approve a transfer they asked for themselves.
+
+### History
+
+**History** on a person's page lists every change to the record, newest first: details, sites, wages and documents, with who made it and the
+old and new value. You see wages and documents there only if you may see them elsewhere. Nobody can change the history.
+
 ### Photo and documents
 
 - **Photo:** choose **Add photo** on the person's page. On a phone you can take it right there. The middle of the picture is kept.

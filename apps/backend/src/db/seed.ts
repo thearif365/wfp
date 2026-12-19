@@ -13,6 +13,7 @@ import { DEFAULT_THEMES, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLogin
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { provisionCompany } from '../services/company-setup';
 import { saveFile } from '../services/files';
+import { nextDocNumber } from '../services/sequence';
 
 const db = new PrismaClient(); // uses DATABASE_URL_ADMIN from schema.prisma
 
@@ -151,6 +152,7 @@ async function demo() {
   }
   await demoEmployees(tenantId, sites);
   await demoDocuments(tenantId);
+  await demoTransfers(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -236,6 +238,38 @@ async function demoDocuments(tenantId: string) {
     await db.employeeFile.create({ data: {
       ...stored, tenantId, employeeId: e.id, kind: 'document', typeId: type.id, name: `${number} ${type.name}.pdf`, mime: 'application/pdf', validUntil: validUntil ? new Date(validUntil) : null, note, addedBy: 'Demo HR Manager',
     } });
+  }
+}
+
+/** Made-up moves: one done, one approved for next week, one waiting and one refused. Only while there are none. */
+async function demoTransfers(tenantId: string, sites: Record<string, string>) {
+  if (await db.transfer.count({ where: { tenantId } })) return;
+  const users = new Map((await db.user.findMany({ where: { tenantId } })).map((u) => [u.loginId, u]));
+  const hr = users.get('demo.hr'), officer = users.get('demo.officer');
+  if (!hr || !officer) return;
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  for (const [number, from, to, start, reason, status] of [
+    ['L-0003', 'S01', 'S02', inDays(-10), 'Steel work begins at the flyover', 'approved'], ['L-0008', 'S02', 'S01', inDays(7), 'Brickwork at block B', 'approved'],
+    ['L-0005', 'S01', 'S02', inDays(3), 'More helpers needed for the pour', 'pending'], ['L-0011', 'S02', 'HO', inDays(1), 'Guard for the office', 'refused'],
+  ] as const) {
+    const e = await db.employee.findFirst({ where: { tenantId, number, name: { endsWith: ' Demo' }, leavingDate: null }, include: { assignments: { where: { toDate: null } } } });
+    const open = e?.assignments[0];
+    if (!e || !open || open.siteId !== sites[from] || open.fromDate.toISOString().slice(0, 10) >= start) continue;
+    await db.$transaction(async (tx) => {
+      const decided = status !== 'pending';
+      const t = await tx.transfer.create({ data: {
+        tenantId, number: await nextDocNumber(tx, tenantId, 'TR', open.siteId, inDays(0)), employeeId: e.id, fromSiteId: open.siteId, toSiteId: sites[to]!, startDate: new Date(start), reason, status,
+        requestedBy: officer.name, requestedById: officer.id, ...(decided ? { decidedBy: hr.name, decidedById: hr.id, decidedAt: new Date(), note: status === 'refused' ? 'The office has a guard already' : null } : {}),
+      } });
+      if (status === 'approved') {
+        await tx.assignment.update({ where: { id: open.id }, data: { toDate: new Date(new Date(start).getTime() - 86_400_000) } });
+        await tx.assignment.create({ data: { tenantId, employeeId: e.id, siteId: sites[to]!, fromDate: new Date(start) } });
+      }
+      const after = { transfer: t.number, employee: number, name: e.name, fromSiteId: open.siteId, toSiteId: sites[to]!, startDate: start, reason };
+      for (const [by, action] of [[officer, 'create'], ...(decided ? [[hr, status === 'approved' ? 'approve' : 'refuse'] as const] : [])] as const) {
+        await tx.auditLog.create({ data: { tenantId, userId: by.id, siteId: open.siteId, action, entity: 'transfer', recordId: e.id, after: { ...after, note: action === 'refuse' ? t.note : null }, createdAt: new Date(Date.now() + (action === 'create' ? 0 : 1000)) } });
+      }
+    });
   }
 }
 

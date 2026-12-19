@@ -1,4 +1,4 @@
-import { NAV_GROUPS, can, type Me, type ModuleKey, type NavGroupKey } from '@wfp/shared';
+import { NAV_GROUPS, can, type Me, type ModuleKey, type NavGroupKey, type PermissionAction } from '@wfp/shared';
 
 /**
  * The Create menu: every kind of new entry, grouped like the menu. Each action opens the page ready to enter
@@ -10,8 +10,9 @@ export interface CreateAction {
   to: string;
   icon: string;
   group: NavGroupKey;
-  /** Needs edit on this module in at least one site. */
+  /** Needs edit (or `action`) on this module in at least one site. */
   module?: ModuleKey;
+  action?: PermissionAction;
   /** Only for these roles (setup and platform entries). */
   roles?: Me['role'][];
 }
@@ -20,6 +21,7 @@ export interface CreateAction {
 export const CREATE_ACTIONS: CreateAction[] = [
   { key: 'worker', label: 'Worker', to: '/employees/labor?add=1', icon: 'Hammer', group: 'workforce', module: 'employees' },
   { key: 'staff', label: 'Staff member', to: '/employees/staff?add=1', icon: 'IdCard', group: 'workforce', module: 'employees' },
+  { key: 'transfer', label: 'Site transfer', to: '/employees/transfers?add=1', icon: 'ArrowRightLeft', group: 'workforce', module: 'employees', action: 'change' },
   { key: 'project', label: 'Project', to: '/projects?add=1', icon: 'HardHat', group: 'workforce', module: 'projects' },
   { key: 'site', label: 'Site', to: '/projects?add=site', icon: 'MapPin', group: 'workforce', module: 'projects' },
   { key: 'user', label: 'User', to: '/users?add=1', icon: 'Users', group: 'setup', roles: ['company_owner'] },
@@ -34,7 +36,7 @@ export function allowedActions(me: Me): CreateAction[] {
   return CREATE_ACTIONS.filter((a) => {
     if (a.roles && !a.roles.includes(me.role)) return false;
     if (!a.roles && me.role === 'platform_owner') return false;
-    if (a.module && !can(me, a.module, 'edit')) return false;
+    if (a.module && !can(me, a.module, a.action ?? 'edit')) return false;
     return true;
   });
 }

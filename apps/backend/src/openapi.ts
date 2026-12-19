@@ -83,6 +83,13 @@ export const openapi = {
     '/api/v1/employees/{id}/pay/{payId}': { delete: { ...secured, summary: 'Remove a wage entered by mistake (wages.change)', responses: ok('employee') } },
     '/api/v1/employees/{id}/leave': { post: { ...secured, summary: 'Record the last day of work (employees.change)', responses: ok('employee') } },
     '/api/v1/employees/{id}/come-back': { post: { ...secured, summary: 'Works again from a date, at a site', responses: ok('employee') } },
+    '/api/v1/employees/{id}/history': { get: { ...secured, summary: 'What happened to the record, newest first. Wages with wages.view, documents with documents.view', responses: ok('history') } },
+    '/api/v1/transfers': {
+      get: { ...secured, summary: 'Site transfers to or from the sites the user may see. ?status=pending|approved|refused|cancelled|all &siteId= &q= &page= &pageSize=', responses: ok('page of transfers') },
+      post: { ...secured, summary: 'Ask to move people to another site from a date (employees.change there, employees.edit at the new site). approve=true approves at once, where allowed', responses: { 201: { description: 'transfers' } } },
+    },
+    '/api/v1/transfers/decide': { post: { ...secured, summary: 'Approve or refuse requests, all or none (transfer.approve at both sites)', responses: ok('transfers') } },
+    '/api/v1/transfers/{id}/cancel': { post: { ...secured, summary: 'Withdraw a request, or take back an approved transfer', responses: ok('transfer') } },
     '/api/v1/employees/{id}/photo': {
       get: { ...secured, summary: 'The photo, as a picture', responses: { 200: { description: 'picture' }, 404: { description: 'none' } } },
       put: { ...secured, summary: 'Set the photo (employees.change). The picture is the raw request body: JPG, PNG or WebP', responses: ok('employee') },

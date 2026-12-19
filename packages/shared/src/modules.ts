@@ -40,7 +40,7 @@ export const MODULES = [
     pages: [
       { path: '/employees/labor', label: 'Labor', icon: 'Hammer', need: 'view', built: true, keywords: 'worker daily wage employee cnic' },
       { path: '/employees/staff', label: 'Staff', icon: 'IdCard', need: 'view', built: true, keywords: 'employee monthly salary cnic' },
-      { path: '/employees/transfers', label: 'Site Transfers', icon: 'ArrowRightLeft', need: 'view', keywords: 'move employee site transfer' },
+      { path: '/employees/transfers', label: 'Site Transfers', icon: 'ArrowRightLeft', need: 'view', built: true, keywords: 'approve move employee site transfer' },
     ],
   },
   {

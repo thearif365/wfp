@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -71,6 +71,20 @@ const SITE: Record<string, Probe[]> = {
     { path: () => `/employees/${w.worker}/come-back`, body: () => ({ fromDate: '2026-06-01', siteId: w.mine }), status: 404 },
     { path: () => `/employees/${w.moved}/come-back`, body: () => ({ fromDate: '2026-12-01', siteId: w.hidden }), status: 400 },
   ],
+  // Asking, deciding and cancelling. "transfer" moves the hidden worker inside hidden ground; "own" is the moved worker's earlier transfer in.
+  'get /employees/:id/history': [{ path: () => `/employees/${w.worker}/history`, status: 404 }, { path: () => `/employees/${w.moved}/history`, status: 200 }],
+  'get /transfers': [
+    { path: () => '/transfers', status: 200 }, { path: () => `/transfers?q=${MARK}`, status: 200 }, { path: () => `/transfers?siteId=${w.hidden}`, status: 200 }, { path: () => '/transfers?q=TR-', status: 200 },
+  ],
+  'post /transfers': [
+    { path: () => '/transfers', body: () => ({ employeeIds: [w.worker], toSiteId: w.mine, startDate: '2027-06-01', reason: 'x' }), status: 404 },
+    { path: () => '/transfers', body: () => ({ employeeIds: [w.person], toSiteId: w.hidden, startDate: '2027-06-01', reason: 'x' }), status: 400 },
+  ],
+  'post /transfers/decide': [
+    { path: () => '/transfers/decide', body: () => ({ ids: [w.transfer], approve: true }), status: 404 },
+    { path: () => '/transfers/decide', body: () => ({ ids: [w.transfer], approve: false }), status: 404 },
+  ],
+  'post /transfers/:id/cancel': [{ path: () => `/transfers/${w.transfer}/cancel`, status: 404 }, { path: () => `/transfers/${w.own}/cancel`, status: 403 }],
   'get /employees/:id/photo': [{ path: () => `/employees/${w.worker}/photo`, status: 404 }],
   'put /employees/:id/photo': [{ path: () => `/employees/${w.worker}/photo`, body: () => Buffer.from('x'), status: 404 }],
   'delete /employees/:id/photo': [{ path: () => `/employees/${w.worker}/photo`, status: 404 }],
@@ -98,7 +112,7 @@ let tenantId = '', oneId = '';
 const hiddenNow = async () => ({
   site: await admin.site.findUnique({ where: { id: w.hidden } }), project: await admin.project.findUnique({ where: { id: w.hiddenProject } }),
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
-  worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
+  worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true, transfers: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
 });
 
 beforeAll(async () => {
@@ -124,6 +138,14 @@ beforeAll(async () => {
   };
   w.moved = await employee('L-1', 'Moved worker', '3520266666661', [[w.hidden, '2026-01-01', '2026-02-28'], [w.mine, '2026-03-01', '2026-04-30']], '2026-04-30');
   w.worker = await employee('L-2', `${MARK} worker`, '3520244444441', [[w.hidden, '2026-01-01']]);
+  w.person = await employee('L-3', 'Mine worker', '3520277777771', [[w.mine, '2026-01-01']]);
+  const by = { tenantId, reason: MARK, requestedBy: MARK, requestedById: ID };
+  // From the hidden site to mine, still waiting: mine must not learn of it yet. And one that was approved: mine sees it, without the hidden name.
+  w.transfer = (await admin.transfer.create({ data: { ...by, number: 'TR-ZZB-26-00002', employeeId: w.worker, fromSiteId: w.hidden, toSiteId: w.mine, startDate: new Date('2027-01-01'), status: 'pending' } })).id;
+  w.own = (await admin.transfer.create({ data: {
+    ...by, reason: 'Needed here', requestedBy: 'Test', number: 'TR-ZZB-26-00001', employeeId: w.moved, fromSiteId: w.hidden, toSiteId: w.mine, startDate: new Date('2026-03-01'), status: 'approved',
+  } })).id;
+  await admin.auditLog.create({ data: { tenantId, action: 'approve', entity: 'transfer', recordId: w.moved, siteId: w.hidden, after: { transfer: 'TR-ZZB-26-00001', fromSite: `${MARK} site`, fromSiteId: w.hidden, toSiteId: w.mine, startDate: '2026-03-01' } } });
   w.docType = (await admin.listItem.findFirstOrThrow({ where: { tenantId, kind: 'document_type', code: 'CNIC' } })).id;
   const file = { tenantId, employeeId: w.worker, name: MARK, mime: 'image/png', size: 1, sha256: 'a'.repeat(64), addedBy: 'Test' };
   await admin.employeeFile.create({ data: { ...file, kind: 'photo' } });
@@ -186,6 +208,8 @@ describe('site limits on every route', () => {
     expect((await send(one, 'get', '/auth/me')).body.data.sites.map((s: { id: string }) => s.id)).toEqual([w.mine]);
     const before = (await send(one, 'get', `/employees/${w.moved}`)).body.data.sites;
     expect(before.map((s: { site: string }) => s.site)).toEqual(['Mine site', 'Another site']);
+    expect((await send(one, 'get', '/transfers')).body.data.rows).toMatchObject([{ id: w.own, from: 'Another site', to: 'Mine site', number: null }]);
+    expect((await send(one, 'get', `/employees/${w.moved}/history`)).body.data[0].changes[0]).toMatchObject({ from: 'Another site', to: 'Mine site' });
     expect((await send(both, 'get', `/employees/${w.worker}`)).body.data.name).toBe(`${MARK} worker`);
   });
 
@@ -202,7 +226,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 
