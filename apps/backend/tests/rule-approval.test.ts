@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addDays, MODULE_KEYS, payPeriod, readingDay, rolePermissions, ruleDef, rulesFor, todayIn, type DatedRule, type RuleValue } from '@wfp/shared';
@@ -32,11 +36,13 @@ describe('the day a rule is read', () => {
 
 // ---- On the server ----
 
+process.env.BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wfp-test-'));
 const app = createApp();
 const PW = 'Ra#12345';
 const call = (auth: string) => ({
   get: (p: string) => request(app).get(`/api/v1${p}`).set('Authorization', auth),
   post: (p: string, b: object = {}) => request(app).post(`/api/v1${p}`).set('Authorization', auth).send(b),
+  upload: (p: string, b: Buffer) => request(app).post(`/api/v1${p}`).set('Authorization', auth).set('Content-Type', 'application/gzip').send(b),
   del: (p: string) => request(app).delete(`/api/v1${p}`).set('Authorization', auth),
 });
 type Client = ReturnType<typeof call>;
@@ -87,7 +93,7 @@ beforeAll(async () => {
   [hr, boss, asker, atA, noBack, keeper, owner, stranger] = (await Promise.all(['hr', 'boss', 'asker', 'ata', 'noback', 'keeper', 'owner', 'other'].map((u) => signIn(app, `t_rap_${u}`, PW)))).map(call) as [Client, Client, Client, Client, Client, Client, Client, Client];
 });
 beforeEach(async () => { await admin.ruleRequest.deleteMany({ where: { tenantId } }); await admin.rule.deleteMany({ where: { tenantId } }); await admin.user.updateMany({ where: { tenantId }, data: { isActive: true } }); });
-afterAll(async () => { await dropCompany('T_RAP'); await dropCompany('T_RAP2'); await admin.$disconnect(); });
+afterAll(async () => { fs.rmSync(process.env.BACKUP_DIR!, { recursive: true, force: true }); await dropCompany('T_RAP'); await dropCompany('T_RAP2'); await admin.$disconnect(); });
 
 describe('approval of rule changes', () => {
   it('off at the start: a change counts at once', async () => {
@@ -288,5 +294,40 @@ describe('which rule applies', () => {
   it('is for those who see the rules and the person', async () => {
     expect((await keeper.get(`/rules/person/${worker}?date=${day(0)}`)).status).toBe(403);
     expect((await stranger.get(`/rules/person/${worker}?date=${day(0)}`)).status).toBe(404);
+  });
+});
+
+// Last: a restore signs everyone else out.
+describe('a company backup', () => {
+  const what = async () => JSON.stringify([
+    await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
+    await admin.attendanceStatus.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), await admin.publicHoliday.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
+  ]);
+  it('brings rules, their history, waiting changes, statuses and holidays back as they were', async () => {
+    expect((await owner.post('/rules', rule({ value: { hours: 6 }, from: day(20), to: day(30) }))).status).toBe(201); // temporary: rows that refer to each other
+    expect((await owner.post('/rules', rule())).status).toBe(201);
+    await turn('rules.approval', true);
+    await ask({ scope: 'site', scopeId: A, value: { hours: 7 } });
+    await admin.publicHoliday.create({ data: { tenantId, name: 'Founding day', fromDate: new Date(day(5)), toDate: new Date(day(5)), labor: 'rule', staff: 'paid', expected: false } });
+    await admin.attendanceStatus.updateMany({ where: { tenantId, code: 'P' }, data: { name: 'At work' } });
+    const before = await what(), made = (await owner.post('/backups')).body.data;
+    await admin.ruleRequest.deleteMany({ where: { tenantId } }); await admin.rule.deleteMany({ where: { tenantId } });
+    await admin.attendanceStatus.deleteMany({ where: { tenantId } }); await admin.publicHoliday.deleteMany({ where: { tenantId } });
+    expect((await owner.post(`/backups/${made.name}/restore`)).status).toBe(200);
+    expect(await what()).toBe(before);
+  });
+
+  it('from before the rules existed gets the attendance statuses, and keeps what was chosen for site transfers', async () => {
+    const made = (await owner.post('/backups')).body.data;
+    const old = JSON.parse(gunzipSync(fs.readFileSync(path.join(process.env.BACKUP_DIR!, 'companies', tenantId, made.name))).toString());
+    for (const t of ['rules', 'rule_requests', 'attendance_statuses', 'public_holidays']) { delete old.tables[t]; delete old.columns[t]; }
+    old.columns.company_settings = ['tenant_id', 'key', 'value'];
+    old.tables.company_settings = [{ tenant_id: tenantId, key: 'transferApproval', value: 'never' }, { tenant_id: tenantId, key: 'transferOwnApproval', value: 'other' }, { tenant_id: tenantId, key: 'decimals', value: 0 }];
+    const r = await owner.upload('/backups/restore', gzipSync(JSON.stringify(old)));
+    expect(message(r)).toBeUndefined();
+    expect(await admin.attendanceStatus.count({ where: { tenantId } })).toBeGreaterThan(5);
+    expect((await active('transfer.approval')).map((x) => x.value)).toEqual([{ how: 'never' }]);
+    expect((await active('own.transfer')).map((x) => x.value)).toEqual([{ yes: false }]);
+    expect((await admin.companySetting.findMany({ where: { tenantId } })).map((x) => x.key)).toEqual(['decimals']);
   });
 });

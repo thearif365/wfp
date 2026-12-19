@@ -13,6 +13,8 @@ export function applyTheme(t: ThemeRow) {
   if (nav && /^#[0-9a-f]{6}$/i.test(nav)) { root.style.setProperty('--nav', nav); root.style.setProperty('--navText', textOn(nav) === '#ffffff' ? '#f3f5f2' : '#0d0d0d'); }
   else { root.style.removeProperty('--nav'); root.style.removeProperty('--navText'); }
   root.dataset.theme = t.key;
+  // The browser's own parts (calendar button, scroll bars, open lists) follow a dark theme.
+  root.style.colorScheme = textOn(t.tokens.surface) === '#ffffff' ? 'dark' : 'light';
   lastTheme = t;
   if (brandAccent && brandAccent.theme === t.key) {
     root.style.setProperty('--accent', brandAccent.color);

@@ -77,7 +77,7 @@ export const MODULES = [
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 2;
+export const BUILT_PHASE: number = 3;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];

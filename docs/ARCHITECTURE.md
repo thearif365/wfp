@@ -1,7 +1,7 @@
 # Architecture
 
 How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
-[PHASES.md](PHASES.md). Tables and rules marked P3 to P9 are the design for that phase and do not exist yet. A phase may refine
+[PHASES.md](PHASES.md). Tables and rules marked P4 to P9 are the design for that phase and do not exist yet. A phase may refine
 its part, and then updates this file.
 
 1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·
@@ -149,8 +149,10 @@ one history with two meanings would be easy to misread.
   save in progress is never disturbed.
 - **Backups:** a company backup file holds the rows. The content is copied beside it, to `BACKUP_DIR/companies/<company>/files`, once per
   file, and shared by all backups of that company. A restore copies back what is missing and reports what it cannot find.
+- **An older backup** is brought up to date after a restore (`bringUpToDate` in `backups.service.ts`): new tables get their starting entries,
+  and what a migration moved is moved again.
 
-### Rules (P3)
+### Rules
 
 | Table | Main fields |
 |---|---|
@@ -261,7 +263,7 @@ a week without a working day. What was already so before a change does not stop 
   until HR confirms them.
 - From P4 a status in use cannot be deleted. From P7 a holiday inside a finalized payroll period cannot be changed.
 
-**Snapshot.** Calculating payroll stores every rule value used, where it came from and the rule's id. Approving freezes it.
+**Snapshot (P7).** Calculating payroll stores every rule value used, where it came from and the rule's id. Approving freezes it.
 
 ## 5. Rule catalogue
 

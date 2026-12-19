@@ -5,6 +5,7 @@ import { toScreenSize } from '@wfp/shared';
 import { env, repoRoot } from '../../config/env';
 import { withContext, type DbCtx, type Tx } from '../../db/prisma';
 import { audit } from '../../services/audit';
+import { provisionCompany } from '../../services/company-setup';
 import { companyFiles, copyMissing, sweepFiles } from '../../services/files';
 import { badRequest, notFound } from '../../utils/errors';
 
@@ -275,6 +276,8 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
     rows += data.length;
   }
 
+  await bringUpToDate(tx, companyId, tables.some((t) => !f.columns[t.name]));
+
   // 4. Company profile from the file; status and modules stay as they are.
   const profile = Object.fromEntries(PROFILE.map((k) => [k, f.company[k] ?? (k === 'name' ? before.name : null)]));
   await tx.company.update({ where: { id: companyId }, data: profile });
@@ -285,6 +288,21 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
     after: { backupMadeAt: f.createdAt, kind: f.kind, rows, usersRestored, usersSwitchedOff, usersSkipped },
   });
   return { rows, usersRestored, usersSwitchedOff, usersSkipped };
+}
+
+/**
+ * A file from an earlier version holds what was true then. What a migration did to the company's rows since must be done to these too:
+ * ADD A STEP HERE WHEN A MIGRATION MOVES COMPANY DATA. Tables the file does not know get their starting entries.
+ */
+async function bringUpToDate(tx: Tx, tenantId: string, older: boolean) {
+  if (older) await provisionCompany(tx, tenantId);
+  // Migration 20261219195858_rule_approval: two settings on site transfers became rules.
+  const old = new Map((await tx.companySetting.findMany({ where: { tenantId, key: { in: ['transferApproval', 'transferOwnApproval'] } } })).map((s) => [s.key, s.value]));
+  if (!old.size) return;
+  const how = old.get('transferApproval'), row = { tenantId, fromDate: new Date(Date.now() - 86_400_000), status: 'active', reason: 'Moved from the company settings', createdBy: 'System', createdById: '00000000-0000-0000-0000-000000000000' };
+  if (how === 'project' || how === 'never') await tx.rule.create({ data: { ...row, key: 'transfer.approval', value: { how }, before: { how: 'always' } } });
+  if (old.get('transferOwnApproval') === 'other') await tx.rule.create({ data: { ...row, key: 'own.transfer', value: { yes: false }, before: { yes: true } } });
+  await tx.companySetting.deleteMany({ where: { tenantId, key: { in: [...old.keys()] } } });
 }
 
 /** Safety copy first, then the restore in one long transaction. */

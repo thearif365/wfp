@@ -8,6 +8,9 @@ describe('themes', () => {
     applyTheme(dark);
     expect(document.documentElement.style.getPropertyValue('--bg')).toBe(dark.tokens.bg);
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    applyTheme(DEFAULT_THEMES.find((t) => t.key === 'light')!);
+    expect(document.documentElement.style.colorScheme).toBe('light');
   });
 
   it('sets the menu colour only when the theme has one', () => {

@@ -29,6 +29,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
   `tests/site-limits.test.ts` walks every route: a new route fails it until it is listed there with a request aimed at a hidden site.
 - **No policy in code.** Leave days, divisors, overtime, periods, hours, weekly holidays, approvals and locks are rules with
   from/to dates, read through the rules engine. Order: employee, site, project, category, company. Every option is built and tested.
+  Every change goes through `changeRules` (`modules/rules/requests.service.ts`), which keeps it waiting when the company wants approval.
 - **Own approval**: HR may approve its own tasks by default; a rule per approval type switches that off.
 - **Finalized payroll never changes.** It keeps its own copy of rates, attendance and rules. Corrections are adjustments or a reversal.
 - **Attendance belongs to the site of that date.** A transfer never rewrites history. One record per employee and date.
@@ -58,7 +59,8 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
    Never `migrate dev`; never edit an applied migration.
 3. New company table: add it to the RLS array in `001_rls.sql`.
 4. Test database: `pnpm --filter @wfp/backend db:deploy:test`, then `node scripts/apply-policies.mjs --env=.env.test`.
-5. Dev database only at the end of a phase: `pnpm db:deploy`, `pnpm db:policies`, `pnpm db:seed`.
+5. The migration moves or rewrites company rows? Do the same in `bringUpToDate` (`backups.service.ts`), so an older backup can still be restored.
+6. Dev database only at the end of a phase: `pnpm db:deploy`, `pnpm db:policies`, `pnpm db:seed`.
 
 ## Commands
 
