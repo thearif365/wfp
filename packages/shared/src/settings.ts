@@ -87,6 +87,8 @@ export const SETTINGS: SettingDef[] = [
   { key: 'cnicRequired', label: 'Who must have a CNIC number on record?', type: 'select', scope: 'company', group: 'rules', section: 'Employees', default: 'everyone',
     options: [{ value: 'everyone', label: 'Everyone' }, { value: 'staff', label: 'Staff only' }, { value: 'nobody', label: 'Nobody: it may be left empty' }],
     help: 'A CNIC that is typed in is always checked, and cannot belong to two people who are working.' },
+  { key: 'documentWarnDays', label: 'Warn how many days before a document expires?', type: 'number', scope: 'company', group: 'rules', section: 'Employees', default: 30, min: 0, max: 365,
+    help: 'For documents with a "Valid until" date, such as a CNIC. 0 = only when it has expired.' },
 
 ];
 

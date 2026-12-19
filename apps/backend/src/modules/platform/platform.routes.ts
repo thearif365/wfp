@@ -13,6 +13,7 @@ import { rawBackup } from '../backups/backups.routes';
 import { audit } from '../../services/audit';
 import { badRequest } from '../../utils/errors';
 import { saveLogo } from '../../services/brand';
+import { removeCompanyFiles } from '../../services/files';
 
 /** Platform owner only: companies, platform defaults, themes. */
 export const platformRouter = Router();
@@ -48,6 +49,7 @@ platformRouter.put('/companies/:id', h(async (req, res) => {
 }));
 platformRouter.delete('/companies/:id', h(async (req, res) => {
   await inCtx(req, (tx) => svc.deleteCompany(tx, req.ctx!, req.params.id));
+  await removeCompanyFiles(req.params.id);
   res.json({ data: { ok: true } });
 }));
 platformRouter.put('/companies/:id/owner-password', h(async (req, res) => {

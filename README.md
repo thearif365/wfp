@@ -44,7 +44,8 @@ The platform owner's **Backups** page makes the copies (`.dump` files in `backup
    & "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" --clean --if-exists --no-owner --single-transaction -h localhost -U wfp_migrator -d wfp backups\database\<file>.dump
    ```
 
-3. Run `pnpm db:deploy` and `pnpm db:policies`, then start the program. Never skip the policies: they also protect the audit log again.
+3. Photos and documents: copy each `backups\companies\<company>\files` folder to `files\<company>` (or to `FILES_DIR`, if it is set in `.env`).
+4. Run `pnpm db:deploy` and `pnpm db:policies`, then start the program. Never skip the policies: they also protect the audit log again.
 
 Keep `.env` safe as well, outside the database copy: without the same `JWT_SECRET`, phone codes stop working. One company's data is
 restored inside the program, on its **Backups** page.

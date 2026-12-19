@@ -5,12 +5,15 @@ import { toScreenSize } from '@wfp/shared';
 import { env, repoRoot } from '../../config/env';
 import { withContext, type DbCtx, type Tx } from '../../db/prisma';
 import { audit } from '../../services/audit';
+import { companyFiles, copyMissing, sweepFiles } from '../../services/files';
 import { badRequest, notFound } from '../../utils/errors';
 
 /**
  * Company backups (Phase 9). One file per company: every row of every company table as JSON, gzipped.
  * Read and written as the application role inside the company's context, so row-level security
  * still guards both directions: a file can only ever touch the company it belongs to.
+ * Photos and documents are not in it: their content is copied beside it, to companies/<id>/files, where every backup of the
+ * company shares it (a file never changes, so each is copied once). A restore brings back what is missing from there.
  * Audit logs are never in a file and never replaced (they are append-only).
  */
 
@@ -152,6 +155,10 @@ export async function exportCompany(tx: Tx, companyId: string, kind: BackupKind)
   return out;
 }
 
+/** Where backups keep the content of photos and documents. */
+export const backupFiles = (companyId: string) => path.join(companyDir(companyId), 'files');
+const hashesIn = (b: BackupFile) => (b.tables.employee_files ?? []).map((r) => String(r.sha256));
+
 const encode = (b: BackupFile) => gzipSync(Buffer.from(JSON.stringify(b), 'utf8'));
 
 /** Makes a backup file for one company and saves it. ctx acts inside the company (owner, or platform owner/scheduler). */
@@ -165,7 +172,9 @@ export async function writeBackup(ctx: DbCtx, companyId: string, kind: BackupKin
   await fs.writeFile(tmp, encode(file));
   await fs.rename(tmp, path.join(dir, name));
   const tables = Object.values(file.tables).reduce((n, r) => n + r.length, 0);
-  return { name, rows: tables, createdAt: file.createdAt };
+  const filesMissing = await copyMissing(companyFiles(companyId), backupFiles(companyId), hashesIn(file));
+  if (kind === 'auto') await sweepFiles(companyId, new Set(hashesIn(file)));
+  return { name, rows: tables, createdAt: file.createdAt, filesMissing };
 }
 
 // ---------- restore ----------
@@ -191,14 +200,14 @@ export function decodeBackup(bytes: Buffer, maxUnpacked = MAX_UNPACKED): BackupF
   return f;
 }
 
-export interface RestoreResult { rows: number; usersRestored: number; usersSwitchedOff: number; usersSkipped: string[]; safetyCopy: string | null }
+export interface RestoreResult { rows: number; usersRestored: number; usersSwitchedOff: number; usersSkipped: string[]; safetyCopy: string | null; /** Photos and documents whose content is neither here nor in the backups. */ filesMissing: number }
 
 /**
  * Replaces the company's data with the file's. Runs inside one transaction: it all happens or nothing does.
  * The person restoring keeps their own account and stays signed in; everyone else is signed out.
  * Users in the file come back as they were (password, role, on/off); users added since are switched off.
  */
-export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: BackupFile): Promise<Omit<RestoreResult, 'safetyCopy'>> {
+export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: BackupFile): Promise<Omit<RestoreResult, 'safetyCopy' | 'filesMissing'>> {
   if (f.company.id !== companyId) throw badRequest(`This backup belongs to another company (${f.company.code}). Pick a backup of this company.`);
   const tables = await companyTables(tx);
   const known = new Map(tables.map((t) => [t.name, t]));
@@ -284,5 +293,6 @@ export async function restoreFromBytes(ctx: DbCtx, companyId: string, bytes: Buf
   if (f.company.id !== companyId) throw badRequest(`This backup belongs to another company (${f.company.code}). Pick a backup of this company.`);
   const safety = await writeBackup(ctx, companyId, 'safety');
   const r = await withContext({ ...ctx, tenantId: companyId }, (tx) => restoreCompany(tx, ctx, companyId, f), { timeout: 600_000 });
-  return { ...r, safetyCopy: safety.name };
+  const filesMissing = await copyMissing(backupFiles(companyId), companyFiles(companyId), hashesIn(f));
+  return { ...r, safetyCopy: safety.name, filesMissing };
 }

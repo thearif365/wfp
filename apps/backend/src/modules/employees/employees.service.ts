@@ -1,4 +1,4 @@
-import { Prisma, type Assignment, type Employee, type EmployeePay, type ListItem, type Site } from '@prisma/client';
+import { Prisma, type Assignment, type Employee, type EmployeeFile, type EmployeePay, type ListItem, type Site } from '@prisma/client';
 import {
   addDays, can, CATEGORY_LABELS, cnicDigits, employeeNumber, employeeStatus, hasRight, isIsoDate, PAY_LABELS, todayIn,
   type AccessInfo, type EmployeeCategory, type ExtraPermission, type ModuleKey, type PermissionAction,
@@ -15,13 +15,14 @@ import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/er
  *  - A person belongs to the site they are at today (who left: the last one; who joins later: the first one). Every right is
  *    checked at that site, also when the site is switched off, so nobody disappears from HR.
  *  - Pay and bank details are sent only with the right "See wages" at that site. Hidden means not sent.
+ *  - Documents are listed only with the right "See documents" (documents.service.ts).
  *  - Earlier sites the reader may not see are named "Another site".
  */
 const MOD: ModuleKey = 'employees';
 export const PAGE_SIZE = 50;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const isoOrNull = (d: Date | null) => (d ? iso(d) : null);
-const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
+export const toDate = (s: string) => new Date(`${s}T00:00:00Z`);
 
 async function context(tx: Tx, ctx: AuthCtx) {
   const access = await loadAccess(tx, ctx, { switchedOff: true });
@@ -40,7 +41,7 @@ function needRight(a: AccessInfo, key: ExtraPermission, siteId: string, message:
 function needBackdate(c: Context, date: string, siteId: string) {
   if (date < c.today) needRight(c.access, 'entry.backdate', siteId, 'You cannot enter a date before today. Ask your administrator to give you Back-dating.');
 }
-function checkDate(date: string, what: string) {
+export function checkDate(date: string, what: string) {
   if (!isIsoDate(date) || date < '1950-01-01' || date > '2100-12-31') throw badRequest(`Pick a valid date for ${what}.`);
 }
 
@@ -68,6 +69,9 @@ const RELATIONS = { designation: true, department: true, paymentMethod: true, as
 type Full = Employee & {
   designation: ListItem; department: ListItem | null; paymentMethod: ListItem | null; pay: EmployeePay[]; assignments: (Assignment & { site: Site })[];
 };
+/** One person with everything on the profile; lists leave the files out. */
+const WITH_FILES = { ...RELATIONS, files: { include: { type: true }, orderBy: { createdAt: 'desc' } } } as const;
+type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[] };
 const entry = (l: ListItem | null) => (l ? { id: l.id, name: l.name } : null);
 const byDate = (pay: EmployeePay[]) => [...pay].sort((a, b) => b.fromDate.getTime() - a.fromDate.getTime());
 /** The pay in force on a day; before the first row, the first row. */
@@ -139,10 +143,10 @@ export async function employeeSites(tx: Tx, ctx: AuthCtx) {
 }
 
 /** Finds the record, or says "not found" when it belongs to a site this person cannot see. */
-async function employeeFor(tx: Tx, ctx: AuthCtx, id: string, action: PermissionAction) {
+export async function employeeFor(tx: Tx, ctx: AuthCtx, id: string, action: PermissionAction) {
   const c = await context(tx, ctx);
   assertCan(c.access, MOD, action);
-  const e = await tx.employee.findUnique({ where: { id }, include: RELATIONS });
+  const e = await tx.employee.findUnique({ where: { id }, include: WITH_FILES });
   const siteId = e && homeOf(e.assignments, c.today).siteId;
   if (!e || !siteId || !maySee(c.access, siteId)) throw notFound('Employee');
   assertCan(c.access, MOD, action, siteId);
@@ -150,7 +154,7 @@ async function employeeFor(tx: Tx, ctx: AuthCtx, id: string, action: PermissionA
 }
 
 /** Everything on the profile. */
-function profile(e: Full, c: Context) {
+function profile(e: Person, c: Context) {
   const line = row(e, c);
   const at = line.site.id;
   const sites = [...e.assignments].sort((a, b) => b.fromDate.getTime() - a.fromDate.getTime());
@@ -158,6 +162,12 @@ function profile(e: Full, c: Context) {
     ...line,
     sites: sites.map((a) => ({ id: a.id, site: maySee(c.access, a.siteId) ? a.site.name : 'Another site', fromDate: iso(a.fromDate), toDate: isoOrNull(a.toDate) })),
     ...(line.seesPay ? { payHistory: byDate(e.pay).map(payRow) } : {}),
+    photo: e.files.find((f) => f.kind === 'photo')?.id ?? null,
+    ...(hasRight(c.access, 'documents.view', at) ? {
+      documents: e.files.filter((f) => f.kind === 'document').map((f) => ({
+        id: f.id, type: entry(f.type)!, name: f.name, mime: f.mime, size: f.size, validUntil: isoOrNull(f.validUntil), note: f.note, addedBy: f.addedBy, addedAt: f.createdAt.toISOString(),
+      })),
+    } : {}),
     mayChange: can(c.access, MOD, 'change', at),
     mayDelete: can(c.access, MOD, 'delete', at) && !usage(e).length,
     maySetPay: line.seesPay && hasRight(c.access, 'wages.change', at),
@@ -168,7 +178,7 @@ export async function getEmployee(tx: Tx, ctx: AuthCtx, id: string) {
   const { e, c } = await employeeFor(tx, ctx, id, 'view');
   return profile(e, c);
 }
-const again = async (tx: Tx, c: Context, id: string) => profile(await tx.employee.findUniqueOrThrow({ where: { id }, include: RELATIONS }), c);
+export const again = async (tx: Tx, c: Context, id: string) => profile(await tx.employee.findUniqueOrThrow({ where: { id }, include: WITH_FILES }), c);
 
 // ---- Employee numbers ----
 
@@ -211,7 +221,7 @@ export interface EmployeeInput {
 }
 export interface NewEmployee extends EmployeeInput { category: EmployeeCategory; siteId: string; pay?: number | null }
 
-async function pickFromList(tx: Tx, kind: string, id: string | null | undefined, current: string | null | undefined, what: string, fits: (l: ListItem) => boolean = () => true) {
+export async function pickFromList(tx: Tx, kind: string, id: string | null | undefined, current: string | null | undefined, what: string, fits: (l: ListItem) => boolean = () => true) {
   if (!id) return null;
   const l = await tx.listItem.findUnique({ where: { id } });
   if (!l || l.kind !== kind || ((!l.isActive || !fits(l)) && l.id !== current)) throw badRequest(`Pick a ${what} from the list.`);

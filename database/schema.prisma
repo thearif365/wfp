@@ -246,6 +246,7 @@ model ListItem {
   designationOf   Employee[] @relation("designation")
   departmentOf    Employee[] @relation("department")
   paymentMethodOf Employee[] @relation("paymentMethod")
+  documentTypeOf  EmployeeFile[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, kind, code])
@@ -290,6 +291,7 @@ model Employee {
   paymentMethod ListItem?     @relation("paymentMethod", fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   pay           EmployeePay[]
   assignments   Assignment[]
+  files         EmployeeFile[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -333,6 +335,32 @@ model Assignment {
   @@index([tenantId, employeeId, fromDate])
   @@index([tenantId, siteId])
   @@map("assignments")
+}
+
+/// Photo and documents of an employee. The content is a file on disk named by its checksum (services/files.ts).
+model EmployeeFile {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  /// photo (one at most) | document
+  kind       String
+  /// From the list "Employee document types"; null for the photo.
+  typeId     String?   @map("type_id") @db.Uuid
+  name       String
+  mime       String
+  size       Int
+  sha256     String
+  /// Last day the document counts, such as the expiry date of a CNIC.
+  validUntil DateTime? @map("valid_until") @db.Date
+  note       String?
+  addedBy    String    @map("added_by")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  type     ListItem? @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, employeeId])
+  @@map("employee_files")
 }
 
 /// Number series of a company with their numbering format (data, editable on screen).

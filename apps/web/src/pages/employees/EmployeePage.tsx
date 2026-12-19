@@ -9,7 +9,9 @@ import { api, del, get, post } from '@/lib/api';
 import { confirmDelete } from '@/lib/confirm';
 import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type Employee } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
+import { Documents } from './Documents';
 import { EmployeeForm } from './EmployeeForm';
+import { Photo, PhotoButtons } from './Photo';
 
 type Box = { kind: 'pay'; fromDate: string; amount: string; reason: string } | { kind: 'leave'; lastDay: string; reason: string } | { kind: 'back'; fromDate: string; siteId: string };
 
@@ -50,24 +52,28 @@ export function EmployeePage() {
   return (
     <div className="report-page person">
       <Link to={list} className="back-link no-print"><Icon name="ArrowLeft" size={16} />{CATEGORY_LABELS[e.category]}</Link>
-      <PageHeader title={e.name} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name} <Badge tone={status.tone}>{status.text}</Badge></>} actions={
+      <div className="person-head">
+        {e.photo && <Photo id={e.id} photo={e.photo} name={e.name} />}
+        <PageHeader title={e.name} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name} <Badge tone={status.tone}>{status.text}</Badge></>} actions={
         <>
           <ExportButtons name={`${e.number} ${e.name}`} />
           {e.mayChange && !e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'leave', lastDay: fmt.today(), reason: '' })}>Left work</button>}
           {e.mayChange && e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'back', fromDate: fmt.today(), siteId: openTo.find((s) => s.id === e.site.id)?.id ?? openTo[0]?.id ?? '' })}>Came back</button>}
           {e.mayChange && <button type="button" className="btn primary" onClick={() => setEditing(true)}><Icon name="Pencil" size={16} />Edit</button>}
         </>
-      } />
+        } />
+      </div>
       <PrintHead title={`${e.name} (${e.number})`} details={[CATEGORY_LABELS[e.category], e.site.name, status.text]} />
       <ErrorText error={removePay.error ?? remove.error} />
 
       <div className="person-grid">
         <section>
-          <div className="section-row"><h2>Details</h2></div>
+          <div className="section-row"><h2>Details</h2>{e.mayChange && <PhotoButtons employee={e} />}</div>
           {facts([
             ["Father's name", e.fatherName], ['CNIC', formatCnic(e.cnic)], ['Mobile', e.phone], ['Address', e.address], ['Designation', e.designation.name], ['Department', e.department?.name],
             ['Joined', fmt.date(e.joiningDate)], ...(e.leavingDate ? [['Last day', fmt.date(e.leavingDate)], ['Reason for leaving', e.leavingReason]] as [string, ReactNode][] : []), ...(e.notes ? [['Notes', e.notes]] as [string, ReactNode][] : []),
           ])}
+          {e.documents && <Documents employee={e} documents={e.documents} />}
         </section>
         <div>
           {e.seesPay && (

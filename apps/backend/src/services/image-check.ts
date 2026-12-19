@@ -12,11 +12,14 @@ function looksLike(type: string, b: Buffer) {
   return b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
 }
 
+/** What kind of picture the bytes are; null = none we know. */
+export const pictureType = (b: Buffer) => (['png', 'jpeg', 'webp'] as const).find((t) => looksLike(t, b)) ?? null;
+
 export function imageProblem(dataUrl: string, maxBytes: number): ImageProblem {
   const m = DATA_URL.exec(dataUrl);
   if (!m) return 'type';
   if (Math.floor((m[2].length * 3) / 4) > maxBytes) return 'size';
   // Any real PNG, JPEG or WebP is fine, whatever it is called (a PNG saved as ".jpg" still shows the same).
   const bytes = Buffer.from(m[2], 'base64');
-  return ['png', 'jpeg', 'webp'].some((t) => looksLike(t, bytes)) ? null : 'type';
+  return pictureType(bytes) ? null : 'type';
 }

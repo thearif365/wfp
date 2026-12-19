@@ -1,9 +1,12 @@
-import { EMPLOYEE_CATEGORIES } from '@wfp/shared';
-import { Router } from 'express';
+import { DOCUMENT_MAX_MB, EMPLOYEE_CATEGORIES } from '@wfp/shared';
+import express, { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
+import { readStored } from '../../services/files';
+import { badRequest } from '../../utils/errors';
 import { h, inCtx } from '../../utils/http';
 import { date, num, optUuid, uuid } from '../../utils/schemas';
+import * as docs from './documents.service';
 import * as svc from './employees.service';
 
 /** Labor and staff. The service checks the "employees" right, and the wage rights, at the person's own site. */
@@ -69,4 +72,45 @@ employeesRouter.post('/employees/:id/leave', h(async (req, res) => {
 employeesRouter.post('/employees/:id/come-back', h(async (req, res) => {
   const body = z.object({ fromDate: date, siteId: uuid('Pick a site') }).parse(req.body);
   res.json({ data: await inCtx(req, (tx) => svc.comeBack(tx, req.ctx!, req.params.id, body)) });
+}));
+
+// ---- Photo and documents: the file is the raw request body, the details are in the address ----
+
+const rawFile = express.raw({ type: () => true, limit: `${DOCUMENT_MAX_MB}mb` });
+function bytesOf(req: Request): Buffer {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) throw badRequest('Pick a file.');
+  return req.body;
+}
+/** Sends a stored file. The browser must not run anything in it, guess another type, or keep it in a shared cache. */
+async function sendStored(req: Request, res: Response, f: { sha256: string; mime: string; name: string }) {
+  const bytes = await readStored(req.ctx!.tenantId!, f.sha256);
+  res.setHeader('Content-Type', f.mime);
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()]/g, escape)}`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.send(bytes);
+}
+employeesRouter.get('/employees/:id/photo', h(async (req, res) => sendStored(req, res, await inCtx(req, (tx) => docs.photoFile(tx, req.ctx!, req.params.id)))));
+employeesRouter.put('/employees/:id/photo', rawFile, h(async (req, res) => {
+  const bytes = bytesOf(req);
+  res.json({ data: await inCtx(req, (tx) => docs.savePhoto(tx, req.ctx!, req.params.id, bytes)) });
+}));
+employeesRouter.delete('/employees/:id/photo', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => docs.savePhoto(tx, req.ctx!, req.params.id, null)) });
+}));
+
+const about = z.object({ typeId: uuid('Pick a document type'), validUntil: z.literal('').transform(() => null).or(date.optional().nullable()), note: text(250) });
+employeesRouter.post('/employees/:id/documents', rawFile, h(async (req, res) => {
+  const details = about.extend({ name: z.string().max(300).default('') }).parse(req.query);
+  const bytes = bytesOf(req);
+  res.status(201).json({ data: await inCtx(req, (tx) => docs.addDocument(tx, req.ctx!, req.params.id, details, bytes)) });
+}));
+employeesRouter.get('/employees/:id/documents/:docId/file', h(async (req, res) =>
+  sendStored(req, res, await inCtx(req, (tx) => docs.documentFile(tx, req.ctx!, req.params.id, req.params.docId)))));
+employeesRouter.put('/employees/:id/documents/:docId', h(async (req, res) => {
+  const body = about.parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => docs.updateDocument(tx, req.ctx!, req.params.id, req.params.docId, body)) });
+}));
+employeesRouter.delete('/employees/:id/documents/:docId', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => docs.removeDocument(tx, req.ctx!, req.params.id, req.params.docId)) });
 }));

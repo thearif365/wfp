@@ -53,21 +53,26 @@ export const post = <T>(path: string, json: unknown) => api<{ data: T }>(path, {
 export const put = <T>(path: string, json: unknown) => api<{ data: T }>(path, { method: 'PUT', json }).then((r) => r.data);
 export const del = (path: string) => api<{ data: unknown }>(path, { method: 'DELETE' });
 
-/** Downloads a file the API sends (with the sign-in token) and saves it under `name`. */
-export async function downloadFile(path: string, name: string) {
+/** A file the API sends, read with the sign-in token. */
+export async function getBlob(path: string): Promise<Blob> {
   const token = getToken();
   const res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body?.error?.code ?? 'error', body?.error?.message ?? 'The file could not be downloaded.');
   }
-  const url = URL.createObjectURL(await res.blob());
+  return res.blob();
+}
+
+/** Downloads a file the API sends and saves it under `name`. */
+export async function downloadFile(path: string, name: string) {
+  const url = URL.createObjectURL(await getBlob(path));
   const a = document.createElement('a');
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Sends a file as the raw request body (used by restore from a backup file). */
-export const uploadFile = <T>(path: string, file: Blob) =>
-  api<{ data: T }>(path, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } }).then((r) => r.data);
+/** Sends a file as the raw request body (restore from a backup, photos, documents). */
+export const uploadFile = <T>(path: string, file: Blob, method: 'POST' | 'PUT' = 'POST') =>
+  api<{ data: T }>(path, { method, body: file, headers: { 'Content-Type': 'application/octet-stream' } }).then((r) => r.data);

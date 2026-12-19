@@ -12,6 +12,7 @@ import { PrismaClient } from '@prisma/client';
 import { DEFAULT_THEMES, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions } from '@wfp/shared';
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { provisionCompany } from '../services/company-setup';
+import { saveFile } from '../services/files';
 
 const db = new PrismaClient(); // uses DATABASE_URL_ADMIN from schema.prisma
 
@@ -149,6 +150,7 @@ async function demo() {
     await db.user.updateMany({ where: { tenantId, loginId: { in: ['demo.hr', 'demo.officer', 'demo.manager'] } }, data: { newSites: true } });
   }
   await demoEmployees(tenantId, sites);
+  await demoDocuments(tenantId);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -202,6 +204,38 @@ async function demoEmployees(tenantId: string, sites: Record<string, string>) {
         ] },
       } });
     }
+  }
+}
+
+/** A one-page PDF that says what it is. */
+function demoPdf(lines: string[]) {
+  const text = `BT /F1 20 Tf 60 760 Td 30 TL ${lines.map((l) => `(${l.replace(/[\\()]/g, '')}) Tj T*`).join(' ')} ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const at = objects.map((o, i) => { const start = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return start; });
+  const table = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`;
+  return Buffer.from(`${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`, 'latin1');
+}
+
+/** Made-up papers: one that has run out, one that soon will, one without a date. Only while there are none. */
+async function demoDocuments(tenantId: string) {
+  if (await db.employeeFile.count({ where: { tenantId } })) return;
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  for (const [number, code, validUntil, note] of [
+    ['L-0001', 'CNIC', inDays(-12), null], ['L-0002', 'CNIC', inDays(20), null], ['S-0001', 'APPOINTMENT', null, 'Signed copy'],
+  ] as const) {
+    const e = await db.employee.findFirst({ where: { tenantId, number, name: { endsWith: ' Demo' } } });
+    const type = await db.listItem.findFirst({ where: { tenantId, kind: 'document_type', code } });
+    if (!e || !type) continue;
+    const stored = await saveFile(tenantId, demoPdf(['DEMO DOCUMENT', type.name, `${e.name}, ${e.number}`, 'Made up. Not a real paper.']));
+    await db.employeeFile.create({ data: {
+      ...stored, tenantId, employeeId: e.id, kind: 'document', typeId: type.id, name: `${number} ${type.name}.pdf`, mime: 'application/pdf', validUntil: validUntil ? new Date(validUntil) : null, note, addedBy: 'Demo HR Manager',
+    } });
   }
 }
 

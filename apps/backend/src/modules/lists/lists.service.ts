@@ -70,6 +70,7 @@ async function usage(tx: Tx, kind: string, id: string): Promise<number> {
     case 'designation': return tx.employee.count({ where: { designationId: id } });
     case 'department': return tx.employee.count({ where: { departmentId: id } });
     case 'payment_method': return tx.employee.count({ where: { paymentMethodId: id } });
+    case 'document_type': return tx.employeeFile.count({ where: { typeId: id } });
     default: return 0;
   }
 }

@@ -23,7 +23,12 @@ export function formatDate(iso: string | null | undefined, format = 'DD/MM/YYYY'
     .replace('DD', d);
 }
 
-export const isIsoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+/** A real calendar day: JavaScript alone reads 31 February as 3 March. */
+export function isIsoDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
 
 /** First day of the month of an ISO date. */
 export const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;

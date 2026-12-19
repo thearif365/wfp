@@ -28,6 +28,7 @@ export const EXTRA_RIGHTS = [
   { key: 'entry.backdate', name: 'Back-dating', about: 'Enter or change records dated before today', icon: 'History' },
   { key: 'wages.view', name: 'See wages', about: 'See daily wages and salaries', icon: 'Banknote', module: 'employees' },
   { key: 'wages.change', name: 'Change wages', about: 'Set and revise daily wages and salaries', icon: 'Banknote', module: 'employees' },
+  { key: 'documents.view', name: 'See documents', about: 'See employee documents, such as CNIC copies. Adding them also needs Change in Employees', icon: 'Folder', module: 'employees' },
   { key: 'transfer.approve', name: 'Approve transfers', about: 'Approve moving an employee to another site', icon: 'ArrowRightLeft', module: 'employees' },
   { key: 'attendance.approve', name: 'Approve attendance', about: 'Approve corrections and overtime, and reopen a locked day', icon: 'CalendarCheck', module: 'attendance' },
   { key: 'leave.approve', name: 'Approve leave', about: 'Approve or refuse leave requests', icon: 'CalendarOff', module: 'leave' },
@@ -81,12 +82,12 @@ export const ROLE_TEMPLATES = [
   {
     key: 'hr-manager', name: 'HR Manager', about: 'Employees, attendance, leave and payroll, with every approval and the HR rules.',
     levels: { projects: 'change', employees: 'delete', attendance: 'delete', leave: 'delete', medical: 'delete', payroll: 'delete', reports: 'view' },
-    rights: ['entry.backdate', 'wages.view', 'wages.change', 'transfer.approve', 'attendance.approve', 'leave.approve', 'medical.approve', 'payroll.approve', 'payroll.pay', 'rules.change'],
+    rights: ['entry.backdate', 'wages.view', 'wages.change', 'documents.view', 'transfer.approve', 'attendance.approve', 'leave.approve', 'medical.approve', 'payroll.approve', 'payroll.pay', 'rules.change'],
   },
   {
     key: 'hr-officer', name: 'HR Officer', about: 'Day-to-day HR work: employees, corrections, leave, and preparing payroll. Does not approve payroll or change rules.',
     levels: { projects: 'view', employees: 'change', attendance: 'change', leave: 'change', medical: 'change', payroll: 'change', reports: 'view' },
-    rights: ['entry.backdate', 'wages.view', 'attendance.approve', 'leave.approve', 'medical.approve'],
+    rights: ['entry.backdate', 'wages.view', 'documents.view', 'attendance.approve', 'leave.approve', 'medical.approve'],
   },
   {
     key: 'timekeeper', name: 'Timekeeper', about: 'Daily attendance and medical leave notices for their own sites. Does not see wages; cannot approve anything.',

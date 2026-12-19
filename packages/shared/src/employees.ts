@@ -1,3 +1,5 @@
+import { addDays } from './dates';
+
 /** Labor is paid a daily wage, staff a monthly salary. A person keeps one category per record. */
 export const EMPLOYEE_CATEGORIES = ['labor', 'staff'] as const;
 export type EmployeeCategory = (typeof EMPLOYEE_CATEGORIES)[number];
@@ -27,3 +29,13 @@ export function typeCnic(s: string) {
 
 /** The number an employee gets, e.g. employeeNumber('L', 7, 4) = "L-0007". */
 export const employeeNumber = (prefix: string, seq: number, digits: number) => `${prefix ? `${prefix}-` : ''}${String(seq).padStart(digits, '0')}`;
+
+/** Largest document, and largest photo after the browser has made it small. */
+export const DOCUMENT_MAX_MB = 10;
+export const PHOTO_MAX_KB = 500;
+/** A document with a "Valid until" date: that day still counts. Null = fine, or no date. */
+export function documentWarning(validUntil: string | null, today: string, warnDays: number): 'expired' | 'soon' | null {
+  if (!validUntil) return null;
+  if (validUntil < today) return 'expired';
+  return warnDays > 0 && validUntil <= addDays(today, warnDays) ? 'soon' : null;
+}

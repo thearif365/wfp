@@ -45,6 +45,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 - **Codes**: every box for a new code is `CodeInput` with a suggestion from `lib/codes.ts` (Tab fills it); put the name before the code.
 - **Screens**: shared parts from `components/ui.tsx`; colours only from theme variables; every module has an icon, a menu group and a
   search provider; pages open `?open=<id>`. Timekeeper screens: few, big buttons, phone first, English and Urdu (right to left).
+- **Files** (photos, documents) go through `services/files.ts`; a route sends one only after checking the rights to its owner's record.
 - **CSV and Excel** cells are escaped against formula injection.
 - **Text for users** is plain English, short, says what to do next. Never hard-code the product name in UI.
 - `BUILT_PHASE` in `packages/shared/src/modules.ts`: raise it when a phase is done, so its menu items lose their "P2"-style note.

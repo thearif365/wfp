@@ -83,6 +83,17 @@ export const openapi = {
     '/api/v1/employees/{id}/pay/{payId}': { delete: { ...secured, summary: 'Remove a wage entered by mistake (wages.change)', responses: ok('employee') } },
     '/api/v1/employees/{id}/leave': { post: { ...secured, summary: 'Record the last day of work (employees.change)', responses: ok('employee') } },
     '/api/v1/employees/{id}/come-back': { post: { ...secured, summary: 'Works again from a date, at a site', responses: ok('employee') } },
+    '/api/v1/employees/{id}/photo': {
+      get: { ...secured, summary: 'The photo, as a picture', responses: { 200: { description: 'picture' }, 404: { description: 'none' } } },
+      put: { ...secured, summary: 'Set the photo (employees.change). The picture is the raw request body: JPG, PNG or WebP', responses: ok('employee') },
+      delete: { ...secured, summary: 'Remove the photo (employees.change)', responses: ok('employee') },
+    },
+    '/api/v1/employees/{id}/documents': { post: { ...secured, summary: 'Add a document (documents.view and employees.change). The file is the raw request body: PDF, JPG, PNG or WebP. ?typeId= &name= &validUntil= &note=', responses: { 201: { description: 'employee' }, 409: { description: 'the same file is already there' } } } },
+    '/api/v1/employees/{id}/documents/{docId}': {
+      put: { ...secured, summary: 'Change type, valid until and note', responses: ok('employee') },
+      delete: { ...secured, summary: 'Remove a document', responses: ok('employee') },
+    },
+    '/api/v1/employees/{id}/documents/{docId}/file': { get: { ...secured, summary: 'The document itself (documents.view)', responses: { 200: { description: 'file' } } } },
     '/api/v1/sites/{id}/people/{personId}/rights': { post: { ...secured, summary: 'Super Administrator: give the timekeeper of a site the Timekeeper rights there', responses: ok('ok') } },
     '/api/v1/users': {
       get: { ...secured, summary: 'Super Administrator: users with site access (?q= search)', responses: ok('users') },

@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -35,7 +35,7 @@ const NO_SITE: Record<string, string> = {
   'get /employees/next-number': 'one number series for the whole company',
   'get /sites/people-options': 'names of the company\'s users, to choose from',
 };
-interface Probe { path: () => string; body?: () => object; status: number }
+interface Probe { path: () => string; body?: () => object | Buffer; status: number }
 const project = () => ({ code: 'P9', name: 'Taken over', statusId: w.status });
 const site = (projectId: string) => ({ code: 'S9', name: 'Taken over', projectId, people: [] });
 const worker = (siteId?: string, cnic = '3520255555551') => ({ category: 'labor', name: 'Taken over', designationId: w.mason, joiningDate: '2026-01-01', cnic, siteId });
@@ -71,14 +71,25 @@ const SITE: Record<string, Probe[]> = {
     { path: () => `/employees/${w.worker}/come-back`, body: () => ({ fromDate: '2026-06-01', siteId: w.mine }), status: 404 },
     { path: () => `/employees/${w.moved}/come-back`, body: () => ({ fromDate: '2026-12-01', siteId: w.hidden }), status: 400 },
   ],
+  'get /employees/:id/photo': [{ path: () => `/employees/${w.worker}/photo`, status: 404 }],
+  'put /employees/:id/photo': [{ path: () => `/employees/${w.worker}/photo`, body: () => Buffer.from('x'), status: 404 }],
+  'delete /employees/:id/photo': [{ path: () => `/employees/${w.worker}/photo`, status: 404 }],
+  'post /employees/:id/documents': [{ path: () => `/employees/${w.worker}/documents?typeId=${w.docType}`, body: () => Buffer.from('x'), status: 404 }],
+  'get /employees/:id/documents/:docId/file': [
+    { path: () => `/employees/${w.worker}/documents/${w.doc}/file`, status: 404 },
+    { path: () => `/employees/${w.moved}/documents/${w.doc}/file`, status: 404 }, // their own worker's address with someone else's document
+  ],
+  'put /employees/:id/documents/:docId': [{ path: () => `/employees/${w.moved}/documents/${w.doc}`, body: () => ({ typeId: w.docType }), status: 404 }],
+  'delete /employees/:id/documents/:docId': [{ path: () => `/employees/${w.moved}/documents/${w.doc}`, status: 404 }],
 };
 
 const routes = apiRoutes(app).filter((r) => !PUBLIC.has(key(r)) && !r.path.startsWith('/api/v1/platform'));
 const short = (r: { method: string; path: string }) => `${r.method} ${r.path.replace('/api/v1', '')}`;
 const ID = '00000000-0000-4000-8000-000000000001';
 const fill = (p: string) => p.replace(':kind', 'project_status').replace(':name', 'x').replace(/:[A-Za-z]+/g, ID);
-const send = (auth: string, method: string, path: string, body?: object) => {
+const send = (auth: string, method: string, path: string, body?: object | Buffer) => {
   const r = (request(app) as unknown as Record<string, (p: string) => request.Test>)[method](`/api/v1${path}`).set('Authorization', auth);
+  if (Buffer.isBuffer(body)) return r.set('Content-Type', 'application/octet-stream').send(body);
   return method === 'get' || method === 'delete' ? r : r.send(body ?? {});
 };
 
@@ -87,7 +98,7 @@ let tenantId = '', oneId = '';
 const hiddenNow = async () => ({
   site: await admin.site.findUnique({ where: { id: w.hidden } }), project: await admin.project.findUnique({ where: { id: w.hiddenProject } }),
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
-  worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
+  worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
 });
 
 beforeAll(async () => {
@@ -113,6 +124,10 @@ beforeAll(async () => {
   };
   w.moved = await employee('L-1', 'Moved worker', '3520266666661', [[w.hidden, '2026-01-01', '2026-02-28'], [w.mine, '2026-03-01', '2026-04-30']], '2026-04-30');
   w.worker = await employee('L-2', `${MARK} worker`, '3520244444441', [[w.hidden, '2026-01-01']]);
+  w.docType = (await admin.listItem.findFirstOrThrow({ where: { tenantId, kind: 'document_type', code: 'CNIC' } })).id;
+  const file = { tenantId, employeeId: w.worker, name: MARK, mime: 'image/png', size: 1, sha256: 'a'.repeat(64), addedBy: 'Test' };
+  await admin.employeeFile.create({ data: { ...file, kind: 'photo' } });
+  w.doc = (await admin.employeeFile.create({ data: { ...file, kind: 'document', typeId: w.docType } })).id;
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
     const u = await makeUser(id, PW, 'user', tenantId);

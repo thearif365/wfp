@@ -6,6 +6,7 @@ dist
 *.log
 *.pem
 /backups/
+/files/
 apps/desktop/.stage/
 apps/desktop/release/
 apps/server/.cache/

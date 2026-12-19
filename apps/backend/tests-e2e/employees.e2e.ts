@@ -83,6 +83,45 @@ describe('employees in a browser', () => {
     await hr.evaluate(() => { document.documentElement.dataset.view = 'modern'; });
   });
 
+  it('a photo from a phone is made small and shows on the profile', async () => {
+    // A big picture, drawn in the page itself: 3000 x 2000.
+    const big = await hr.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 3000; c.height = 2000;
+      const g = c.getContext('2d')!; g.fillStyle = '#8aa'; g.fillRect(0, 0, 3000, 2000); g.fillStyle = '#c96'; g.beginPath(); g.arc(1500, 800, 450, 0, 7); g.fill();
+      return c.toDataURL('image/png').split(',')[1]!;
+    });
+    await hr.getByLabel('Pick a photo').setInputFiles({ name: 'IMG_1.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') });
+    const photo = hr.getByRole('img', { name: 'Photo of Made-up Aslam' });
+    await photo.waitFor();
+    expect(await photo.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([480, 480]);
+  });
+
+  it('a document is added, opened, corrected and removed', async () => {
+    await hr.getByRole('button', { name: 'Add document' }).click();
+    const d = hr.getByRole('dialog');
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await d.getByText('Pick a file.').waitFor();
+    await d.getByLabel('Pick a document').setInputFiles({ name: 'cnic.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+    await d.getByText(/cnic\.pdf/).waitFor();
+    await d.getByLabel(/^Document type/).selectOption({ label: 'CNIC copy' });
+    await d.getByLabel(/^Valid until/).fill('2026-01-31');
+    await app.shot(hr, '3a-add-document');
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await hr.getByText('Expired', { exact: true }).waitFor();
+    await app.shot(hr, '3b-documents');
+    const [tab] = await Promise.all([hr.context().waitForEvent('page'), hr.getByRole('button', { name: 'CNIC copy', exact: true }).click()]);
+    await tab.waitForURL(/^blob:/);
+    await tab.close();
+    await hr.getByRole('button', { name: 'Change CNIC copy' }).click();
+    await d.getByLabel(/^Valid until/).fill('2035-01-31');
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await hr.getByRole('cell', { name: '31/01/2035' }).waitFor();
+    expect(await hr.getByText('Expired', { exact: true }).count()).toBe(0);
+    await hr.getByRole('button', { name: 'Remove CNIC copy' }).click();
+    await hr.getByRole('alertdialog').or(hr.getByRole('dialog')).getByRole('button', { name: /^(Delete|Remove|Yes)/ }).click();
+    await hr.getByText('No documents yet.').waitFor();
+  });
+
   it('someone leaves and comes back', async () => {
     await hr.getByRole('button', { name: 'Left work' }).click();
     const d = hr.getByRole('dialog');
@@ -151,7 +190,7 @@ describe('employees in a browser', () => {
     await page.getByRole('cell', { name: /Crew 001/ }).click();
     await page.getByRole('heading', { name: 'Crew 001' }).waitFor();
     await app.shot(page, '6-phone-profile');
-    expect(await page.getByText(/Daily wage|1,500|Bank/).count()).toBe(0);
+    expect(await page.getByText(/Daily wage|1,500|Bank|Documents|Add photo/).count()).toBe(0);
     expect(await page.getByRole('button', { name: /Edit|Left work/ }).count()).toBe(0);
     expect(await wide(page)).toBeLessThanOrEqual(0);
   });

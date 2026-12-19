@@ -25,8 +25,8 @@ flowchart LR
 - One web app for all roles. The API also serves the built web app, so there is one address and one certificate.
 - `packages/shared` holds the registries (modules, rights, settings, lists, rules) and pure calculations used by both sides.
 - Pay, leave and rule selection are **pure functions**: facts and rules in, lines out, no database. They are tested without one.
-- Photos and documents live in a folder outside the web root. The API checks rights before sending one. A full backup
-  must include this folder as well as the database.
+- Photos and documents live in a folder outside the web root. The API checks rights before sending one. Backups
+  copy this folder too (section 3, Employees).
 
 ## 2. Who can see what
 
@@ -86,7 +86,6 @@ erDiagram
 | `sites` (extended) | kind (`head_office` or `site`), project, location, dates, description, active | A site needs a project; Head Office has none. One Head Office per company |
 | `site_people` (new) | site, role, user or typed name, phone, from and to date | Managers and supervisors may have no sign-in. A timekeeper must be a user |
 | `users` (extended) | `new_sites`; phone code secret (encrypted), recovery codes (hashed) | Rights in sites added later; optional second step at sign-in |
-| `files` (new) | owner type and id, name, type, size, checksum, uploaded by | Company logo first; photos and documents in P2 |
 
 Naming a timekeeper does not silently give rights: the screen shows what is missing and offers to add it.
 
@@ -105,20 +104,21 @@ erDiagram
   employees ||--o{ transfers : "request and approval"
   transfers |o--o| assignments : creates
   sites ||--o{ assignments : ""
-  employees ||--o{ employee_documents : has
+  employees ||--o{ employee_files : "photo and documents"
 ```
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `employees` | number, category (`labor` or `staff`), name, father's name, CNIC, phone, address, photo, designation, department, joining and leaving date, payment method and bank details | Number unique in the company. CNIC unique among people now working |
+| `employees` | number, category (`labor` or `staff`), name, father's name, CNIC, phone, address, designation, department, joining and leaving date, payment method and bank details | Number unique in the company. CNIC unique among people now working |
 | `employee_pay` | from date, amount, reason, set by | Daily wage for labor, monthly salary for staff. Separate table so `wages.view` guards it in one place |
 | `assignments` | site, from date, to date | No two may overlap for one person (database constraint) |
+| `employee_files` | kind (`photo` or `document`), document type, file name, type, size, checksum, valid until, note, added by | One photo per person. The content is on disk, see below |
 | `transfers` | from and to site, effective date, reason, status, approver | Approval closes one assignment and opens the next |
 
 A person who changes between labor and staff leaves one record and starts another, linked to it. The pay basis differs, and
 one history with two meanings would be easy to misread.
 
-Built so far: records, dated pay, leaving and coming back. Documents, photo, transfers and import follow.
+Built so far: records, dated pay, leaving and coming back, photo and documents. Transfers and import follow.
 
 - **Whose record is it?** The site of the latest assignment begun by today (else the first one to come). Rights are checked there, also
   when that site is switched off. Earlier sites a user may not see are shown to them as "Another site".
@@ -129,6 +129,14 @@ Built so far: records, dated pay, leaving and coming back. Documents, photo, tra
 - **Numbers** come from `number_sequences`, one series each for labor and staff, with the prefix and digits from settings. A number
   typed by hand is stepped over.
 - A site with people in it, now or later, cannot be switched off.
+- **Photo and documents.** Whoever sees the person sees the photo. Documents need `documents.view`; adding or removing also needs
+  `employees.change`. A timekeeper's ready-made role has neither.
+- **Content on disk** is `FILES_DIR/<company>/<SHA-256>`. The kind of file is read from its bytes (PDF, JPG, PNG, WebP), never from its
+  name, and it is sent so that the browser runs nothing in it. Pictures are made smaller in the browser before sending.
+- **Deleting** a document removes the row at once. The daily backup run then removes content no row uses, once it is a day old, so a
+  save in progress is never disturbed.
+- **Backups:** a company backup file holds the rows. The content is copied beside it, to `BACKUP_DIR/companies/<company>/files`, once per
+  file, and shared by all backups of that company. A restore copies back what is missing and reports what it cannot find.
 
 ### Rules (P3)
 

@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { confirmDelete } from '@/lib/confirm';
 
 export interface BackupInfo { name: string; kind: 'manual' | 'auto' | 'safety'; createdAt: string; size: number }
-interface RestoreResult { rows: number; usersRestored: number; usersSwitchedOff: number; usersSkipped: string[]; safetyCopy: string | null }
+interface RestoreResult { rows: number; usersRestored: number; usersSwitchedOff: number; usersSkipped: string[]; safetyCopy: string | null; filesMissing: number }
 
 const KIND: Record<BackupInfo['kind'], { label: string; tone: 'ok' | 'neutral' | 'warn' }> = {
   manual: { label: 'Made by hand', tone: 'neutral' },
@@ -48,7 +48,7 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
     onSuccess: (r) => {
       setRestore(null); setTyped('');
       const skipped = r.usersSkipped.length ? ` These User IDs are now used by someone else and were not brought back: ${r.usersSkipped.join(', ')}.` : '';
-      setDone(`Restored: ${r.rows} records. ${r.usersRestored} users brought back, ${r.usersSwitchedOff} added later switched off. Everyone else must sign in again. A safety copy of the data before the restore is in the list.${skipped}`);
+      setDone(`Restored: ${r.rows} records. ${r.usersRestored} users brought back, ${r.usersSwitchedOff} added later switched off. Everyone else must sign in again. A safety copy of the data before the restore is in the list.${skipped}${r.filesMissing ? ` ${r.filesMissing} photos or documents were not found, neither here nor in the backup folder.` : ''}`);
       refresh();
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'backups' });
     },

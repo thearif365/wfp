@@ -20,6 +20,8 @@ const schema = z.object({
   DATABASE_URL_ADMIN: z.string().url().optional(),
   /** Where backup files are kept. Default: the backups folder at the repository root. */
   BACKUP_DIR: z.string().optional(),
+  /** Where employee photos and documents are kept. Default: the files folder at the repository root. */
+  FILES_DIR: z.string().optional(),
   /** Full path of pg_dump.exe when it is not found by itself. */
   PG_DUMP_PATH: z.string().optional(),
   /** Folder of the built web app (apps/web/dist). When set, the API also serves the web app (desktop and production installs). */

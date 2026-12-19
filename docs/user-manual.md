@@ -90,6 +90,15 @@ Click a name to open the person's page.
 - **From labor to staff, or back:** choose **Left work** on the old record, then add the person to the other list.
 - **Delete this record** is only for someone added by mistake.
 
+### Photo and documents
+
+- **Photo:** choose **Add photo** on the person's page. On a phone you can take it right there. The middle of the picture is kept.
+- **Documents:** choose **Add document**, pick a PDF or a picture (under 10 MB), and choose the type, such as CNIC copy. Fill in
+  **Valid until** if it expires. Click a document to open it in a new tab.
+- A document shows **Expires soon** 30 days before its date, then **Expired**. The Super Administrator can change the 30 days on
+  **Company profile**, under **Business rules**, and the document types under **Lists**.
+- Only people with the right **See documents** see them. HR roles have it, timekeepers do not. Everyone who sees the person sees the photo.
+
 The Super Administrator chooses on **Company profile** how employee numbers look and, under **Business rules**, who must have a CNIC on
 record: everyone, staff only, or nobody.
 
@@ -107,5 +116,6 @@ For the Super Administrator, under **Settings**:
 - **Number formats:** how payrolls, payslips and transfers are numbered.
 - **Backups:** **Back up now** saves a copy of the company's records. A copy is also made every day. Download one now and then and keep it
   on another computer. **Restore** replaces today's records with the copy: type the company code to confirm. A safety copy of today is made
-  first, everyone else signs in again, and users added after the copy are switched off.
+  first, everyone else signs in again, and users added after the copy are switched off. Photos and documents are not inside the file you
+  download: they are kept in the backup folder on the server and come back from there.
 - **Audit log:** who changed what, and when.

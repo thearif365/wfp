@@ -21,6 +21,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return res.status(404).json({ error: { code: 'not_found', message: 'Not found.' } });
   if (err?.type === 'entity.parse.failed')
     return res.status(400).json({ error: { code: 'bad_json', message: 'Request body is not valid JSON' } });
+  if (err?.type === 'entity.too.large')
+    return res.status(413).json({ error: { code: 'too_large', message: 'The file is too big.' } });
   logger.error({ err, reqId: (req as { id?: unknown }).id }, 'unhandled error');
   res.status(500).json({ error: { code: 'internal', message: 'Unexpected error' } });
 };

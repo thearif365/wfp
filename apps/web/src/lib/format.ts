@@ -17,6 +17,8 @@ export function useFormat() {
       try { clock = time(zone); } catch { clock = time(); } // a mistyped time zone: this computer's, like todayIn
       return `${formatDate(todayIn(zone, at), String(s.dateFormat ?? 'DD/MM/YYYY'))} ${clock}`;
     },
+    /** The day of a moment (ISO, UTC) in the company's time zone. */
+    dayOf: (iso: string) => formatDate(todayIn(String(s.timezone ?? 'Asia/Karachi'), new Date(iso)), String(s.dateFormat ?? 'DD/MM/YYYY')),
     money: (n: number) => formatMoney(n, decimals),
     today: () => todayIn(String(s.timezone ?? 'Asia/Karachi')),
     symbol: String(s.currencySymbol ?? ''),

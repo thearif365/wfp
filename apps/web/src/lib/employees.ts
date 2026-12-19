@@ -12,8 +12,11 @@ export interface EmployeeRow {
   paymentMethod?: Named | null; bankName?: string | null; accountTitle?: string | null; accountNumber?: string | null;
 }
 export interface PayRow { id: string; fromDate: string; amount: number; reason: string | null; setBy: string }
+export interface EmployeeDocument { id: string; type: Named; name: string; mime: string; size: number; validUntil: string | null; note: string | null; addedBy: string; addedAt: string }
 export interface Employee extends EmployeeRow {
   sites: { id: string; site: string; fromDate: string; toDate: string | null }[];
+  /** Id of the photo (a new photo has a new id), or null. `documents` only with the right "See documents". */
+  photo: string | null; documents?: EmployeeDocument[];
   payHistory?: PayRow[]; mayChange: boolean; mayDelete: boolean; maySetPay: boolean;
 }
 export interface EmployeePage { page: number; pageSize: number; total: number; rows: EmployeeRow[] }
