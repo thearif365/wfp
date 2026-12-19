@@ -1,4 +1,4 @@
-import { DOCUMENT_MAX_MB, EMPLOYEE_CATEGORIES, TRANSFER_MAX_PEOPLE, TRANSFER_STATUSES } from '@wfp/shared';
+import { DOCUMENT_MAX_MB, IMPORT_KEYS, IMPORT_MAX_ROWS, TRANSFER_MAX_PEOPLE, TRANSFER_STATUSES } from '@wfp/shared';
 import express, { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
@@ -7,25 +7,15 @@ import { badRequest } from '../../utils/errors';
 import { h, inCtx } from '../../utils/http';
 import { date, num, optUuid, uuid } from '../../utils/schemas';
 import * as docs from './documents.service';
+import { added, category, changed, text } from './employees.schemas';
 import * as svc from './employees.service';
 import { employeeHistory } from './history.service';
+import { importEmployees } from './import.service';
 import * as transfers from './transfers.service';
 
 /** Labor and staff. The service checks the "employees" right, and the wage rights, at the person's own site. */
 export const employeesRouter = Router();
 employeesRouter.use(['/employees', '/transfers'], requireAuth, requireRole('company_owner', 'user'));
-
-const text = (max = 120) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
-const category = z.enum(EMPLOYEE_CATEGORIES, { errorMap: () => ({ message: 'Pick labor or staff' }) });
-const details = {
-  number: text(20).refine((v) => !v || /^[A-Za-z0-9/_-]+$/.test(v), 'Employee number: letters, digits, - / or _ only').transform((v) => v?.toUpperCase() ?? null),
-  name: z.string().trim().min(1, 'Name is required').max(120), fatherName: text(), cnic: text(20), address: text(250),
-  phone: text(40).refine((v) => !v || /^[\d\s+()/,-]{7,}$/.test(v), 'Mobile: digits only, like 0300-1234567'),
-  designationId: uuid('Pick a designation'), departmentId: optUuid, joiningDate: date, notes: text(1000),
-  paymentMethodId: optUuid, bankName: text(), accountTitle: text(), accountNumber: text(40),
-};
-const changed = z.object(details);
-const added = z.object({ ...details, category, siteId: uuid('Pick a site'), pay: z.literal('').transform(() => null).or(num('Enter the wage as a number')).optional().nullable() });
 
 const blank = z.literal('').transform(() => undefined);
 const id = blank.or(z.string().uuid().optional());
@@ -48,6 +38,17 @@ employeesRouter.get('/employees/next-number', h(async (req, res) => {
 employeesRouter.post('/employees', h(async (req, res) => {
   const body = added.parse(req.body);
   res.status(201).json({ data: await inCtx(req, (tx) => svc.createEmployee(tx, req.ctx!, body)) });
+}));
+
+/** A sheet of people. Without `save` it only checks; with it everybody is added, or nobody when a row has a problem. */
+const sheet = z.object({
+  category, siteId: optUuid, save: z.boolean().default(false),
+  rows: z.array(z.object({ row: z.number().int().min(1), ...Object.fromEntries(IMPORT_KEYS.map((k) => [k, z.string().max(2000).optional()])) } as {
+    row: z.ZodNumber } & Record<(typeof IMPORT_KEYS)[number], z.ZodOptional<z.ZodString>>)).min(1, 'The sheet is empty').max(IMPORT_MAX_ROWS, `At most ${IMPORT_MAX_ROWS} people at once`),
+});
+employeesRouter.post('/employees/import', h(async (req, res) => {
+  const body = sheet.parse(req.body);
+  res.json({ data: await importEmployees(req.ctx!, { ...body, siteId: body.siteId ?? null }) });
 }));
 employeesRouter.get('/employees/:id', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => svc.getEmployee(tx, req.ctx!, req.params.id)) });

@@ -1,14 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { formatCnic, PAY_LABELS, type EmployeeCategory } from '@wfp/shared';
 import { useEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ListHeader, TableState } from '@/components/ui';
 import { get } from '@/lib/api';
 import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type EmployeePage, type EmployeeRow } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
 import { useList } from '@/lib/lists';
+import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
 import { EmployeeForm } from './EmployeeForm';
 
@@ -34,7 +35,8 @@ export function EmployeesPage({ category }: { category: EmployeeCategory }) {
   const [f, setF] = useState({ status: 'working' as Status, projectId: '', siteId: '', designationId: '', departmentId: '' });
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
-  useEffect(() => { const t = setTimeout(() => { setQ(typed.trim()); setPage(1); }, 250); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => setPage(1), [q]);
   const set = (p: Partial<typeof f>) => { setF({ ...f, ...p }); setPage(1); };
 
   // The working site from the top bar wins over the page's own site and project boxes, which then hide.
@@ -46,17 +48,8 @@ export function EmployeesPage({ category }: { category: EmployeeCategory }) {
   const data = useQuery({ queryKey: ['employees', 'list', key, page], queryFn: () => load(page), enabled: !!sites.data, placeholderData: keepPreviousData });
 
   // Print and files: every page of this filter, kept on the screen until the filter or the data changes.
-  const [whole, setWhole] = useState<{ key: string; at: number; rows: EmployeeRow[] } | null>(null);
-  const all = whole && whole.key === key && whole.at === data.dataUpdatedAt ? whole.rows : null;
+  const { all, rows, pages, loadAll } = useWholeList<EmployeeRow>(key, data, load);
   const d = data.data;
-  const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
-  const rows = all ?? d?.rows ?? [];
-  const loadAll = async () => {
-    if (!d || d.total <= d.pageSize || all) return;
-    const found = new Map<string, EmployeeRow>();
-    for (let p = 1; p <= Math.ceil(d.total / 500); p++) for (const r of (await load(p, '500')).rows) found.set(r.id, r);
-    flushSync(() => setWhole({ key, at: data.dataUpdatedAt, rows: [...found.values()] }));
-  };
 
   // Links from the search box and other pages: ?open=<id> goes to the person's own page.
   const open = params.get('open');
@@ -81,7 +74,10 @@ export function EmployeesPage({ category }: { category: EmployeeCategory }) {
   return (
     <div className="report-page">
       <ListHeader title={words.title} subtitle={words.subtitle} search={typed} onSearch={setTyped} onAdd={mayAdd ? () => setAdding(true) : undefined} addLabel={words.add}
-        tools={<ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />} />
+        tools={<>
+          <ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />
+          {mayAdd && <Link className="btn" to={`/employees/import/${category}`}><Icon name="Sheet" size={16} />Add from Excel</Link>}
+        </>} />
       <PrintHead title={words.title} details={[
         f.status === 'left' ? 'People who left' : f.status === 'all' ? 'Working and left' : false, scoped ? nameOf(sites.data, scoped) : nameOf(sites.data, f.siteId) ?? nameOf(projects, f.projectId),
         nameOf(designations.data, f.designationId), nameOf(departments.data, f.departmentId), q && `Filter: ${q}`, !all && pages > 1 && `page ${page} of ${pages}`]} />

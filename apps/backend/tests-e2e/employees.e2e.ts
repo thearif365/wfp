@@ -156,7 +156,10 @@ describe('employees in a browser', () => {
     await hr.getByText(/56 people · page 1 of 2/).waitFor();
     await hr.getByRole('button', { name: 'Next' }).click();
     await hr.getByText(/people · page 2 of 2/).waitFor();
+    // A slow connection: nothing that happens on the page meanwhile may leave people out of the file.
+    await hr.route(/pageSize=500/, async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
     const [file] = await Promise.all([hr.waitForEvent('download'), hr.getByRole('button', { name: 'Excel' }).click()]);
+    await hr.unroute(/pageSize=500/);
     const text = fs.readFileSync((await file.path())!).toString('latin1');
     expect(file.suggestedFilename()).toBe('Labor.xlsx');
     for (const name of ['Crew 001', 'Crew 055', 'Made-up Aslam']) expect(text).toContain(name);

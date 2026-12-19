@@ -59,6 +59,7 @@ describe('site transfers in a browser', () => {
     expect((await d.getByLabel(/^Crew 1/).boundingBox())!.width).toBeLessThan(24);
     await d.getByRole('button', { name: 'Send for approval' }).click();
     await d.waitFor({ state: 'detached' });
+    await officer.getByText('Waiting', { exact: true }).nth(2).waitFor(); // the list loads again after the form closes
     expect(await officer.getByText('Waiting', { exact: true }).count()).toBe(3);
     expect(await officer.getByRole('button', { name: 'Approve', exact: true }).count()).toBe(0);
   });

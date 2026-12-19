@@ -30,6 +30,26 @@ export function isIsoDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/**
+ * A date as people type it, read in the company's format: "1/7/2026", "01-07-26", "1 Jul 2026" or "2026-07-01". Null when it is no real day.
+ * Only a format that starts with the month reads 1/7 as 7 January.
+ */
+export function readDate(typed: string, format = 'DD/MM/YYYY'): string | null {
+  const s = typed.trim().replace(/[ T]+\d{1,2}:\d{2}(:\d{2})?.*$/, '');
+  const build = (y: string, m: number, d: string) => {
+    const year = y.length === 2 ? (Number(y) < 80 ? 2000 : 1900) + Number(y) : Number(y);
+    const iso = `${year}-${String(m).padStart(2, '0')}-${d.padStart(2, '0')}`;
+    return isIsoDate(iso) ? iso : null;
+  };
+  let p = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+  if (p) return build(p[1]!, Number(p[2]), p[3]!);
+  p = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/.exec(s);
+  if (p) return format.startsWith('MM') ? build(p[3]!, Number(p[1]), p[2]!) : build(p[3]!, Number(p[2]), p[1]!);
+  p = /^(\d{1,2})[-/. ]*([A-Za-z]{3,9})[-/., ]*(\d{4}|\d{2})$/.exec(s);
+  if (p) return build(p[3]!, MONTHS.findIndex((m) => p![2]!.toLowerCase().startsWith(m.toLowerCase())) + 1, p[1]!);
+  return null;
+}
+
 /** First day of the month of an ISO date. */
 export const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 

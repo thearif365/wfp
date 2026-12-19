@@ -1,11 +1,11 @@
 /**
- * A small Excel (.xlsx) writer: one sheet, text and numbers, bold rows, money format. No library: an .xlsx file is a
+ * A small Excel (.xlsx) writer: text and numbers, bold rows, money format. No library: an .xlsx file is a
  * zip of a few XML files, written here uncompressed ("stored"), which Excel, LibreOffice and Google Sheets all open.
  * Text cells are written as text, so a value like "=SUM(...)" never runs as a formula.
  */
 /** A cell: text, a number, or money (a number shown with thousands and two decimals). */
 export type XlsxCell = string | number | { money: number } | null | undefined;
-export interface XlsxSheet { name: string; rows: XlsxCell[][]; bold?: number[]; widths?: number[] }
+export interface XlsxSheet { name: string; rows: XlsxCell[][]; bold?: number[]; widths?: number[]; /** Columns Excel keeps as typed: no lost zeros, no dates turned round. */ textColumns?: number[] }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
   // Characters XML 1.0 does not allow.
@@ -18,7 +18,7 @@ function sheetXml(sheet: XlsxSheet) {
   const widest = Math.max(1, ...sheet.rows.map((r) => r.length));
   const widths = Array.from({ length: widest }, (_, c) => sheet.widths?.[c]
     ?? Math.min(60, Math.max(8, ...sheet.rows.map((r) => (r[c] && typeof r[c] === 'object' ? String((r[c] as { money: number }).money) + '0000' : String(r[c] ?? '')).split('\n').reduce((m, l) => Math.max(m, l.length), 0) + 2))));
-  const cols = `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+  const cols = `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${sheet.textColumns?.includes(i) ? ' style="5"' : ''}/>`).join('')}</cols>`;
   const rows = sheet.rows.map((r, ri) => {
     const b = bold.has(ri);
     const cells = r.map((v, ci) => {
@@ -36,29 +36,31 @@ function sheetXml(sheet: XlsxSheet) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${rows}</sheetData></worksheet>`;
 }
 
-// Styles: 0 normal, 1 bold text, 2 money, 3 bold whole number, 4 bold money.
+// Styles: 0 normal, 1 bold text, 2 money, 3 bold whole number, 4 bold money, 5 text.
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
   + `<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>`
   + `<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`
   + `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>`
   + `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>`
   + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
-  + `<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`
+  + `<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`
   + `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>`
   + `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`
   + `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>`
-  + `<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs>`
+  + `<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>`
+  + `<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>`
   + `</styleSheet>`;
 
-function files(sheet: XlsxSheet): [string, string][] {
-  const name = esc(sheet.name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1');
+function files(sheets: XlsxSheet[]): [string, string][] {
+  const name = (s: XlsxSheet) => esc(s.name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1');
+  const each = (f: (n: number, s: XlsxSheet) => string) => sheets.map((s, i) => f(i + 1, s)).join('');
   return [
-    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${each((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${each((n, s) => `<sheet name="${name(s)}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${each((n) => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml', STYLES],
-    ['xl/worksheets/sheet1.xml', sheetXml(sheet)],
+    ...sheets.map((s, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),
   ];
 }
 
@@ -105,5 +107,5 @@ export function zipStore(entries: [string, string | Uint8Array][]): Uint8Array<A
 }
 
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const xlsxBytes = (sheet: XlsxSheet) => zipStore(files(sheet));
-export const makeXlsx = (sheet: XlsxSheet) => new Blob([xlsxBytes(sheet) as Uint8Array<ArrayBuffer>], { type: XLSX_TYPE });
+export const xlsxBytes = (...sheets: XlsxSheet[]) => zipStore(files(sheets));
+export const makeXlsx = (...sheets: XlsxSheet[]) => new Blob([xlsxBytes(...sheets) as Uint8Array<ArrayBuffer>], { type: XLSX_TYPE });

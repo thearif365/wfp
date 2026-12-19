@@ -13,4 +13,5 @@ export * from './search';
 export * from './dates';
 export * from './reports';
 export * from './employees';
+export * from './employee-import';
 export * from './transfers';

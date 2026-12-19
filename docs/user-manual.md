@@ -90,6 +90,23 @@ Click a name to open the person's page.
 - **From labor to staff, or back:** choose **Left work** on the old record, then add the person to the other list.
 - **Delete this record** is only for someone added by mistake.
 
+### Adding many people from Excel
+
+On **Labor** or **Staff**, choose **Add from Excel**.
+
+1. Choose **Get the empty sheet** and fill in one row for each person, 1,000 at most in one file. The second sheet, **Choices**, shows your
+   designations, departments and sites as they must be written. Your own list works too, when its headings are like ours.
+2. Choose **Pick the Excel file**. If the sheet does not name the site, pick one in **Site for rows without one**.
+3. Look at the check. **Ready** rows can go in. **Look** means something to think about, such as no wage yet, or a name that is already
+   here. **Problem** rows cannot go in: the reason stands beside each one.
+4. Choose **Add**. Only the rows without a problem are added. Until then nothing is saved.
+
+Correct the others in your file and pick it again, or choose **Save the rows with a problem**: you get a sheet with only those rows and the
+reason in the last column. Picking a file twice adds nobody twice, because a CNIC can work here only once. People without a CNIC are only
+warned about, so look at those rows.
+
+People who left long ago do not belong in the sheet; it adds people who work now. Someone who may not set wages leaves the wage empty.
+
 ### Moving to another site
 
 One person: choose **Move** on their page. A whole crew: open **Workforce → Site Transfers**, choose **New transfer**, pick the site they leave

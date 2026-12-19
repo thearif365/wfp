@@ -119,7 +119,7 @@ kbd { font: inherit; font-size: .72rem; color: var(--muted); border: 1px solid v
 .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- Buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--control-h); padding: 0 14px; font: inherit; font-weight: 500;
+.btn { display: inline-flex; text-decoration: none; align-items: center; justify-content: center; gap: 6px; height: var(--control-h); padding: 0 14px; font: inherit; font-weight: 500;
   border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--hover); }
 .btn.primary { background: var(--accent); color: var(--accentText); border-color: var(--accent); }
@@ -1058,8 +1058,15 @@ fieldset:disabled .code-input button { display: none; }
 .transfers td.pick { width: 1%; }
 .dialog-body > .form-grid + .toggle { margin-top: 14px; }
 .person-tabs { margin: 14px 0 18px; }
-.alert.moving { align-items: center; margin: 0 0 14px; }
+.alert.moving { align-items: center; justify-content: flex-start; flex-wrap: nowrap; margin: 0 0 14px; }
 .home .home-note { display: flex; align-items: center; justify-content: flex-start; margin: 0 0 20px; color: var(--text); font-weight: 600; }
+
+/* Adding people from Excel */
+.import-page .form-section { max-width: none; }
+.import-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
+.import-page > .alert + .import-actions { margin-top: 14px; }
+.import-site { max-width: 320px; margin-top: 14px; }
+.cell-note { font-size: .85rem; margin-top: 4px; }
 
 /* A person's page: details beside wages and sites; one column on phones. */
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--muted); }

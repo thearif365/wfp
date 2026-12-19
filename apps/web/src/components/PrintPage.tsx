@@ -27,6 +27,8 @@ export function ExportButtons({ disabled, rows, name, prepare }: { disabled?: bo
     if (!root) return;
     setBusy(what);
     try {
+      // The PDF maker first: no waiting between `prepare` and reading the page, or the list could go back to one page.
+      if (what === 'pdf' || what === 'email') await Promise.all([import('jspdf'), import('jspdf-autotable')]);
       if (prepare) try { await prepare(); } catch (err) { toast((err as Error).message, { tone: 'danger' }); return; }
       const title = name || document.title || 'Report';
       if (what === 'print') window.print();

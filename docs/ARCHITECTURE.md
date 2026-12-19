@@ -117,7 +117,7 @@ erDiagram
 A person who changes between labor and staff leaves one record and starts another, linked to it. The pay basis differs, and
 one history with two meanings would be easy to misread.
 
-Built so far: records, dated pay, leaving and coming back, photo and documents, transfers, history. Import follows.
+Built so far: records, dated pay, leaving and coming back, photo and documents, transfers, history, Excel import.
 
 - **Whose record is it?** The site of the latest assignment begun by today (else the first one to come). Rights are checked there, also
   when that site is switched off. Earlier sites a user may not see are shown to them as "Another site".
@@ -134,6 +134,10 @@ Built so far: records, dated pay, leaving and coming back, photo and documents, 
   because days may have passed. A crew is saved whole or not at all. The new site sees a transfer only once it is approved, and sites a
   reader may not see are "Another site", with the number left out because it holds the site code. Cancelling an approved move removes the
   new assignment and opens the old one again, only while nothing came after it. **Phase 4** must refuse both when attendance would be cut off.
+- **Excel import.** The browser unpacks the .xlsx itself (no library, size limits against files that unpack to something huge) and sends rows
+  of text. `POST /employees/import` adds every row with the same code as the form, each under a savepoint, and rolls everything back when it
+  only checks, so the check cannot disagree with the save. Saving is all or nothing; the screen leaves out rows with a problem. Numbers typed
+  by hand go in first, so automatic ones step over them. Long numbers that Excel shortened, and cells with an Excel error, are refused.
 - **History** is read from `audit_logs` (entries of a person use the employee id), filtered by the same rights as the profile. A change the
   reader may not see, such as a bank account, leaves no line at all. Later phases add their entries in `history.service.ts`.
 - **Photo and documents.** Whoever sees the person sees the photo. Documents need `documents.view`; adding or removing also needs

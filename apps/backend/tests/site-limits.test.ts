@@ -60,6 +60,14 @@ const SITE: Record<string, Probe[]> = {
     { path: () => '/employees', body: () => worker(w.hidden), status: 400 },
     { path: () => '/employees', body: () => worker(w.mine, '3520244444441'), status: 409 }, // the CNIC of someone at the hidden site: refused without a name
   ],
+  // Checking a sheet answers 200 with the problems; nobody may be added, and no name given away.
+  'post /employees/import': [true, false].map((save) => ({
+    path: () => '/employees/import', status: 200, body: () => ({ category: 'labor', save, siteId: w.hidden, rows: [
+      { row: 2, name: 'Taken over', designation: 'MASON', site: 'ZZB', joiningDate: '2026-01-01', cnic: '3520255555551' },
+      { row: 3, name: 'Taken over', designation: 'MASON', joiningDate: '2026-01-01', cnic: '3520255555561' },
+      { row: 4, name: `${MARK} worker`, designation: 'MASON', site: 'MINE', joiningDate: '2026-01-01', cnic: '3520244444441' },
+    ] }),
+  })),
   // "moved" works at their own site now and was at the hidden one before: the profile must not name it.
   'get /employees/:id': [{ path: () => `/employees/${w.worker}`, status: 404 }, { path: () => `/employees/${w.moved}`, status: 200 }],
   'put /employees/:id': [{ path: () => `/employees/${w.worker}`, body: () => worker(), status: 404 }],

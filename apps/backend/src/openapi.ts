@@ -83,6 +83,7 @@ export const openapi = {
     '/api/v1/employees/{id}/pay/{payId}': { delete: { ...secured, summary: 'Remove a wage entered by mistake (wages.change)', responses: ok('employee') } },
     '/api/v1/employees/{id}/leave': { post: { ...secured, summary: 'Record the last day of work (employees.change)', responses: ok('employee') } },
     '/api/v1/employees/{id}/come-back': { post: { ...secured, summary: 'Works again from a date, at a site', responses: ok('employee') } },
+    '/api/v1/employees/import': { post: { ...secured, summary: 'Add many people from a sheet. { category, siteId, save, rows: [{ row, name, cnic, designation, site, joiningDate, pay, … }] }. save=false only checks; save=true adds all or none. Answers problems and warnings for each row', responses: ok('saved count and rows') } },
     '/api/v1/employees/{id}/history': { get: { ...secured, summary: 'What happened to the record, newest first. Wages with wages.view, documents with documents.view', responses: ok('history') } },
     '/api/v1/transfers': {
       get: { ...secured, summary: 'Site transfers to or from the sites the user may see. ?status=pending|approved|refused|cancelled|all &siteId= &q= &page= &pageSize=', responses: ok('page of transfers') },

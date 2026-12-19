@@ -47,7 +47,7 @@ export function checkDate(date: string, what: string) {
 }
 
 /** The assignment that says where someone belongs: the last one begun by today, else the first one to come. */
-function homeOf<T extends { fromDate: Date }>(assignments: T[], today: string): T {
+export function homeOf<T extends { fromDate: Date }>(assignments: T[], today: string): T {
   const sorted = [...assignments].sort((a, b) => a.fromDate.getTime() - b.fromDate.getTime());
   return sorted.filter((a) => iso(a.fromDate) <= today).at(-1) ?? sorted[0]!;
 }
@@ -236,7 +236,7 @@ export async function pickFromList(tx: Tx, kind: string, id: string | null | und
 }
 
 /** The 13 digits, checked and not in use by someone who works here at the same time. */
-async function checkCnic(tx: Tx, c: Context, category: EmployeeCategory, typed: string | null | undefined, joiningDate: string, self?: Employee) {
+export async function checkCnic(tx: Tx, c: Context, category: EmployeeCategory, typed: string | null | undefined, joiningDate: string, self?: Employee) {
   if (!typed) {
     const rule = c.settings.cnicRequired;
     if (rule === 'everyone' || (rule === 'staff' && category === 'staff')) throw badRequest('Enter the CNIC number.');
@@ -291,9 +291,8 @@ function checkAmount(amount: number, category: EmployeeCategory) {
 
 // ---- Changing ----
 
-export async function createEmployee(tx: Tx, ctx: AuthCtx, i: NewEmployee) {
-  const c = await context(tx, ctx);
-  assertCan(c.access, MOD, 'edit');
+/** Checks and adds one person, without the log. Also used by the Excel import. */
+export async function insertEmployee(tx: Tx, ctx: AuthCtx, c: Context, i: NewEmployee) {
   if (!can(c.access, MOD, 'edit', i.siteId)) throw badRequest('Pick a site from the list.'); // also for a site they cannot see
   await openSite(tx, i.siteId);
   const data = await details(tx, c, i.category, i, i.siteId);
@@ -305,6 +304,13 @@ export async function createEmployee(tx: Tx, ctx: AuthCtx, i: NewEmployee) {
   const e = await tx.employee.create({ data: { ...data, tenantId, number, category: i.category } });
   await tx.assignment.create({ data: { tenantId, employeeId: e.id, siteId: i.siteId, fromDate: e.joiningDate } });
   if (amount) await tx.employeePay.create({ data: { tenantId, employeeId: e.id, fromDate: e.joiningDate, amount, reason: 'Joining', setBy: ctx.name } });
+  return e;
+}
+
+export async function createEmployee(tx: Tx, ctx: AuthCtx, i: NewEmployee) {
+  const c = await context(tx, ctx);
+  assertCan(c.access, MOD, 'edit');
+  const e = await insertEmployee(tx, ctx, c, i);
   const after = await again(tx, c, e.id);
   await audit(tx, ctx, { action: 'create', entity: 'employee', recordId: e.id, siteId: i.siteId, after });
   return after;

@@ -1,7 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TRANSFER_STATUSES, type TransferStatus } from '@wfp/shared';
 import { useEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ErrorText, Field, FormDialog, ListHeader, TableState } from '@/components/ui';
@@ -10,6 +9,7 @@ import { askConfirm } from '@/lib/confirm';
 import { transferWords, TRANSFERS, useEmployeeSites, type TransferPage, type TransferRow } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
 import { toast } from '@/lib/toast';
+import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
 import { TransferForm } from './TransferForm';
 
@@ -33,7 +33,8 @@ export function TransfersPage() {
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [noteFor, setNoteFor] = useState<{ kind: 'refuse' | 'cancel'; ids: string[]; what: string; note: string } | null>(null);
-  useEffect(() => { const t = setTimeout(() => { setQ(typed.trim()); setPage(1); }, 250); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => setPage(1), [q]);
 
   const scoped = filterSite(sites.data ?? [], work);
   useEffect(() => setPage(1), [scoped]);
@@ -43,17 +44,8 @@ export function TransfersPage() {
   useEffect(() => setPicked([]), [key, page, data.dataUpdatedAt]);
 
   // Print and files: every page of this filter, as on the people lists.
-  const [whole, setWhole] = useState<{ key: string; at: number; rows: TransferRow[] } | null>(null);
-  const all = whole && whole.key === key && whole.at === data.dataUpdatedAt ? whole.rows : null;
+  const { all, rows, pages, loadAll } = useWholeList<TransferRow>(key, data, load);
   const d = data.data;
-  const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
-  const rows = all ?? d?.rows ?? [];
-  const loadAll = async () => {
-    if (!d || d.total <= d.pageSize || all) return;
-    const found = new Map<string, TransferRow>();
-    for (let p = 1; p <= Math.ceil(d.total / 500); p++) for (const r of (await load(p, '500')).rows) found.set(r.id, r);
-    flushSync(() => setWhole({ key, at: data.dataUpdatedAt, rows: [...found.values()] }));
-  };
 
   const act = useMutation({
     mutationFn: (x: Deed) => (x.kind === 'cancel' ? post(`${TRANSFERS}/${x.id}/cancel`, { note: x.note }) : post(`${TRANSFERS}/decide`, { ids: x.ids, approve: x.kind === 'approve', note: x.note })),
