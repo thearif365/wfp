@@ -1,0 +1,405 @@
+# Architecture
+
+How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
+[PHASES.md](PHASES.md). Tables and rules marked P2 to P9 are the design for that phase and do not exist yet. A phase may refine
+its part, and then updates this file.
+
+1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·
+5. [Rule catalogue](#5-rule-catalogue) · 6. [Attendance and leave](#6-attendance-and-leave) · 7. [Pay formulas](#7-pay-formulas) ·
+8. [Payroll runs](#8-payroll-runs) · 9. [Rights](#9-rights) · 10. [Menu](#10-menu) · 11. [Decisions](#11-decisions-and-reasons)
+
+## 1. Overview
+
+```mermaid
+flowchart LR
+  phone["Timekeeper's phone<br/>(queue when offline, P5)"] -->|HTTPS| api
+  pc["Head Office browser"] -->|HTTPS| api
+  subgraph server["Windows server at Head Office"]
+    api["API: Express, zod"] -->|"wfp_app role: row-level security applies"| db[("PostgreSQL")]
+    api --> files["File folder: photos, documents"]
+    jobs["Daily backup (inside the API)"] --> db
+    tools["Migrations and seed"] -->|wfp_migrator role| db
+  end
+```
+
+- One web app for all roles. The API also serves the built web app, so there is one address and one certificate.
+- `packages/shared` holds the registries (modules, rights, settings, lists, rules) and pure calculations used by both sides.
+- Pay, leave and rule selection are **pure functions**: facts and rules in, lines out, no database. They are tested without one.
+- Photos and documents live in a folder outside the web root. The API checks rights before sending one. A full backup
+  must include this folder as well as the database.
+
+## 2. Who can see what
+
+Three walls, from the outside in:
+
+| Wall | Enforced by | Test |
+|---|---|---|
+| Company | Row-level security on every table with `tenant_id` (`001_rls.sql`), forced, on a role that cannot bypass it | `security.audit`, `rls` |
+| Platform owner | `audit_logs.by_platform` rows hidden from companies by RLS; platform routes need the role; users of other companies and platform accounts are invisible | `rls`, `routes-security` |
+| Site | The API, through `sitesWith()` and `assertCan(..., siteId)` on every route that touches a site's data | One test per module, plus one that walks every route with a site in it |
+
+- `withContext` sets the user, company and platform flag for one transaction, so they cannot leak to the next request.
+- **Hidden means not sent.** Without `wages.view` the API leaves pay out of the answer; the screen does not hide it.
+- **Platform support as author.** Records store `created_by` / `approved_by`. A company cannot read the platform owner's user row,
+  so the name comes back empty and is shown as "Platform support". The detailed log row is visible to the platform owner only.
+- Site separation is in the API, not in RLS, because one request often spans sites (transfers, consolidated payroll). Company
+  separation, where a mistake would be worst, stays in the database.
+
+## 3. Tables
+
+Every company table has `tenant_id`, an index that starts with it, and RLS. References between company tables include
+`tenant_id` in the foreign key from P2 on, so a row cannot point at another company's record. Money is `Decimal(19,4)`.
+
+### Now and Phase 1
+
+```mermaid
+erDiagram
+  companies ||--o{ projects : has
+  companies ||--o{ sites : has
+  projects |o--o{ sites : contains
+  sites ||--o{ site_people : "manager, supervisor, timekeeper"
+  users |o--o{ site_people : "may be"
+  users ||--o{ user_sites : "rights per site"
+  sites ||--o{ user_sites : ""
+  companies ||--o{ users : has
+  companies ||--o{ list_items : has
+  companies ||--o{ company_settings : has
+  companies ||--o{ doc_series : has
+  companies ||--o{ audit_logs : has
+```
+
+| Table | Main fields | Notes |
+|---|---|---|
+| `projects` (new) | code, name, status (list), start and end date, description | Code unique in the company |
+| `sites` (extended) | kind (`head_office` or `site`), project, location, dates, description, active | A site needs a project; Head Office has none. One Head Office per company |
+| `site_people` (new) | site, role, user or typed name, phone, from and to date | Managers and supervisors may have no sign-in. A timekeeper must be a user |
+| `users` (extended) | phone code secret (encrypted), recovery codes (hashed) | Optional second step at sign-in |
+| `files` (new) | owner type and id, name, type, size, checksum, uploaded by | Company logo first; photos and documents in P2 |
+
+Naming a timekeeper does not silently give rights: the screen shows what is missing and offers to add it.
+
+### Employees (P2)
+
+```mermaid
+erDiagram
+  employees ||--o{ employee_pay : "dated pay"
+  employees ||--o{ assignments : "dated site"
+  employees ||--o{ transfers : "request and approval"
+  transfers |o--o| assignments : creates
+  sites ||--o{ assignments : ""
+  employees ||--o{ employee_documents : has
+```
+
+| Table | Main fields | Notes |
+|---|---|---|
+| `employees` | number, category (`labor` or `staff`), name, father's name, CNIC, phone, address, photo, designation, department, joining and leaving date, status, bank details | Number and CNIC unique in the company |
+| `employee_pay` | from date, amount, reason, created by | Daily wage for labor, monthly salary for staff. Separate table so `wages.view` guards it in one place |
+| `assignments` | site, from date, to date | No two may overlap for one person (database constraint) |
+| `transfers` | from and to site, effective date, reason, status, approver | Approval closes one assignment and opens the next |
+
+A person who changes between labor and staff leaves one record and starts another, linked to it. The pay basis differs, and
+one history with two meanings would be easy to misread.
+
+### Rules (P3)
+
+| Table | Main fields |
+|---|---|
+| `rules` | key, scope type, scope id, category (`labor`, `staff` or both), value, from, to, status, reason, created by, approved by, previous value |
+| `attendance_statuses` | code, name, Urdu name, meaning, paid part of a day, active |
+| `public_holidays` | date, name, paid or unpaid per category, project or site (optional) |
+
+### Attendance and leave (P4 to P6)
+
+| Table | Main fields | Notes |
+|---|---|---|
+| `attendance_days` | site, date, category, status, submitted by and at | One sheet per site, date and category |
+| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime approved, remarks, client id | **Unique employee + date.** The client id makes an offline resend harmless |
+| `attendance_corrections` | entry, old values, requested values, reason, status, decided by | Never edited after a decision |
+| `leave_types`, `leave_requests` | type, dates, days, status, decided by | |
+| `leave_ledger` | employee, type, date, days in or out, source | The balance is the sum, never stored |
+| `medical_leaves` | employee, dates, notified by, status, certificate file, HR comment | Own process |
+| `notifications` | user, kind, record, read at; `notification_deliveries` per channel | In-app now; other channels add deliveries |
+
+### Payroll (P7, P8)
+
+```mermaid
+erDiagram
+  payroll_runs ||--o{ payroll_items : "one per employee"
+  payroll_items ||--o{ payroll_lines : "each earning and deduction"
+  payroll_items ||--o{ payroll_item_days : "attendance copy"
+  payroll_runs ||--|| payroll_snapshots : "rules used"
+  advances ||--o{ advance_recoveries : ""
+  payroll_items ||--o{ advance_recoveries : ""
+  employees ||--o{ pay_components : "dated allowances, deductions"
+  employees ||--o{ payroll_adjustments : "one-off amounts"
+```
+
+- `payroll_items` has an exclusion constraint on employee and period for every run that is not reversed. The database itself
+  refuses to pay anyone twice for the same days, even after the pay schedule changes.
+- `payroll_item_days` copies each day's site, status, hours, wage and cost. Site and project cost comes from these rows.
+
+## 4. Rules engine
+
+One question: **what is the value of rule K for employee E on date D?**
+
+1. Find the employee's category and site on that date, and the site's project.
+2. Take the active rules for K whose dates include D and whose category is empty or matches.
+3. The first match in this order wins:
+
+| Order | Scope |
+|---|---|
+| 1 | Employee |
+| 2 | Site, for this category |
+| 3 | Site, for everyone |
+| 4 | Project, for this category |
+| 5 | Project, for everyone |
+| 6 | Category |
+| 7 | Company |
+| 8 | The starting value in the rule registry |
+
+**Which date?** Each rule is marked *day* or *period* in the registry.
+
+- *Day* rules are asked for each attendance date.
+- *Period* rules are asked once, for the first day of the pay period, or the first day employed if later. A change made
+  mid-month therefore starts with the next period.
+
+**Registry.** `RULES` in `packages/shared` lists each rule's key, question, type, limits, options, starting value, day or period,
+and the scopes it allows. Settings screens are built from it. The values are in the database.
+
+**Saving a rule**
+
+- The same rule at the same scope may not overlap in time (database constraint). A new value closes the old one the day before.
+- A reason is always required. A rule can wait as `pending` for approval if the company asks for that.
+- A start date inside a finalized payroll period of anyone it covers is refused, with the first allowed date in the message.
+- Active rules are never edited or deleted, only ended and followed by a new one. That is the history.
+
+**Contradictions refused**, for example: half-day hours above full-day hours; fixed overtime rate chosen without a rate; pay
+periods that leave a gap or overlap; carry-forward limit with "expires" chosen; no working day in the week.
+
+**Snapshot.** Calculating payroll stores every rule value used, where it came from and the rule's id. Approving freezes it.
+
+## 5. Rule catalogue
+
+Starting values come from the brief; HR confirms them before the first real payroll. D = day rule, P = period rule.
+
+### Attendance and hours
+
+| Rule | | Starting value | Other options |
+|---|---|---|---|
+| Standard hours per day | D | 8 | Any |
+| Weekly holidays | D | Sunday | Any days, or none |
+| Half day allowed | D | Yes, pays half | No, or another part |
+| Submission deadline | D | 12:00 the next day | Any time and day |
+| Late submission | D | Allowed and marked late | Refused, or needs HR |
+| Locking | D | At submission | After HR approval, or after some hours |
+| Correction needs approval | D | Yes | No |
+| Wage shown on the register | D | Yes | No (also needs `wages.view`) |
+
+### Overtime (labor and staff set separately)
+
+| Rule | | Labor | Staff | Other options |
+|---|---|---|---|---|
+| Overtime paid | D | Yes | No | |
+| Hourly rate | D | Daily pay ÷ standard hours × multiplier | same | Fixed amount per hour |
+| Multiplier, working day | D | 1.5 | 1.5 | Any |
+| Multiplier, holiday | D | 1.5 | 1.5 | Any |
+| Most hours per day | D | 4 | 4 | Any, or no limit |
+| Needs HR approval | D | Yes | Yes | No |
+| Rounding of hours | D | None | None | Nearest 15, 30 or 60 minutes, or down |
+
+### Labor pay
+
+| Rule | | Starting value | Other options |
+|---|---|---|---|
+| Pay schedule | P | 1st to 15th, 16th to month end | Weekly, every two weeks, monthly, own days |
+| Weekly holiday | D | Unpaid | Paid, or paid only if present the day before and after |
+| Public holiday | D | Paid | Unpaid |
+| Work on a holiday | D | Normal day's wage | Wage × a multiplier, or all hours as overtime |
+
+### Staff pay
+
+| Rule | | Starting value | Other options |
+|---|---|---|---|
+| Pay schedule | P | Calendar month | Own start day |
+| Salary divisor | P | 30 | Days in the month, working days, own number |
+| Weekly and public holidays | D | Paid | Unpaid |
+| Part month | P | Salary × days employed ÷ days in the month | Days employed × salary ÷ divisor |
+
+### Leave and medical leave
+
+| Rule | | Starting value | Other options |
+|---|---|---|---|
+| Paid leave per month, staff | P | 4 | Any |
+| Paid leave per month, labor | P | 0 | Any |
+| Unused paid leave | P | Expires at month end | Carries forward, up to a limit |
+| Leave above the allowance | P | Unpaid | Taken from the next month, or refused |
+| Medical leave, staff | D | Paid, 8 days a year | Unpaid, part paid, monthly limit |
+| Medical leave, labor | D | Unpaid | Paid, with a limit |
+| Medical certificate | D | Needed after 2 days | Always, never, other number |
+| Longest medical leave in a row | D | No limit | Any |
+| Medical leave uses ordinary leave | D | No | Yes, or once the medical allowance is used up |
+
+### Payroll and approvals
+
+| Rule | | Starting value | Other options |
+|---|---|---|---|
+| Final pay rounding | P | Nearest rupee | None, nearest 5 or 10, always down |
+| Most of net pay taken for advances | P | 50% | Any |
+| Approval steps | P | Review, then approve | Approve only |
+| Approving your own work | D | Allowed | Must be another person. Set separately for payroll, corrections, leave, medical leave, overtime, transfers and rules |
+
+Pay schedules allow only company or category scope. If sites had different schedules, a transferred worker would have
+overlapping periods.
+
+## 6. Attendance and leave
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Submitted: timekeeper submits
+  Submitted --> Frozen: at once, or as the locking rule says
+  Frozen --> CorrectionRequested
+  CorrectionRequested --> Frozen: refused
+  CorrectionRequested --> CorrectionApproved: HR approves
+  CorrectionApproved --> Corrected: new values written
+```
+
+- The sheet (`attendance_days`) is draft, submitted or frozen. The correction steps belong to one person's entry, so
+  correcting one worker does not reopen the whole site.
+- People on a sheet are those **assigned to that site on that date**, not those assigned today.
+- The server checks lock, rights and assignment again when an offline entry arrives. If the day is closed, the entry becomes
+  a correction request.
+- Each status has a fixed *meaning* (present, half, absent, paid leave, unpaid leave, medical, holiday). HR can rename or add
+  statuses, but each maps to one meaning, so payroll never depends on a name.
+- Approved leave writes the entry for that day. Medical leave never turns into ordinary leave or absence unless its rule says so.
+
+## 7. Pay formulas
+
+All sums use exact decimals. Each line is rounded to 2 places, half up; only the final net uses the rounding rule, and the
+difference is shown as its own line.
+
+### Labor
+
+```text
+day pay      = daily wage on that date × paid part of that day
+hourly rate  = daily wage ÷ standard hours × multiplier       (or the fixed rate)
+overtime     = approved hours × hourly rate
+gross        = day pay + overtime + allowances
+net          = gross − deductions − advance recovery ± adjustments
+```
+
+Example: 13 × 1,500 = 19,500.00; overtime 10 × (1,500 ÷ 8 × 1.5 = 281.25) = 2,812.50; gross **22,312.50**.
+With the starting rule (nearest rupee) the worker is paid 22,313, shown with a rounding line of 0.50.
+
+### Staff
+
+```text
+earned salary     = salary, or the part-month amount
+daily rate        = salary ÷ divisor
+unpaid days       = absences + unpaid leave + leave above the allowance + unpaid medical days
+absence deduction = unpaid days × daily rate, never more than the earned salary
+gross             = earned salary + allowances + overtime + other earnings
+net               = gross − absence deduction − deductions − advance recovery ± adjustments
+```
+
+Example: 60,000 ÷ 30 = 2,000; 6 leave days, 4 paid, 2 × 2,000 = 4,000; net **56,000.00**.
+
+**Cases that are easy to get wrong**
+
+| Case | Rule |
+|---|---|
+| Divisor 30 in a 31-day month, absent throughout | Deduction stops at the earned salary; pay is never negative |
+| Divisor 30 in February, absent throughout | 28 × rate would leave two days' pay. With no paid attendance or leave in the period, the whole salary is deducted |
+| Salary revised mid-month | Earned salary is split by calendar days; each unpaid day uses the rate of its own date |
+| Wage revised mid-period | Each day uses that date's wage |
+| Deductions exceed pay | Net stops at zero; advance recovery is reduced first and the rest stays owing |
+| Worked on an unpaid weekly holiday | Paid by the "work on a holiday" rule |
+| Attendance missing for a day | Payroll cannot be submitted until it is entered, or HR marks the day with a reason |
+
+## 8. Payroll runs
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Calculated
+  Calculated --> UnderReview
+  UnderReview --> Calculated: recalculate
+  UnderReview --> PendingApproval: HR submits
+  PendingApproval --> UnderReview: sent back
+  PendingApproval --> Approved
+  Approved --> Finalized
+  Finalized --> Paid
+  Finalized --> Reversed
+  Paid --> Reversed: reason and right needed
+```
+
+- A run is for one category and period, and for a site, a project or the whole company.
+- **A worker who moved** is paid once, in the run of the site they were at on their last day in the period. The cost of each day
+  still goes to the site worked.
+- From *Approved*, nothing recalculates. A database trigger refuses changes to items, lines and days of an approved run;
+  only the status may move on.
+- Before approval, a change to attendance, pay or rules marks the run "out of date", and it must be calculated again.
+- A correction to a day already in a finalized run creates an adjustment for the next one: new amount minus paid amount,
+  worked out with the rules in the original snapshot.
+- Reversal keeps the old run, gives back its advance recoveries, and frees the period for a new run. If the run was paid, the
+  amount already paid is carried into the new run as a deduction.
+- **Daily cost is an estimate** worked out from attendance when asked for, never stored, and never added to payroll. Staff daily
+  cost = salary ÷ days in the month. Totals for payable and paid come only from finalized runs.
+
+## 9. Rights
+
+Each user has rights **per site**: a level for each module, and extra rights. Levels: none, view, add, change, delete; each
+includes the ones before. Templates fill in the ticks and any tick can be changed.
+
+| | HR Manager | HR Officer | Timekeeper | Management |
+|---|---|---|---|---|
+| Projects and sites | Change | View | – | View |
+| Employees | Delete | Change | View | View |
+| Attendance | Delete | Change | Add | View |
+| Leave | Delete | Change | – | View |
+| Medical leave | Delete | Change | Add | View |
+| Payroll | Delete | Change | – | View |
+| Reports | View | View | – | View |
+| See wages | Yes | Yes | Yes | Yes |
+| Change wages | Yes | – | – | – |
+| Approve transfers | Yes | – | – | – |
+| Approve attendance, leave, medical leave | Yes | Yes | – | – |
+| Approve payroll, mark it paid | Yes | – | – | – |
+| Change HR rules | Yes | – | – | – |
+| Enter or change past dates | Yes | Yes | – | – |
+
+- The Super Administrator has every right in their own company, and alone manages users, company settings and backups.
+- The platform owner's rights are outside this table and no company screen shows them.
+- Approving is never part of "change". Whether you may approve *your own* entry is a rule (section 5), checked by the
+  server; the log marks when both were the same person.
+- A payroll run for several sites needs the right in every one of them.
+- "Delete" never removes history: finalized payroll, frozen attendance, and any record in use cannot be deleted.
+
+## 10. Menu
+
+| Group | Items |
+|---|---|
+| | Home (the dashboard, P9) |
+| Workforce | Projects and Sites · Labor · Staff · Site Transfers |
+| Attendance & Leave | Daily Attendance · History · Pending Submissions · Corrections · Leave · Medical Leave |
+| Payroll | Labor Payroll · Staff Payroll · Approval · History · Advances |
+| Reports | Reports |
+| Setup | Settings · HR and Payroll Rules · Company · Users · Lists · Number formats · Audit log · Backups |
+
+People see only what they have rights to. Sites move from Setup into "Projects and Sites" in Phase 1. Frozen attendance is a
+filter in Attendance History, not a separate page. The timekeeper gets Daily Attendance as the home page, with History,
+Corrections and Medical Leave, in English or Urdu.
+
+## 11. Decisions and reasons
+
+| Decision | Reason |
+|---|---|
+| Company separation in the database | A forgotten filter in one query cannot show another company's payroll |
+| Rules in one table with a registry, not a table per policy | One engine, one history and one screen pattern; a new rule needs no migration |
+| Dated rows for pay, site and rules | Any past day can be worked out again exactly |
+| Pay calculated by pure functions | Hundreds of cases can be tested in seconds |
+| Payroll keeps full copies | It can be printed the same in ten years, whatever changes since |
+| Leave balance is a sum of entries | A stored balance drifts when something is corrected |
+| No ledger | The owner chose payroll only, with an Excel summary for the accountant |
+| Optional phone code uses an authenticator app | Works without SMS cost or an outside service |
+| Reports worked out on request; PDF through the browser's print | Nothing stored can go stale, and no PDF engine to look after on the server |

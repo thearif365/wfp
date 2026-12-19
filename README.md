@@ -1,7 +1,7 @@
 # Workforce & Payroll
 
 Attendance, payroll and HR for construction companies with a head office and many sites.
-Plan: [docs/PHASES.md](docs/PHASES.md). Rules for developers: [CLAUDE.md](CLAUDE.md).
+Plan: [docs/PHASES.md](docs/PHASES.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Rules for developers: [CLAUDE.md](CLAUDE.md).
 
 ## First-time setup (Windows, PowerShell)
 
