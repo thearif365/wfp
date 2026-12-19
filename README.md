@@ -30,7 +30,24 @@ pnpm dev               # http://localhost:5283 (API on port 4320)
 If the platform owner loses both their phone and their recovery codes, run `pnpm phone-code:off <User ID>` on the server.
 Phone codes are locked with `JWT_SECRET`: after changing it, people use a recovery code or have the phone code switched off, then set it up again.
 
-Sign in with `SEED_PLATFORM_LOGIN`, or with `demo.admin`, `demo.hr`, `demo.manager` or `demo.keeper1` and your demo password.
+Sign in with `SEED_PLATFORM_LOGIN`, or with `demo.admin`, `demo.hr`, `demo.officer`, `demo.manager`, `demo.keeper1` or `demo.keeper2` and your demo password.
+
+## Restore the whole database
+
+The platform owner's **Backups** page makes the copies (`.dump` files in `backups/database`). Putting one back replaces
+**everything**, for every company, so it is done by hand:
+
+1. Stop the program. On a new computer, first do the set-up above up to `pnpm db:setup`.
+2. Put the copy back, with your PostgreSQL version and file name. It asks for `MIGRATOR_DB_PASSWORD`.
+
+   ```powershell
+   & "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" --clean --if-exists --no-owner --single-transaction -h localhost -U wfp_migrator -d wfp backups\database\<file>.dump
+   ```
+
+3. Run `pnpm db:deploy` and `pnpm db:policies`, then start the program. Never skip the policies: they also protect the audit log again.
+
+Keep `.env` safe as well, outside the database copy: without the same `JWT_SECRET`, phone codes stop working. One company's data is
+restored inside the program, on its **Backups** page.
 
 ## Checks
 

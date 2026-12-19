@@ -78,5 +78,7 @@ For the Super Administrator, under **Settings**:
   HR Manager or Timekeeper, then change any switch. **Also in new sites** gives them the same rights in every site added later.
 - **Lists:** designations, departments, document types and payment methods.
 - **Number formats:** how payrolls, payslips and transfers are numbered.
-- **Backups:** save a copy of the company's records, or bring one back.
+- **Backups:** **Back up now** saves a copy of the company's records. A copy is also made every day. Download one now and then and keep it
+  on another computer. **Restore** replaces today's records with the copy: type the company code to confirm. A safety copy of today is made
+  first, everyone else signs in again, and users added after the copy are switched off.
 - **Audit log:** who changed what, and when.

@@ -35,12 +35,19 @@ export function UsersPage() {
   const fmt = useFormat();
   const [q, setQ] = useState('');
   const [form, setForm] = useState<Form | null>(null);
+  const [allSites, setAllSites] = useState(true);
   const list = useQuery({ queryKey: ['users', q], queryFn: () => get<UserRow[]>(`/api/v1/users?q=${encodeURIComponent(q)}`) });
   const all = useQuery({ queryKey: ['users', ''], queryFn: () => get<UserRow[]>('/api/v1/users?q=') }); // User IDs in use, whatever the filter
   const sites = useQuery({ queryKey: ['sites', ''], queryFn: () => get<Site[]>('/api/v1/sites?q=') });
   const activeSites = sites.data?.filter((b) => b.isActive) ?? [];
   const modules = MODULES.filter((m) => me?.enabledModules.includes(m.key));
-  useOpenParam(list.data, (u) => setForm(toForm(u)));
+  // "Same for all sites" starts on only when every site has the same rights: otherwise one change would reach sites the person does not work in.
+  const edit = (u: UserRow) => {
+    const keys = activeSites.map((s) => [...(u.access.find((a) => a.siteId === s.id)?.permissions ?? [])].sort().join());
+    setAllSites(!!sites.data && new Set(keys).size <= 1);
+    setForm(toForm(u));
+  };
+  useOpenParam(sites.data && list.data, edit);
 
   const close = () => { setForm(null); save.reset(); remove.reset(); codeOff.reset(); };
   const done = () => { close(); qc.invalidateQueries({ queryKey: ['users'] }); };
@@ -53,7 +60,6 @@ export function UsersPage() {
     if (await askConfirm({ title: 'Switch off the phone code?', text: `${form!.name} is signed out, and signs in with the password alone until the phone code is set up again. Do this only when you are sure who is asking.`, ok: 'Switch off', danger: true })) codeOff.mutate(form!.id!);
   };
 
-  const [allSites, setAllSites] = useState(true);
   const keysIn = (f: Form, siteId: string) => f.access.find((a) => a.siteId === siteId)?.permissions ?? [];
   /** Changes the keys of one site (or of every site with "Same for all sites"). */
   const change = (siteId: string, fn: (keys: string[]) => string[]) => setForm((f) => {
@@ -81,14 +87,14 @@ export function UsersPage() {
   return (
     <div className="report-page">
       <ListHeader title="Users" subtitle="Who can sign in, and what they can do in each site." search={q} onSearch={setQ} addLabel="Add user" tools={<ExportButtons disabled={!list.data?.length} rows={excel} />}
-        onAdd={() => setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, newSites: false, access: [] })} />
+        onAdd={() => { setAllSites(true); setForm({ loginId: '', name: '', password: '', role: 'user', isActive: true, newSites: false, access: [] }); }} />
       <PrintHead title="Users" details={[q && `Filter: ${q}`]} />
       <div className="table-wrap">
         <table className="grid">
           <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Phone code</th><th>Status</th></tr></thead>
           <tbody>
             {list.data?.map((u) => (
-              <tr key={u.id} className="clickable" onClick={() => setForm(toForm(u))}>
+              <tr key={u.id} className="clickable" onClick={() => edit(u)}>
                 <td><div className="cell-main">{u.name}</div><div className="cell-sub">{u.loginId}</div></td>
                 <td>{ROLE_LABELS[u.role]}</td>
                 <td>{sitesText(u)}</td>

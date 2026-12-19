@@ -4,7 +4,7 @@ const secured = { security: [{ bearer: [] }] };
 
 export const openapi = {
   openapi: '3.0.3',
-  info: { title: 'Workforce & Payroll API', version: '0.2.0', description: 'Multi-site construction workforce, attendance, leave and payroll. Every company is isolated inside the database. What the platform owner does is logged only for the platform owner.' },
+  info: { title: 'Workforce & Payroll API', version: '0.3.0', description: 'Multi-site construction workforce, attendance, leave and payroll. Every company is isolated inside the database. What the platform owner does is logged only for the platform owner.' },
   servers: [{ url: '/' }],
   components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
   paths: {
