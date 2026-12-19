@@ -60,6 +60,7 @@ export function LoginPage() {
           </div>
         )}
         <SupportLine />
+        {brand.groupLogo && <p className="login-group"><span>Part of</span><img src={brand.groupLogo} alt="Group logo" /></p>}
       </form>
     </div>
   );

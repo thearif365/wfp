@@ -14,6 +14,7 @@ import { settingsRouter } from './modules/settings/settings.routes';
 import { backupsRouter } from './modules/backups/backups.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { companyRouter } from './modules/company/company.routes';
+import { employeesRouter } from './modules/employees/employees.routes';
 import { projectsRouter } from './modules/projects/projects.routes';
 import { metaRouter } from './modules/meta/meta.routes';
 import { platformRouter } from './modules/platform/platform.routes';
@@ -75,6 +76,7 @@ export function createApp() {
   app.use('/api/v1/platform', platformRouter);
   app.use('/api/v1', companyRouter);
   app.use('/api/v1', projectsRouter);
+  app.use('/api/v1', employeesRouter);
   app.use('/api/v1', listsRouter);
   app.use('/api/v1', settingsRouter);
   app.use('/api/v1', backupsRouter);

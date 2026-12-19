@@ -15,26 +15,31 @@ import { imageProblem } from './image-check';
  */
 export const BRAND_KEYS = ['brandName', 'brandTagline', 'brandColor', 'supportPhone', 'supportEmail', 'supportWebsite', 'printFooter'] as const;
 export const LOGO_KEY = 'brandLogo';
+/** A second, small logo at the foot of the sign-in page: the group of companies the customer belongs to. */
+export const GROUP_LOGO_KEY = 'brandGroupLogo';
 export const LOGO_MAX_BYTES = 300 * 1024;
 
 export interface Brand {
-  name: string; tagline: string; color: string; defaultTheme: string; supportPhone: string; supportEmail: string; supportWebsite: string; printFooter: string; logo: string | null;
+  name: string; tagline: string; color: string; defaultTheme: string; supportPhone: string; supportEmail: string; supportWebsite: string; printFooter: string; logo: string | null; groupLogo: string | null;
 }
 
 type Reader = Pick<Tx, 'platformSetting'>;
 
 /** Public: the sign-in page shows it before anyone signs in. */
 export async function readBrand(db: Reader): Promise<Brand> {
-  const rows = await db.platformSetting.findMany({ where: { key: { in: [...BRAND_KEYS, LOGO_KEY, 'defaultTheme'] } } });
+  const rows = await db.platformSetting.findMany({ where: { key: { in: [...BRAND_KEYS, LOGO_KEY, GROUP_LOGO_KEY, 'defaultTheme'] } } });
   const v = (key: string) => {
     const row = rows.find((r) => r.key === key);
     return String(row ? row.value ?? '' : settingDef(key)?.default ?? '');
   };
-  const logo = rows.find((r) => r.key === LOGO_KEY)?.value;
+  const picture = (key: string) => {
+    const value = rows.find((r) => r.key === key)?.value;
+    return typeof value === 'string' && value ? value : null;
+  };
   return {
     name: v('brandName') || String(settingDef('brandName')?.default ?? ''), tagline: v('brandTagline'), color: v('brandColor'), defaultTheme: v('defaultTheme') || DEFAULT_THEME_KEY,
     supportPhone: v('supportPhone'), supportEmail: v('supportEmail'), supportWebsite: v('supportWebsite'), printFooter: v('printFooter'),
-    logo: typeof logo === 'string' && logo ? logo : null,
+    logo: picture(LOGO_KEY), groupLogo: picture(GROUP_LOGO_KEY),
   };
 }
 
@@ -47,23 +52,24 @@ export function checkLogo(dataUrl: string) {
 }
 
 /**
- * The logo new installs start with: apps/backend/assets/brand-logo.(png|jpg|jpeg|webp), if there is one.
+ * The logo new installs start with: apps/backend/assets/<name>.(png|jpg|jpeg|webp), if there is one.
  * Same path from src/services and dist/services. Returns a checked data URL, or null.
  */
-export function defaultLogo(dir = path.resolve(__dirname, '..', '..', 'assets')): string | null {
+export function defaultLogo(name: 'brand-logo' | 'group-logo' = 'brand-logo', dir = path.resolve(__dirname, '..', '..', 'assets')): string | null {
   const types: Record<string, string> = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp' };
   for (const [ext, type] of Object.entries(types)) {
-    const file = path.join(dir, `brand-logo.${ext}`);
+    const file = path.join(dir, `${name}.${ext}`);
     if (fs.existsSync(file)) return checkLogo(`data:image/${type};base64,${fs.readFileSync(file).toString('base64')}`);
   }
   return null;
 }
 
 /** Sets (or with null removes) the logo. A removed logo is kept as "none" (empty), so updates never bring the default back. */
-export async function saveLogo(tx: Tx, ctx: AuthCtx, logo: string | null) {
-  const before = (await tx.platformSetting.findUnique({ where: { key: LOGO_KEY } }))?.value ? 'set' : 'none';
+export async function saveLogo(tx: Tx, ctx: AuthCtx, logo: string | null, which: 'main' | 'group' = 'main') {
+  const key = which === 'group' ? GROUP_LOGO_KEY : LOGO_KEY;
+  const before = (await tx.platformSetting.findUnique({ where: { key } }))?.value ? 'set' : 'none';
   const value = (logo ? checkLogo(logo) : '') as Prisma.InputJsonValue;
-  await tx.platformSetting.upsert({ where: { key: LOGO_KEY }, create: { key: LOGO_KEY, value }, update: { value } });
-  await audit(tx, ctx, { action: 'update', entity: 'brand_logo', before: { logo: before }, after: { logo: logo ? 'set' : 'none' } });
+  await tx.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  await audit(tx, ctx, { action: 'update', entity: which === 'group' ? 'group_logo' : 'brand_logo', before: { logo: before }, after: { logo: logo ? 'set' : 'none' } });
   return readBrand(tx);
 }

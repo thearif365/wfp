@@ -2,6 +2,7 @@ import { parseSearch, type ParsedSearch, type SearchHit } from '@wfp/shared';
 import type { Tx } from '../db/prisma';
 import type { AuthCtx } from '../middleware/auth';
 import { companySearch } from '../modules/company/company.search';
+import { employeesSearch } from '../modules/employees/employees.search';
 import { projectsSearch } from '../modules/projects/projects.search';
 import { platformSearch } from '../modules/platform/platform.search';
 
@@ -9,7 +10,7 @@ import { platformSearch } from '../modules/platform/platform.search';
  * Universal search. Each module supplies providers; a provider decides whether the signed-in user may
  * search it (`allowed`) and returns up to `limit` hits for the parsed query (text, amount, date).
  *
- * EVERY NEW MODULE WITH RECORDS ADDS A PROVIDER (e.g. employees: number, name, CNIC, mobile)
+ * EVERY NEW MODULE WITH RECORDS ADDS A PROVIDER (see employees.search.ts)
  * in `modules/<area>/<area>.search.ts` and lists it below.
  */
 export interface SearchProvider {
@@ -18,7 +19,7 @@ export interface SearchProvider {
   search: (tx: Tx, ctx: AuthCtx, q: ParsedSearch, limit: number) => Promise<SearchHit[]>;
 }
 
-const PROVIDERS: SearchProvider[] = [...platformSearch, ...projectsSearch, ...companySearch];
+const PROVIDERS: SearchProvider[] = [...platformSearch, ...employeesSearch, ...projectsSearch, ...companySearch];
 
 /** Runs every allowed provider. Row-level security still applies inside each one. */
 export async function universalSearch(tx: Tx, ctx: AuthCtx, raw: string, limit = 6): Promise<SearchHit[]> {

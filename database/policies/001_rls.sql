@@ -30,7 +30,7 @@ REVOKE UPDATE, DELETE ON TABLE audit_logs FROM wfp_app;   -- append-only
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['company_settings','projects','sites','site_people','user_sites','list_items','doc_series','number_sequences'] LOOP
+  FOREACH t IN ARRAY ARRAY['company_settings','projects','sites','site_people','user_sites','list_items','doc_series','number_sequences','employees','employee_pay','assignments'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_all', t);

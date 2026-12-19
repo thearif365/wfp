@@ -80,6 +80,13 @@ export const SETTINGS: SettingDef[] = [
     options: [{ value: 'side', label: 'On the left side' }, { value: 'top', label: 'Across the top' }],
     help: 'Where the menu sits on a computer, with either view. Phones always use the slide-in menu.' },
   { key: 'decimals', label: 'Money decimals', type: 'number', scope: 'company', default: 2, help: 'Decimal places shown for amounts' },
+  { key: 'employeePrefixLabor', label: 'Labor number starts with', type: 'text', scope: 'company', section: 'Employee numbers', default: 'L', optional: true, help: 'Up to 6 letters or digits: L gives L-0001. Numbers already given stay.' },
+  { key: 'employeePrefixStaff', label: 'Staff number starts with', type: 'text', scope: 'company', section: 'Employee numbers', default: 'S', optional: true, help: 'S gives S-0001. Numbers already given stay.' },
+  { key: 'employeeNumberDigits', label: 'Digits in employee numbers', type: 'number', scope: 'company', section: 'Employee numbers', default: 4, min: 1, max: 8, help: '4 gives L-0001' },
+  // Business rules.
+  { key: 'cnicRequired', label: 'Who must have a CNIC number on record?', type: 'select', scope: 'company', group: 'rules', section: 'Employees', default: 'everyone',
+    options: [{ value: 'everyone', label: 'Everyone' }, { value: 'staff', label: 'Staff only' }, { value: 'nobody', label: 'Nobody: it may be left empty' }],
+    help: 'A CNIC that is typed in is always checked, and cannot belong to two people who are working.' },
 
 ];
 

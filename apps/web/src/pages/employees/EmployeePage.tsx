@@ -1,0 +1,132 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CATEGORY_LABELS, formatCnic, PAY_LABELS } from '@wfp/shared';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Icon } from '@/components/Icon';
+import { ExportButtons, PrintHead } from '@/components/PrintPage';
+import { Badge, ErrorText, Field, FormDialog, FormGrid, PageHeader } from '@/components/ui';
+import { api, del, get, post } from '@/lib/api';
+import { confirmDelete } from '@/lib/confirm';
+import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type Employee } from '@/lib/employees';
+import { useFormat } from '@/lib/format';
+import { EmployeeForm } from './EmployeeForm';
+
+type Box = { kind: 'pay'; fromDate: string; amount: string; reason: string } | { kind: 'leave'; lastDay: string; reason: string } | { kind: 'back'; fromDate: string; siteId: string };
+
+/** One worker or staff member: details, wages over time and the sites they worked at. */
+export function EmployeePage() {
+  const { id = '' } = useParams();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const fmt = useFormat();
+  const sites = useEmployeeSites();
+  const data = useQuery({ queryKey: ['employees', 'one', id], queryFn: () => get<Employee>(`${EMPLOYEES}/${id}`) });
+  const [editing, setEditing] = useState(false);
+  const [box, setBox] = useState<Box | null>(null);
+
+  const close = () => { setBox(null); save.reset(); };
+  const reload = () => qc.invalidateQueries({ queryKey: ['employees'] });
+  const save = useMutation({
+    mutationFn: ({ kind, ...body }: Box) => post(`${EMPLOYEES}/${id}/${{ pay: 'pay', leave: 'leave', back: 'come-back' }[kind]}`, body),
+    onSuccess: () => { close(); void reload(); },
+  });
+  const removePay = useMutation({ mutationFn: (payId: string) => api(`${EMPLOYEES}/${id}/pay/${payId}`, { method: 'DELETE' }), onSuccess: () => void reload() });
+  const remove = useMutation({
+    mutationFn: () => del(`${EMPLOYEES}/${id}`),
+    onSuccess: () => { navigate(`/employees/${e?.category ?? 'labor'}`, { replace: true }); void qc.invalidateQueries({ queryKey: ['employees', 'list'] }); },
+  });
+
+  const e = data.data;
+  if (!e) return data.error ? <ErrorText error={data.error} /> : <p className="muted">Loading…</p>;
+  const label = PAY_LABELS[e.category];
+  const list = `/employees/${e.category}`;
+  const money = (n: number) => `${fmt.symbol} ${fmt.money(n)}`.trim();
+  const status = STATUS_WORDS[e.status];
+  const openTo = (sites.data ?? []).filter((s) => s.isActive && (s.mayAdd || s.id === e.site.id));
+  const facts = (rows: [string, ReactNode][]) => (
+    <div className="table-wrap facts"><table className="grid"><tbody>{rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v || <span className="muted">-</span>}</td></tr>)}</tbody></table></div>
+  );
+
+  return (
+    <div className="report-page person">
+      <Link to={list} className="back-link no-print"><Icon name="ArrowLeft" size={16} />{CATEGORY_LABELS[e.category]}</Link>
+      <PageHeader title={e.name} subtitle={<><span className="code">{e.number}</span> · {e.designation.name} · {e.site.name} <Badge tone={status.tone}>{status.text}</Badge></>} actions={
+        <>
+          <ExportButtons name={`${e.number} ${e.name}`} />
+          {e.mayChange && !e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'leave', lastDay: fmt.today(), reason: '' })}>Left work</button>}
+          {e.mayChange && e.leavingDate && <button type="button" className="btn" onClick={() => setBox({ kind: 'back', fromDate: fmt.today(), siteId: openTo.find((s) => s.id === e.site.id)?.id ?? openTo[0]?.id ?? '' })}>Came back</button>}
+          {e.mayChange && <button type="button" className="btn primary" onClick={() => setEditing(true)}><Icon name="Pencil" size={16} />Edit</button>}
+        </>
+      } />
+      <PrintHead title={`${e.name} (${e.number})`} details={[CATEGORY_LABELS[e.category], e.site.name, status.text]} />
+      <ErrorText error={removePay.error ?? remove.error} />
+
+      <div className="person-grid">
+        <section>
+          <div className="section-row"><h2>Details</h2></div>
+          {facts([
+            ["Father's name", e.fatherName], ['CNIC', formatCnic(e.cnic)], ['Mobile', e.phone], ['Address', e.address], ['Designation', e.designation.name], ['Department', e.department?.name],
+            ['Joined', fmt.date(e.joiningDate)], ...(e.leavingDate ? [['Last day', fmt.date(e.leavingDate)], ['Reason for leaving', e.leavingReason]] as [string, ReactNode][] : []), ...(e.notes ? [['Notes', e.notes]] as [string, ReactNode][] : []),
+          ])}
+        </section>
+        <div>
+          {e.seesPay && (
+            <section>
+              <div className="section-row">
+                <h2>{label}</h2>
+                {e.maySetPay && e.status !== 'left' && (
+                  <button type="button" className="btn small no-print" onClick={() => setBox({ kind: 'pay', fromDate: e.payHistory?.length ? fmt.today() : e.joiningDate, amount: '', reason: '' })}>{e.payHistory?.length ? 'Change wage' : 'Set wage'}</button>
+                )}
+              </div>
+              {e.payHistory?.length ? (
+                <div className="table-wrap"><table className="grid">
+                  <thead><tr><th>From</th><th className="num">Amount</th><th>Reason</th><th>Set by</th>{e.maySetPay && <th className="no-print" aria-label="Remove" />}</tr></thead>
+                  <tbody>{e.payHistory.map((p) => (
+                    <tr key={p.id} className={p.fromDate === e.pay?.fromDate ? 'now' : 'muted'}>
+                      <td className="nowrap">{fmt.date(p.fromDate)}{p.fromDate > fmt.today() && <div className="cell-sub">Not yet in force</div>}</td>
+                      <td className="num nowrap">{money(p.amount)}</td><td>{p.reason}</td><td>{p.setBy}</td>
+                      {e.maySetPay && <td className="no-print"><button type="button" className="icon-btn" aria-label={`Remove the wage from ${fmt.date(p.fromDate)}`} onClick={() => void confirmDelete('Remove this wage? Do this only when it was entered by mistake.', () => removePay.mutateAsync(p.id))}><Icon name="Trash2" size={16} /></button></td>}
+                    </tr>
+                  ))}</tbody>
+                </table></div>
+              ) : <p className="muted">No {label.toLowerCase()} yet.{e.maySetPay ? '' : ' HR fills it in.'}</p>}
+              {facts([['Paid by', e.paymentMethod?.name], ['Bank or wallet', e.bankName], ['Account title', e.accountTitle], ['Account number', e.accountNumber]])}
+            </section>
+          )}
+          <section>
+            <h2>Sites</h2>
+            <div className="table-wrap"><table className="grid">
+              <thead><tr><th>Site</th><th>From</th><th>To</th></tr></thead>
+              <tbody>{e.sites.map((s) => <tr key={s.id}><td>{s.site}</td><td className="nowrap">{fmt.date(s.fromDate)}</td><td className="nowrap">{s.toDate ? fmt.date(s.toDate) : <span className="muted">Still there</span>}</td></tr>)}</tbody>
+            </table></div>
+          </section>
+        </div>
+      </div>
+      {e.mayDelete && <p className="no-print"><button type="button" className="link danger" onClick={() => void confirmDelete(`Delete the record of ${e.name}? Do this only when it was added by mistake. For someone who stopped working, choose Left work.`, () => remove.mutateAsync())}>Delete this record</button></p>}
+
+      <EmployeeForm open={editing} category={e.category} employee={e} onClose={() => setEditing(false)} />
+      <FormDialog open={!!box} onClose={close} onSubmit={() => box && save.mutate(box)} busy={save.isPending} error={save.error}
+        title={box?.kind === 'pay' ? `${e.payHistory?.length ? 'Change' : 'Set'} ${label.toLowerCase()}` : box?.kind === 'leave' ? 'Left work' : 'Came back'}
+        subtitle={box?.kind === 'pay' ? (e.pay ? `Now ${money(e.pay.amount)}. Days before the start keep the old amount.` : undefined)
+          : box?.kind === 'leave' ? 'Their record and history stay. They leave the attendance list after the last day.' : 'The days they were away stay empty and unpaid.'}>
+        {box && (
+          <FormGrid cols={2}>
+            {box.kind === 'pay' && <>
+              <Field label={`New ${label.toLowerCase()} (${fmt.symbol})`}><input className="num-input" inputMode="decimal" value={box.amount} onChange={(x) => setBox({ ...box, amount: x.target.value })} /></Field>
+              <Field label="Starts on"><input type="date" value={box.fromDate} onChange={(x) => setBox({ ...box, fromDate: x.target.value })} /></Field>
+              <Field label="Reason" span="full"><input value={box.reason} onChange={(x) => setBox({ ...box, reason: x.target.value })} /></Field>
+            </>}
+            {box.kind === 'leave' && <>
+              <Field label="Last day of work"><input type="date" value={box.lastDay} onChange={(x) => setBox({ ...box, lastDay: x.target.value })} /></Field>
+              <Field label="Reason"><input value={box.reason} onChange={(x) => setBox({ ...box, reason: x.target.value })} /></Field>
+            </>}
+            {box.kind === 'back' && <>
+              <Field label="First day back"><input type="date" value={box.fromDate} onChange={(x) => setBox({ ...box, fromDate: x.target.value })} /></Field>
+              <Field label="Site"><select value={box.siteId} onChange={(x) => setBox({ ...box, siteId: x.target.value })}>{!openTo.length && <option value="">No open site</option>}{openTo.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+            </>}
+          </FormGrid>
+        )}
+      </FormDialog>
+    </div>
+  );
+}

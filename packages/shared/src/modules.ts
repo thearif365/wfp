@@ -26,6 +26,8 @@ export interface ModulePage {
   path: string; label: string; icon: string; need: 'view' | 'edit'; keywords?: string;
   /** Shown only when a company setting has this value. */
   when?: { setting: string; is: string };
+  /** Finished before the rest of its phase: no "P2" note in the menu. Remove it when BUILT_PHASE reaches the phase. */
+  built?: boolean;
 }
 
 export const MODULES = [
@@ -36,8 +38,8 @@ export const MODULES = [
   {
     key: 'employees', name: 'Employees', phase: 2, group: 'workforce', icon: 'IdCard',
     pages: [
-      { path: '/employees/labor', label: 'Labor', icon: 'Hammer', need: 'view', keywords: 'worker daily wage employee cnic' },
-      { path: '/employees/staff', label: 'Staff', icon: 'IdCard', need: 'view', keywords: 'employee monthly salary cnic' },
+      { path: '/employees/labor', label: 'Labor', icon: 'Hammer', need: 'view', built: true, keywords: 'worker daily wage employee cnic' },
+      { path: '/employees/staff', label: 'Staff', icon: 'IdCard', need: 'view', built: true, keywords: 'employee monthly salary cnic' },
       { path: '/employees/transfers', label: 'Site Transfers', icon: 'ArrowRightLeft', need: 'view', keywords: 'move employee site transfer' },
     ],
   },

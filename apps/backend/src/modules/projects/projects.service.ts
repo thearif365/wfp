@@ -256,9 +256,17 @@ async function siteFor(tx: Tx, ctx: AuthCtx, id: string, action: PermissionActio
   return site;
 }
 
+/** A site with people working at it stays on: switched off, they would drop out of attendance. */
+async function nobodyWorksAt(tx: Tx, ctx: AuthCtx, siteId: string) {
+  const today = toDate(todayIn(String((await getSettings(tx, ctx.tenantId!)).timezone)))!;
+  const n = await tx.assignment.count({ where: { siteId, OR: [{ toDate: null }, { toDate: { gte: today } }] } });
+  if (n) throw inUse(`${n === 1 ? '1 person still works' : `${n} people still work`} at this site. Move them, or record their last day, then switch it off.`);
+}
+
 export async function updateSite(tx: Tx, ctx: AuthCtx, id: string, input: SiteInput) {
   const site = await siteFor(tx, ctx, id, 'change');
   if (site.kind === 'head_office' && input.isActive === false) throw badRequest('The Head Office cannot be switched off.');
+  if (input.isActive === false && site.isActive) await nobodyWorksAt(tx, ctx, id);
   const projectId = await checkSite(tx, ctx, input, site);
   const before = { ...siteRow(site), people: await currentPeople(tx, id) };
   const saved = await tx.site.update({ where: { id }, data: { ...siteData(input), projectId, isActive: input.isActive ?? site.isActive } });
@@ -268,9 +276,10 @@ export async function updateSite(tx: Tx, ctx: AuthCtx, id: string, input: SiteIn
   return after;
 }
 
-/** Why a site cannot be deleted (empty = it can). Later phases add their checks here (employees, attendance...). */
+/** Why a site cannot be deleted (empty = it can). Later phases add their checks here (attendance...). */
 export async function siteUsage(tx: Tx, id: string): Promise<string[]> {
   const reasons: string[] = [];
+  if (await tx.assignment.count({ where: { siteId: id } })) return ['people work or worked there'];
   if (await tx.auditLog.count({ where: { siteId: id, entity: { not: 'site' } } })) reasons.push('entries were made in it');
   if (await tx.sitePerson.count({ where: { siteId: id, toDate: { not: null } } })) reasons.push('it has a history of people who ran it');
   return reasons;

@@ -62,6 +62,7 @@ model Company {
   settings  CompanySetting[]
   listItems ListItem[]
   docSeries DocSeries[]
+  employees Employee[]
 
   @@map("companies")
 }
@@ -122,10 +123,11 @@ model Site {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company    Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project?     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  userAccess UserSite[]
-  people     SitePerson[]
+  company     Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project     Project?     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  userAccess  UserSite[]
+  people      SitePerson[]
+  assignments Assignment[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -159,31 +161,31 @@ model SitePerson {
 
 /// Everyone who signs in. Platform owners have no company (tenant_id is null).
 model User {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String?   @map("tenant_id") @db.Uuid
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String?   @map("tenant_id") @db.Uuid
   /// The "User ID" typed at sign-in. Lower-case, unique across the whole platform.
-  loginId      String    @unique @map("login_id")
-  name         String
+  loginId       String    @unique @map("login_id")
+  name          String
   /// argon2 hash. Password rules: packages/shared/src/auth.ts and the company's settings.
-  passwordHash String    @map("password_hash")
+  passwordHash  String    @map("password_hash")
   /// platform_owner | company_owner | user
-  role         String
+  role          String
   /// Key of the chosen theme (themes.key); null = the company's default theme.
-  themeKey     String?   @map("theme_key")
+  themeKey      String?   @map("theme_key")
   /// Screen size the user picked: normal | compact | large (SCREEN_SIZES in packages/shared).
-  screenSize   String    @default("normal") @map("screen_size")
-  isActive     Boolean   @default(true) @map("is_active")
+  screenSize    String    @default("normal") @map("screen_size")
+  isActive      Boolean   @default(true) @map("is_active")
   /// Menu pages the user starred, in order (paths such as /attendance/daily). Shown under Favourites.
-  navFavorites String[]  @default([]) @map("nav_favorites")
+  navFavorites  String[]  @default([]) @map("nav_favorites")
   /// Actions picked for the Create menu (keys from the web app's CREATE_ACTIONS); empty = all the user may use.
-  createMenu   String[]  @default([]) @map("create_menu")
+  createMenu    String[]  @default([]) @map("create_menu")
   /// Sites added later: give this user the rights they have in all their sites.
-  newSites     Boolean   @default(false) @map("new_sites")
+  newSites      Boolean   @default(false) @map("new_sites")
   /// Raised on logout / password change: older sign-in tokens stop working.
-  tokenVersion Int       @default(0) @map("token_version")
-  failedLogins Int       @default(0) @map("failed_logins")
-  lockedUntil  DateTime? @map("locked_until") @db.Timestamptz(3)
-  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  tokenVersion  Int       @default(0) @map("token_version")
+  failedLogins  Int       @default(0) @map("failed_logins")
+  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
   /// Phone code at sign-in (authenticator app). Secrets are encrypted (services/phone-code.ts); never sent to a screen or a backup file.
   totpSecret    String?   @map("totp_secret")
   /// A secret shown as a QR code but not yet confirmed with a code.
@@ -194,8 +196,8 @@ model User {
   totpLastStep  Int       @default(0) @map("totp_last_step")
   /// SHA-256 hashes of the unused recovery codes.
   recoveryCodes String[]  @default([]) @map("recovery_codes")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company    Company?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   siteAccess UserSite[]
@@ -240,12 +242,97 @@ model ListItem {
 
   company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  projects Project[]
+  projects        Project[]
+  designationOf   Employee[] @relation("designation")
+  departmentOf    Employee[] @relation("department")
+  paymentMethodOf Employee[] @relation("paymentMethod")
 
   @@unique([tenantId, id])
   @@unique([tenantId, kind, code])
   @@index([tenantId, kind])
   @@map("list_items")
+}
+
+/// A worker (labor, daily wage) or staff member (monthly salary). Pay and site are dated rows of their own, so any past day
+/// can be worked out again. The database also checks (migration employees): one working record per CNIC, dates in order.
+model Employee {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  /// "L-0001". Follows the person across sites; never used again.
+  number          String
+  /// labor | staff. Fixed when the record is made.
+  category        String
+  name            String
+  fatherName      String?   @map("father_name")
+  /// 13 digits, without dashes.
+  cnic            String?
+  phone           String?
+  address         String?
+  designationId   String    @map("designation_id") @db.Uuid
+  departmentId    String?   @map("department_id") @db.Uuid
+  /// First day of work (first time, for someone who left and came back).
+  joiningDate     DateTime  @map("joining_date") @db.Date
+  /// Last day of work; null = no end in sight. The status on screen comes from these dates.
+  leavingDate     DateTime? @map("leaving_date") @db.Date
+  leavingReason   String?   @map("leaving_reason")
+  notes           String?
+  /// How they are paid. Like pay itself, shown only with the right "See wages".
+  paymentMethodId String?   @map("payment_method_id") @db.Uuid
+  bankName        String?   @map("bank_name")
+  accountTitle    String?   @map("account_title")
+  accountNumber   String?   @map("account_number")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company       Company       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  designation   ListItem      @relation("designation", fields: [tenantId, designationId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  department    ListItem?     @relation("department", fields: [tenantId, departmentId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  paymentMethod ListItem?     @relation("paymentMethod", fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  pay           EmployeePay[]
+  assignments   Assignment[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, category, name])
+  @@index([tenantId, cnic])
+  @@map("employees")
+}
+
+/// The daily wage (labor) or monthly salary (staff) from a date on, until the next row. Rows are added, never overwritten.
+model EmployeePay {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  fromDate   DateTime @map("from_date") @db.Date
+  amount     Decimal  @db.Decimal(19, 4)
+  reason     String?
+  /// Who set it, as they were called then (the history outlives the user).
+  setBy      String   @map("set_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId, fromDate])
+  @@map("employee_pay")
+}
+
+/// Where a person works, from and to. Two rows of one person never overlap (database constraint); a gap = not employed then.
+model Assignment {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  siteId     String    @map("site_id") @db.Uuid
+  fromDate   DateTime  @map("from_date") @db.Date
+  /// Their last day there; null = still there.
+  toDate     DateTime? @map("to_date") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  site     Site     @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, employeeId, fromDate])
+  @@index([tenantId, siteId])
+  @@map("assignments")
 }
 
 /// Number series of a company with their numbering format (data, editable on screen).

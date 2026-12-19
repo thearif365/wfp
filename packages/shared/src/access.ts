@@ -89,8 +89,8 @@ export const ROLE_TEMPLATES = [
     rights: ['entry.backdate', 'wages.view', 'attendance.approve', 'leave.approve', 'medical.approve'],
   },
   {
-    key: 'timekeeper', name: 'Timekeeper', about: 'Daily attendance and medical leave notices for their own sites. Cannot change pay or approve anything.',
-    levels: { employees: 'view', attendance: 'edit', medical: 'edit' }, rights: ['wages.view'],
+    key: 'timekeeper', name: 'Timekeeper', about: 'Daily attendance and medical leave notices for their own sites. Does not see wages; cannot approve anything.',
+    levels: { employees: 'view', attendance: 'edit', medical: 'edit' }, rights: [],
   },
   {
     key: 'management', name: 'Management', about: 'Sees everything and changes nothing.',

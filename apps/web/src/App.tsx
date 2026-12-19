@@ -9,6 +9,8 @@ import { LoginPage } from './pages/LoginPage';
 import { NotReadyPage } from './pages/NotReadyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { HelpPage } from './pages/HelpPage';
+import { EmployeePage } from './pages/employees/EmployeePage';
+import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { CompanyPage } from './pages/company/CompanyPage';
 import { UsersPage } from './pages/company/UsersPage';
@@ -54,6 +56,9 @@ export function App() {
         <Route path="platform/themes" element={<Only roles={['platform_owner']}><ThemesPage /></Only>} />
         <Route path="company" element={<Only roles={['company_owner']}><CompanyPage /></Only>} />
         <Route path="projects" element={<Allowed module="projects"><ProjectsPage /></Allowed>} />
+        <Route path="employees/labor" element={<Allowed module="employees"><EmployeesPage key="labor" category="labor" /></Allowed>} />
+        <Route path="employees/staff" element={<Allowed module="employees"><EmployeesPage key="staff" category="staff" /></Allowed>} />
+        <Route path="employees/person/:id" element={<Allowed module="employees"><EmployeePage /></Allowed>} />
         <Route path="sites" element={<Navigate to="/projects" replace />} />
         <Route path="users" element={<Only roles={['company_owner']}><UsersPage /></Only>} />
         <Route path="lists" element={<Only roles={['company_owner']}><ListsPage /></Only>} />

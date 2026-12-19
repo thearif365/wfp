@@ -69,6 +69,33 @@ Under **Workforce > Projects and Sites** you see the Head Office first, then eac
 - A site that is finished is **switched off**, not deleted. Only a site or project that was never used can be deleted.
 - You see only the sites you were given. To change a project you need the right in all its sites.
 
+## Workers and staff
+
+**Labor** is for people on a daily wage, **Staff** for people on a monthly salary. Both are under **Workforce**. The lists show who is
+working now. Use the boxes above the list to see one site or designation, or people who left.
+
+**To add someone:** choose **Add worker** or **Add staff member**.
+
+1. Type the name and the CNIC. The dashes come by themselves. If someone working here already has that CNIC, you are told who.
+2. Pick the designation, the site and the joining date.
+3. Leave the employee number empty to get the next one, such as L-0001, or type your own.
+4. Fill in the wage and how they are paid. You see this part only if you may see wages.
+
+Click a name to open the person's page.
+
+- **Change wage** or **Change salary:** type the new amount, the date it starts and the reason. The old amount stays in the list, so earlier
+  days keep the pay of their time. Use the bin only for an amount entered by mistake.
+- **Left work:** give the last day and the reason. The record stays.
+- **Came back:** give the first day back and the site. The days between do not count as work.
+- **From labor to staff, or back:** choose **Left work** on the old record, then add the person to the other list.
+- **Delete this record** is only for someone added by mistake.
+
+The Super Administrator chooses on **Company profile** how employee numbers look and, under **Business rules**, who must have a CNIC on
+record: everyone, staff only, or nobody.
+
+Timekeepers see the people at their own sites but not their wages. To show wages to one of them, open the person in **Users** and switch
+on the right to see wages.
+
 ## Setting up the company
 
 For the Super Administrator, under **Settings**:

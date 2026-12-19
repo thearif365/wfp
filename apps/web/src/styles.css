@@ -448,6 +448,7 @@ a.tp-tile:hover, .tp-hero:hover { box-shadow: var(--shadow); }
   .phone-list td.num { text-align: left; }
   .phone-cards td.qty, .phone-cards td.amt { width: auto; }
   .phone-cards td .cell-sub { margin-top: 2px; }
+  .phone-cards td > .badge { align-self: flex-start; }
   /* Every form on a phone: thumb-sized boxes, 16px text so the phone does not zoom in. */
   :root { --control-h: 44px; }
   input, select, textarea { font-size: 16px; }
@@ -1032,6 +1033,26 @@ a.board:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 fieldset:disabled .code-input button { display: none; }
 .code-input button span { display: none; font-weight: 600; }
 @media (hover: none) { .code-input button kbd { display: none; } .code-input button span { display: inline; } }
+
+/* The group's logo at the foot of the sign-in page: on white, so it reads in every theme. */
+.login-group { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); }
+.login-group img { height: 44px; max-width: 160px; object-fit: contain; background: #fff; padding: 4px 6px; border-radius: 6px; }
+
+/* A person's page: details beside wages and sites; one column on phones. */
+.back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--muted); }
+.person-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px 36px; align-items: start; }
+.person-grid section + section { margin-top: 28px; }
+.person-grid h2 { margin: 0 0 10px; }
+.person-grid .table-wrap + .facts { margin-top: 12px; }
+.section-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-bottom: 10px; }
+.section-row h2 { margin: 0; }
+.facts .grid th { width: 11em; text-align: start; font-weight: 500; color: var(--muted); background: none; }
+.facts .grid tr:last-child > * { border-bottom: 0; }
+.facts td { overflow-wrap: anywhere; }
+.person tr.now td { font-weight: 600; }
+.link.danger { color: var(--danger); }
+@media (max-width: 900px) { .person-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .facts .grid th { width: 8.5em; } }
 
 /* Phone code at sign-in */
 .phone-code { display: flex; flex-direction: column; gap: 14px; }

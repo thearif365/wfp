@@ -7,12 +7,12 @@ import { setBrandAccent } from './theme';
 /** Platform branding, set by the platform owner (Platform settings → Branding). Public: read before sign-in. */
 export interface Brand {
   name: string; tagline: string; color: string; defaultTheme: string;
-  supportPhone: string; supportEmail: string; supportWebsite: string; printFooter: string; logo: string | null;
+  supportPhone: string; supportEmail: string; supportWebsite: string; printFooter: string; logo: string | null; groupLogo: string | null;
 }
 
 const FALLBACK: Brand = {
   name: (import.meta.env.VITE_PRODUCT_NAME as string | undefined) ?? String(settingDef('brandName')?.default ?? ''), tagline: '', color: '', defaultTheme: DEFAULT_THEME_KEY,
-  supportPhone: '', supportEmail: '', supportWebsite: '', printFooter: '', logo: null,
+  supportPhone: '', supportEmail: '', supportWebsite: '', printFooter: '', logo: null, groupLogo: null,
 };
 let current: Brand = FALLBACK;
 

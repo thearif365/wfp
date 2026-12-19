@@ -97,7 +97,7 @@ All of these can be changed in Settings. Tameer's HR should confirm them before 
 | Medical leave, staff | Paid up to 8 days a year, certificate after 2 days, separate from ordinary leave |
 | Medical leave, labor | Recorded separately, unpaid |
 | Approving your own work | Allowed for HR. A business rule, set separately for payroll, corrections, leave, medical leave, overtime and transfers: allowed, or must be a different person. The log always shows when both were the same person |
-| Wage shown to the timekeeper | Yes, as in the sample register |
+| Wage shown to the timekeeper | No. **See wages** can be switched on for each person under Users |
 | Final pay rounding | Nearest rupee |
 
 ## Out of scope for now

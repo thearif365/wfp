@@ -63,10 +63,10 @@ platformRouter.put('/settings', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => svc.savePlatformSettings(tx, req.ctx!, body)) });
 }));
 
-/** Branding logo: a data URL (PNG, JPG or WebP, 300 KB at most), or null to remove it. */
+/** Branding logo (or, with which = group, the group's logo at the foot of the sign-in page): a data URL (PNG, JPG or WebP, 300 KB at most), or null to remove it. */
 platformRouter.put('/brand/logo', h(async (req, res) => {
-  const { logo } = z.object({ logo: z.string().max(500_000).nullable() }).parse(req.body);
-  res.json({ data: await inCtx(req, (tx) => saveLogo(tx, req.ctx!, logo)) });
+  const { logo, which } = z.object({ logo: z.string().max(500_000).nullable(), which: z.enum(['main', 'group']).default('main') }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => saveLogo(tx, req.ctx!, logo, which)) });
 }));
 
 const themeSchema = z.object({

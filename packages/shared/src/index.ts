@@ -12,3 +12,4 @@ export * from './access';
 export * from './search';
 export * from './dates';
 export * from './reports';
+export * from './employees';

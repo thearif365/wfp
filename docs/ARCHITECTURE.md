@@ -110,13 +110,25 @@ erDiagram
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `employees` | number, category (`labor` or `staff`), name, father's name, CNIC, phone, address, photo, designation, department, joining and leaving date, status, bank details | Number and CNIC unique in the company |
-| `employee_pay` | from date, amount, reason, created by | Daily wage for labor, monthly salary for staff. Separate table so `wages.view` guards it in one place |
+| `employees` | number, category (`labor` or `staff`), name, father's name, CNIC, phone, address, photo, designation, department, joining and leaving date, payment method and bank details | Number unique in the company. CNIC unique among people now working |
+| `employee_pay` | from date, amount, reason, set by | Daily wage for labor, monthly salary for staff. Separate table so `wages.view` guards it in one place |
 | `assignments` | site, from date, to date | No two may overlap for one person (database constraint) |
 | `transfers` | from and to site, effective date, reason, status, approver | Approval closes one assignment and opens the next |
 
 A person who changes between labor and staff leaves one record and starts another, linked to it. The pay basis differs, and
 one history with two meanings would be easy to misread.
+
+Built so far: records, dated pay, leaving and coming back. Documents, photo, transfers and import follow.
+
+- **Whose record is it?** The site of the latest assignment begun by today (else the first one to come). Rights are checked there, also
+  when that site is switched off. Earlier sites a user may not see are shown to them as "Another site".
+- **Status is worked out** from the dates (working, starts later, left) and never stored, so it cannot go stale.
+- **Pay and bank details** leave the server only for users with `wages.view` at that site. A new amount is a new dated row with a
+  reason; a date before today needs `entry.backdate`, except for the first one. A mistaken row can be removed, and the log keeps it.
+- **Leaving** ends the assignment. **Coming back** opens a new one, so the gap is never counted as work.
+- **Numbers** come from `number_sequences`, one series each for labor and staff, with the prefix and digits from settings. A number
+  typed by hand is stepped over.
+- A site with people in it, now or later, cannot be switched off.
 
 ### Rules (P3)
 
@@ -378,7 +390,7 @@ includes the ones before. Templates fill in the ticks and any tick can be change
 | Medical leave | Delete | Change | Add | View |
 | Payroll | Delete | Change | – | View |
 | Reports | View | View | – | View |
-| See wages | Yes | Yes | Yes | Yes |
+| See wages | Yes | Yes | – (can be switched on per person) | Yes |
 | Change wages | Yes | – | – | – |
 | Approve transfers | Yes | – | – | – |
 | Approve attendance, leave, medical leave | Yes | Yes | – | – |

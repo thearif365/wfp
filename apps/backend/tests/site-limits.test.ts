@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -32,11 +32,13 @@ const NO_SITE: Record<string, string> = {
   'post /auth/me/phone-code/start': 'own account', 'post /auth/me/phone-code/confirm': 'own account', 'post /auth/me/phone-code/off': 'own account', 'post /auth/me/phone-code/recovery': 'own account',
   'get /lists/:kind': 'company lists, the same for every site',
   'post /projects': 'a new project has no sites yet',
+  'get /employees/next-number': 'one number series for the whole company',
   'get /sites/people-options': 'names of the company\'s users, to choose from',
 };
 interface Probe { path: () => string; body?: () => object; status: number }
 const project = () => ({ code: 'P9', name: 'Taken over', statusId: w.status });
 const site = (projectId: string) => ({ code: 'S9', name: 'Taken over', projectId, people: [] });
+const worker = (siteId?: string, cnic = '3520255555551') => ({ category: 'labor', name: 'Taken over', designationId: w.mason, joiningDate: '2026-01-01', cnic, siteId });
 const SITE: Record<string, Probe[]> = {
   'get /search': [{ path: () => `/search?q=${MARK}`, status: 200 }, { path: () => '/search?q=zz', status: 200 }],
   'get /projects': [{ path: () => '/projects', status: 200 }, { path: () => `/projects?q=${MARK}`, status: 200 }],
@@ -49,6 +51,26 @@ const SITE: Record<string, Probe[]> = {
     { path: () => `/sites/${w.mine}`, body: () => site(w.hiddenProject), status: 400 }, // moving their own site into a project they cannot see
   ],
   'delete /sites/:id': [{ path: () => `/sites/${w.hidden}`, status: 404 }],
+  'get /employees': [
+    { path: () => '/employees?status=all', status: 200 }, { path: () => `/employees?q=${MARK}&status=all`, status: 200 },
+    { path: () => `/employees?siteId=${w.hidden}`, status: 200 }, { path: () => `/employees?projectId=${w.hiddenProject}`, status: 200 },
+  ],
+  'get /employees/sites': [{ path: () => '/employees/sites', status: 200 }],
+  'post /employees': [
+    { path: () => '/employees', body: () => worker(w.hidden), status: 400 },
+    { path: () => '/employees', body: () => worker(w.mine, '3520244444441'), status: 409 }, // the CNIC of someone at the hidden site: refused without a name
+  ],
+  // "moved" works at their own site now and was at the hidden one before: the profile must not name it.
+  'get /employees/:id': [{ path: () => `/employees/${w.worker}`, status: 404 }, { path: () => `/employees/${w.moved}`, status: 200 }],
+  'put /employees/:id': [{ path: () => `/employees/${w.worker}`, body: () => worker(), status: 404 }],
+  'delete /employees/:id': [{ path: () => `/employees/${w.worker}`, status: 404 }],
+  'post /employees/:id/pay': [{ path: () => `/employees/${w.worker}/pay`, body: () => ({ fromDate: '2026-06-01', amount: 1, reason: 'x' }), status: 404 }],
+  'delete /employees/:id/pay/:payId': [{ path: () => `/employees/${w.worker}/pay/${w.pay}`, status: 404 }],
+  'post /employees/:id/leave': [{ path: () => `/employees/${w.worker}/leave`, body: () => ({ lastDay: '2026-06-01' }), status: 404 }],
+  'post /employees/:id/come-back': [
+    { path: () => `/employees/${w.worker}/come-back`, body: () => ({ fromDate: '2026-06-01', siteId: w.mine }), status: 404 },
+    { path: () => `/employees/${w.moved}/come-back`, body: () => ({ fromDate: '2026-12-01', siteId: w.hidden }), status: 400 },
+  ],
 };
 
 const routes = apiRoutes(app).filter((r) => !PUBLIC.has(key(r)) && !r.path.startsWith('/api/v1/platform'));
@@ -65,6 +87,7 @@ let tenantId = '', oneId = '';
 const hiddenNow = async () => ({
   site: await admin.site.findUnique({ where: { id: w.hidden } }), project: await admin.project.findUnique({ where: { id: w.hiddenProject } }),
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
+  worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
 });
 
 beforeAll(async () => {
@@ -80,6 +103,16 @@ beforeAll(async () => {
   };
   [w.mine, w.mineProject] = await make('MINE', 'Mine');
   [w.hidden, w.hiddenProject] = await make('ZZB', MARK);
+  w.mason = (await admin.listItem.findFirstOrThrow({ where: { tenantId, kind: 'designation', code: 'MASON' } })).id;
+  const employee = async (number: string, name: string, cnic: string, sites: [string, string, string?][], left?: string) => {
+    const from = new Date(sites[0]![1]);
+    const e = await admin.employee.create({ data: { tenantId, number, category: 'labor', name, cnic, designationId: w.mason, joiningDate: from, leavingDate: left ? new Date(left) : null } });
+    for (const [siteId, a, b] of sites) await admin.assignment.create({ data: { tenantId, employeeId: e.id, siteId, fromDate: new Date(a), toDate: b ? new Date(b) : null } });
+    w.pay = (await admin.employeePay.create({ data: { tenantId, employeeId: e.id, fromDate: from, amount: 1000, setBy: 'Test' } })).id;
+    return e.id;
+  };
+  w.moved = await employee('L-1', 'Moved worker', '3520266666661', [[w.hidden, '2026-01-01', '2026-02-28'], [w.mine, '2026-03-01', '2026-04-30']], '2026-04-30');
+  w.worker = await employee('L-2', `${MARK} worker`, '3520244444441', [[w.hidden, '2026-01-01']]);
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
     const u = await makeUser(id, PW, 'user', tenantId);
@@ -130,12 +163,15 @@ describe('site limits on every route', () => {
     const leaks: string[] = [];
     for (const [method, path, body] of asks) {
       const text = JSON.stringify((await send(one, method, path, body)).body);
-      for (const secret of [MARK, 'ZZB', w.hidden, w.hiddenProject]) if (text.includes(secret)) leaks.push(`${method} ${path} shows ${secret}`);
+      for (const secret of [MARK, 'ZZB', w.hidden, w.hiddenProject, w.worker]) if (text.includes(secret)) leaks.push(`${method} ${path} shows ${secret}`);
     }
     expect(leaks).toEqual([]);
     // The same search finds it for someone who may see it: the check above is not passing by accident.
     expect(JSON.stringify((await send(both, 'get', `/search?q=${MARK}`)).body)).toContain(w.hidden);
     expect((await send(one, 'get', '/auth/me')).body.data.sites.map((s: { id: string }) => s.id)).toEqual([w.mine]);
+    const before = (await send(one, 'get', `/employees/${w.moved}`)).body.data.sites;
+    expect(before.map((s: { site: string }) => s.site)).toEqual(['Mine site', 'Another site']);
+    expect((await send(both, 'get', `/employees/${w.worker}`)).body.data.name).toBe(`${MARK} worker`);
   });
 
   it('rights are per site: seeing a site does not mean changing it', async () => {
@@ -144,12 +180,14 @@ describe('site limits on every route', () => {
     expect((await send(both, 'put', `/sites/${w.hidden}`, site(w.hiddenProject))).status).toBe(403);
     expect((await send(both, 'delete', `/sites/${w.hidden}`)).status).toBe(403);
     expect((await send(both, 'put', `/projects/${w.hiddenProject}`, project())).status).toBe(403);
+    expect((await send(both, 'put', `/employees/${w.worker}`, worker())).status).toBe(403);
+    expect((await send(both, 'post', `/employees/${w.worker}/pay`, { fromDate: '2026-06-01', amount: 1, reason: 'x' })).status).toBe(403);
     expect(await hiddenNow()).toEqual(before);
   });
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

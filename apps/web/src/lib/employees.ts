@@ -1,0 +1,28 @@
+import { useQuery } from '@tanstack/react-query';
+import type { EmployeeCategory, EmployeeStatus } from '@wfp/shared';
+import { get } from './api';
+
+interface Named { id: string; name: string }
+/** One line of the list. Pay and bank details are there only when the person may see wages at that site (`seesPay`). */
+export interface EmployeeRow {
+  id: string; number: string; category: EmployeeCategory; name: string; fatherName: string | null; cnic: string | null; phone: string | null; address: string | null;
+  designation: Named; department: Named | null; joiningDate: string; leavingDate: string | null; leavingReason: string | null; notes: string | null; status: EmployeeStatus;
+  site: { id: string; code: string; name: string };
+  seesPay: boolean; pay?: { amount: number; fromDate: string } | null;
+  paymentMethod?: Named | null; bankName?: string | null; accountTitle?: string | null; accountNumber?: string | null;
+}
+export interface PayRow { id: string; fromDate: string; amount: number; reason: string | null; setBy: string }
+export interface Employee extends EmployeeRow {
+  sites: { id: string; site: string; fromDate: string; toDate: string | null }[];
+  payHistory?: PayRow[]; mayChange: boolean; mayDelete: boolean; maySetPay: boolean;
+}
+export interface EmployeePage { page: number; pageSize: number; total: number; rows: EmployeeRow[] }
+export interface EmployeeSite { id: string; code: string; name: string; isActive: boolean; project: Named | null; mayAdd: boolean; seesPay: boolean; maySetPay: boolean }
+
+export const EMPLOYEES = '/api/v1/employees';
+/** Sites this person may filter by and add people to. Every employee query starts with 'employees', so one reload refreshes all. */
+export const useEmployeeSites = () => useQuery({ queryKey: ['employees', 'sites'], queryFn: () => get<EmployeeSite[]>(`${EMPLOYEES}/sites`) });
+
+export const STATUS_WORDS: Record<EmployeeStatus, { text: string; tone: 'ok' | 'neutral' | 'warn' }> = {
+  working: { text: 'Working', tone: 'ok' }, upcoming: { text: 'Joins later', tone: 'neutral' }, left: { text: 'Left', tone: 'neutral' },
+};

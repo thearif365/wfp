@@ -38,6 +38,32 @@ afterAll(async () => {
 });
 
 describe('users, rights and backups in a browser', () => {
+  it('the group logo at the foot of the sign-in page is picked and removed in Platform settings', async () => {
+    const key = 'brandGroupLogo';
+    const before = await admin.platformSetting.findUnique({ where: { key } });
+    try {
+      const page = await app.signIn('t_e2ea_platform', PW);
+      await page.goto(`${app.url}/platform/settings`);
+      await page.getByLabel('Pick the group logo').setInputFiles(path.resolve(__dirname, '../assets/group-logo.png'));
+      await page.getByRole('img', { name: 'Group logo' }).waitFor();
+      const visitor = await page.context().browser()!.newPage({ viewport: { width: 1280, height: 850 } });
+      await visitor.goto(app.url);
+      await visitor.getByText('Part of').waitFor();
+      await visitor.getByRole('img', { name: 'Group logo' }).waitFor();
+      await app.shot(visitor, 'a0-sign-in');
+      await page.getByRole('button', { name: 'Remove the group logo' }).click();
+      await page.getByRole('button', { name: 'Remove the group logo' }).waitFor({ state: 'detached' });
+      await visitor.reload();
+      await visitor.getByPlaceholder('User ID').waitFor();
+      expect(await visitor.getByText('Part of').count()).toBe(0);
+      await visitor.close();
+      await page.context().close();
+    } finally {
+      await admin.platformSetting.deleteMany({ where: { key } });
+      if (before) await admin.platformSetting.create({ data: { key, value: before.value ?? '' } });
+    }
+  });
+
   it('a new timekeeper for one site signs in and sees only that site', async () => {
     await boss.goto(`${app.url}/users`);
     await boss.getByRole('button', { name: 'Add user', exact: true }).click();

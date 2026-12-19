@@ -1,0 +1,72 @@
+import { EMPLOYEE_CATEGORIES } from '@wfp/shared';
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAuth, requireRole } from '../../middleware/auth';
+import { h, inCtx } from '../../utils/http';
+import { date, num, optUuid, uuid } from '../../utils/schemas';
+import * as svc from './employees.service';
+
+/** Labor and staff. The service checks the "employees" right, and the wage rights, at the person's own site. */
+export const employeesRouter = Router();
+employeesRouter.use('/employees', requireAuth, requireRole('company_owner', 'user'));
+
+const text = (max = 120) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const category = z.enum(EMPLOYEE_CATEGORIES, { errorMap: () => ({ message: 'Pick labor or staff' }) });
+const details = {
+  number: text(20).refine((v) => !v || /^[A-Za-z0-9/_-]+$/.test(v), 'Employee number: letters, digits, - / or _ only').transform((v) => v?.toUpperCase() ?? null),
+  name: z.string().trim().min(1, 'Name is required').max(120), fatherName: text(), cnic: text(20), address: text(250),
+  phone: text(40).refine((v) => !v || /^[\d\s+()/,-]{7,}$/.test(v), 'Mobile: digits only, like 0300-1234567'),
+  designationId: uuid('Pick a designation'), departmentId: optUuid, joiningDate: date, notes: text(1000),
+  paymentMethodId: optUuid, bankName: text(), accountTitle: text(), accountNumber: text(40),
+};
+const changed = z.object(details);
+const added = z.object({ ...details, category, siteId: uuid('Pick a site'), pay: z.literal('').transform(() => null).or(num('Enter the wage as a number')).optional().nullable() });
+
+const blank = z.literal('').transform(() => undefined);
+const id = blank.or(z.string().uuid().optional());
+const listQuery = z.object({
+  category: blank.or(category.optional()), q: z.string().trim().max(100).optional().transform((v) => v || undefined),
+  siteId: id, projectId: id, designationId: id, departmentId: id,
+  status: z.enum(['working', 'left', 'all']).default('working'), page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(500).optional(),
+});
+employeesRouter.get('/employees', h(async (req, res) => {
+  const q = listQuery.parse(req.query);
+  res.json({ data: await inCtx(req, (tx) => svc.listEmployees(tx, req.ctx!, q)) });
+}));
+employeesRouter.get('/employees/sites', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => svc.employeeSites(tx, req.ctx!)) });
+}));
+employeesRouter.get('/employees/next-number', h(async (req, res) => {
+  const c = category.parse(req.query.category ?? 'labor');
+  res.json({ data: await inCtx(req, (tx) => svc.suggestNumber(tx, req.ctx!, c)) });
+}));
+employeesRouter.post('/employees', h(async (req, res) => {
+  const body = added.parse(req.body);
+  res.status(201).json({ data: await inCtx(req, (tx) => svc.createEmployee(tx, req.ctx!, body)) });
+}));
+employeesRouter.get('/employees/:id', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => svc.getEmployee(tx, req.ctx!, req.params.id)) });
+}));
+employeesRouter.put('/employees/:id', h(async (req, res) => {
+  const body = changed.parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => svc.updateEmployee(tx, req.ctx!, req.params.id, body)) });
+}));
+employeesRouter.delete('/employees/:id', h(async (req, res) => {
+  await inCtx(req, (tx) => svc.deleteEmployee(tx, req.ctx!, req.params.id));
+  res.json({ data: { ok: true } });
+}));
+employeesRouter.post('/employees/:id/pay', h(async (req, res) => {
+  const body = z.object({ fromDate: date, amount: num('Enter the amount as a number'), reason: text(250) }).parse(req.body);
+  res.status(201).json({ data: await inCtx(req, (tx) => svc.addPay(tx, req.ctx!, req.params.id, body)) });
+}));
+employeesRouter.delete('/employees/:id/pay/:payId', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => svc.removePay(tx, req.ctx!, req.params.id, req.params.payId)) });
+}));
+employeesRouter.post('/employees/:id/leave', h(async (req, res) => {
+  const body = z.object({ lastDay: date, reason: text(250) }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => svc.leaveWork(tx, req.ctx!, req.params.id, body)) });
+}));
+employeesRouter.post('/employees/:id/come-back', h(async (req, res) => {
+  const body = z.object({ fromDate: date, siteId: uuid('Pick a site') }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => svc.comeBack(tx, req.ctx!, req.params.id, body)) });
+}));

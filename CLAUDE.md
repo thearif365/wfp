@@ -48,6 +48,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 - **CSV and Excel** cells are escaped against formula injection.
 - **Text for users** is plain English, short, says what to do next. Never hard-code the product name in UI.
 - `BUILT_PHASE` in `packages/shared/src/modules.ts`: raise it when a phase is done, so its menu items lose their "P2"-style note.
+  A page finished earlier in the phase gets `built: true` until then.
 
 ## Schema changes
 

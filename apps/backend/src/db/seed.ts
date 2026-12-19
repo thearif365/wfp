@@ -10,7 +10,7 @@ import '../config/env'; // loads the settings file first (a server install names
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
 import { DEFAULT_THEMES, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions } from '@wfp/shared';
-import { LOGO_KEY, defaultLogo } from '../services/brand';
+import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { provisionCompany } from '../services/company-setup';
 
 const db = new PrismaClient(); // uses DATABASE_URL_ADMIN from schema.prisma
@@ -46,11 +46,12 @@ async function main() {
     await db.platformSetting.upsert({ where: { key: s.key }, create: { key: s.key, value: s.default }, update: {} });
   }
   await db.platformSetting.upsert({ where: { key: 'enabledModules' }, create: { key: 'enabledModules', value: MODULE_KEYS }, update: {} });
-  // The default logo (apps/backend/assets/brand-logo.*), only where no logo was ever set or removed.
-  const logo = defaultLogo();
-  if (logo && !(await db.platformSetting.findUnique({ where: { key: LOGO_KEY } }))) {
-    await db.platformSetting.create({ data: { key: LOGO_KEY, value: logo } });
-    console.log('brand logo: default');
+  // The default logos (apps/backend/assets/brand-logo.* and group-logo.*), only where none was ever set or removed.
+  for (const [key, name] of [[LOGO_KEY, 'brand-logo'], [GROUP_LOGO_KEY, 'group-logo']] as const) {
+    const logo = defaultLogo(name);
+    if (!logo || (await db.platformSetting.findUnique({ where: { key } }))) continue;
+    await db.platformSetting.create({ data: { key, value: logo } });
+    console.log(`${name}: default`);
   }
 
   // 3. Platform owner
@@ -147,7 +148,61 @@ async function demo() {
     }
     await db.user.updateMany({ where: { tenantId, loginId: { in: ['demo.hr', 'demo.officer', 'demo.manager'] } }, data: { newSites: true } });
   }
-  console.log('demo company ready: Demo Construction (4 projects, 4 sites, 6 users)');
+  await demoEmployees(tenantId, sites);
+  console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
+}
+
+/** Made-up workers and staff: raises, someone who left, someone who came back, and one whose wage is still missing. Only while there are none. */
+async function demoEmployees(tenantId: string, sites: Record<string, string>) {
+  if (await db.employee.count({ where: { tenantId } })) return;
+  const list = new Map((await db.listItem.findMany({ where: { tenantId } })).map((l) => [`${l.kind} ${l.code}`, l.id]));
+  const anyDesignation = (await db.listItem.findFirst({ where: { tenantId, kind: 'designation' } }))?.id;
+  if (!anyDesignation) return; // the owner emptied the list
+  const day = (s: string) => new Date(s);
+  // name, father, designation, site, joined, wage, more
+  type Extra = { raise?: [string, number]; left?: string; back?: [string, string]; department?: string; bank?: boolean };
+  const labor: [string, string, string, string, string, number, Extra?][] = [
+    ['Aslam Demo', 'Rafiq Demo', 'MASON', 'S01', '2026-07-01', 1800, { raise: ['2026-10-01', 2000] }],
+    ['Bashir Demo', 'Karim Demo', 'MASON', 'S01', '2026-07-01', 1800],
+    ['Danish Demo', 'Nazir Demo', 'STEEL_FIXER', 'S01', '2026-07-15', 1900],
+    ['Ejaz Demo', 'Sadiq Demo', 'CARPENTER', 'S01', '2026-08-01', 1850],
+    ['Faisal Demo', 'Yousaf Demo', 'HELPER', 'S01', '2026-08-01', 1300, { raise: ['2026-11-01', 1400] }],
+    ['Ghulam Demo', 'Hanif Demo', 'HELPER', 'S01', '2026-08-10', 1300, { left: '2026-11-15' }],
+    ['Haider Demo', 'Iqbal Demo', 'OPERATOR', 'S02', '2026-07-01', 2200],
+    ['Imran Demo', 'Latif Demo', 'MASON', 'S02', '2026-07-01', 1800],
+    ['Junaid Demo', 'Majeed Demo', 'STEEL_FIXER', 'S02', '2026-09-01', 1900],
+    ['Kashif Demo', 'Naeem Demo', 'HELPER', 'S02', '2026-07-20', 1300, { back: ['2026-09-30', '2026-11-01'] }],
+    ['Liaqat Demo', 'Omar Demo', 'GUARD', 'S02', '2026-07-01', 1400],
+    ['Munir Demo', 'Qasim Demo', 'HELPER', 'S02', '2026-12-01', 0],
+  ];
+  const staff: typeof labor = [
+    ['Nadia Demo', 'Rashid Demo', 'ACCOUNTANT', 'HO', '2026-01-05', 85000, { department: 'ACC', bank: true }],
+    ['Omer Demo', 'Saleem Demo', 'ENGINEER', 'S01', '2026-07-01', 120000, { department: 'ENG', bank: true, raise: ['2026-12-01', 130000] }],
+    ['Parveen Demo', 'Tariq Demo', 'ENGINEER', 'S02', '2026-07-01', 115000, { department: 'ENG', bank: true }],
+    ['Qadir Demo', 'Umar Demo', 'SUPERVISOR', 'S01', '2026-07-01', 60000, { department: 'SITE' }],
+    ['Rehan Demo', 'Waqar Demo', 'DRIVER', 'HO', '2026-03-01', 42000, { department: 'ADMIN' }],
+  ];
+  let card = 0;
+  for (const [category, letter, people] of [['labor', 'L', labor], ['staff', 'S', staff]] as const) {
+    for (const [i, [name, fatherName, designation, site, joined, wage, x = {}]] of people.entries()) {
+      card += 1;
+      const at = { tenantId, siteId: sites[site]! };
+      await db.employee.create({ data: {
+        tenantId, number: `${letter}-${String(i + 1).padStart(4, '0')}`, category, name, fatherName, phone: `0300-00000${String(card).padStart(2, '0')}`, address: 'Lahore',
+        cnic: `11111${String(card).padStart(7, '0')}1`, // not a number anyone has
+        designationId: list.get(`designation ${designation}`) ?? anyDesignation, departmentId: x.department ? list.get(`department ${x.department}`) : undefined,
+        joiningDate: day(joined), leavingDate: x.left ? day(x.left) : undefined, leavingReason: x.left ? 'Went back to his village' : undefined,
+        paymentMethodId: list.get(`payment_method ${x.bank ? 'BANK' : 'CASH'}`), ...(x.bank ? { bankName: 'Demo Bank', accountTitle: name, accountNumber: `PK00DEMO${String(card).padStart(16, '0')}` } : {}),
+        assignments: { create: x.back
+          ? [{ ...at, fromDate: day(joined), toDate: day(x.back[0]) }, { ...at, fromDate: day(x.back[1]) }].map(({ tenantId: _t, ...a }) => a)
+          : [{ siteId: at.siteId, fromDate: day(joined), toDate: x.left ? day(x.left) : undefined }] },
+        pay: { create: [
+          ...(wage ? [{ fromDate: day(joined), amount: wage, reason: 'Joining', setBy: 'Demo HR Manager' }] : []),
+          ...(x.raise ? [{ fromDate: day(x.raise[0]), amount: x.raise[1], reason: 'Yearly raise', setBy: 'Demo HR Manager' }] : []),
+        ] },
+      } });
+    }
+  }
 }
 
 main()

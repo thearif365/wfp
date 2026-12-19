@@ -2,7 +2,7 @@
  * Number series: how documents are numbered. Numbers run per series, per site, per financial year
  * (table `number_sequences`). The prefix and format are stored per company in `doc_series` (data), seeded from these.
  * Format tokens: {PREFIX} {SITE} {YYYY} {YY} {SEQ} ({SEQ} is zero-padded to `padding`).
- * Employee IDs do not use this: they follow the person across sites, so they get their own series in Phase 2.
+ * Employee numbers do not use this: they follow the person across sites (settings employeePrefix…, employees.service.ts).
  */
 export const DOC_SERIES = [
   { code: 'TR', name: 'Site Transfer', icon: 'ArrowRightLeft' },

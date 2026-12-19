@@ -122,6 +122,7 @@ export async function deleteCompany(tx: Tx, ctx: AuthCtx, id: string) {
     where: { tenantId: id, userId: { in: companyUsers }, action: { notIn: OWN_ACCOUNT_ACTIONS } },
   });
   if (work > 0) throw inUse('People have already entered data in this company, so it cannot be deleted. Suspend it instead.');
+  await tx.employee.deleteMany({ where: { tenantId: id } }); // before the sites they point to
   await tx.numberSequence.deleteMany({ where: { tenantId: id } });
   await asPlatform(tx, ctx);
   await tx.company.delete({ where: { id } }); // sites, users, lists and settings go with it

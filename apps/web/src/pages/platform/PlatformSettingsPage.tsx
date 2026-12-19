@@ -27,15 +27,15 @@ export function PlatformSettingsPage() {
   const brand = useBrand();
   const [logoError, setLogoError] = useState<unknown>(null);
   const logo = useMutation({
-    mutationFn: (value: string | null) => put('/api/v1/platform/brand/logo', { logo: value }),
+    mutationFn: (v: { which: 'main' | 'group'; logo: string | null }) => put('/api/v1/platform/brand/logo', v),
     onSuccess: () => { setLogoError(null); qc.invalidateQueries({ queryKey: BRAND_QUERY }); },
     onError: setLogoError,
   });
-  const pickLogo = (file: File | undefined) => {
+  const pickLogo = (which: 'main' | 'group', file: File | undefined) => {
     if (!file) return;
     if (file.size > 300 * 1024) { setLogoError(new Error('The logo is too big. Pick a picture under 300 KB.')); return; }
     const r = new FileReader();
-    r.onload = () => logo.mutate(String(r.result));
+    r.onload = () => logo.mutate({ which, logo: String(r.result) });
     r.readAsDataURL(file);
   };
   const submit = (e: FormEvent) => { e.preventDefault(); setSaved(false); if (form) save.mutate(form); };
@@ -55,16 +55,19 @@ export function PlatformSettingsPage() {
               description={section === 'Branding' ? 'Your name and logo on the sign-in page, the menu, the browser tab and printouts. The logo is saved as soon as you pick it.' : 'For the whole installation. Backups are listed under Platform → Backups.'}>
               {section === 'Branding' && (
                 <FormGrid cols={2}>
-                  <Field label="Logo" hint="PNG, JPG or WebP, under 300 KB. Square works best.">
-                    <div className="logo-pick">
-                      {brand.logo ? <img src={brand.logo} alt="Logo" /> : <span className="muted">No logo</span>}
-                      <label className="btn small">
-                        {logo.isPending ? 'Saving…' : brand.logo ? 'Change' : 'Pick a picture'}
-                        <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pickLogo(e.target.files?.[0]); e.target.value = ''; }} />
-                      </label>
-                      {brand.logo && <button type="button" className="btn small" disabled={logo.isPending} onClick={() => logo.mutate(null)}>Remove</button>}
-                    </div>
-                  </Field>
+                  {([['main', 'Logo', brand.logo, 'PNG, JPG or WebP, under 300 KB. Square works best.'],
+                    ['group', 'Group logo', brand.groupLogo, 'Small, after "Part of" at the foot of the sign-in page. Remove it if you do not want it.']] as const).map(([which, label, picture, hint]) => (
+                    <Field key={which} label={label} hint={hint}>
+                      <div className="logo-pick">
+                        {picture ? <img src={picture} alt={label} /> : <span className="muted">No logo</span>}
+                        <label className="btn small">
+                          {logo.isPending ? 'Saving…' : picture ? 'Change' : 'Pick a picture'}
+                          <input type="file" aria-label={`Pick the ${label.toLowerCase()}`} accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { pickLogo(which, e.target.files?.[0]); e.target.value = ''; }} />
+                        </label>
+                        {picture && <button type="button" className="btn small" aria-label={`Remove the ${label.toLowerCase()}`} disabled={logo.isPending} onClick={() => logo.mutate({ which, logo: null })}>Remove</button>}
+                      </div>
+                    </Field>
+                  ))}
                 </FormGrid>
               )}
               <ErrorText error={section === 'Branding' ? logoError : null} />

@@ -32,7 +32,7 @@ export const openapi = {
       delete: { ...secured, summary: 'Platform owner: delete a company nobody has worked in yet', responses: { 200: { description: 'deleted' }, 409: { description: 'in use: suspend instead' } } },
     },
     '/api/v1/platform/companies/{id}/owner-password': { put: { ...secured, summary: "Platform owner: reset the Super Administrator's password", responses: ok('ok') } },
-    '/api/v1/platform/brand/logo': { put: { ...secured, summary: 'Platform owner: set ({ logo: data URL, PNG/JPG/WebP, 300 KB }) or remove ({ logo: null }) the logo', responses: ok('brand') } },
+    '/api/v1/platform/brand/logo': { put: { ...secured, summary: 'Platform owner: set ({ logo: data URL, PNG/JPG/WebP, 300 KB }) or remove ({ logo: null }) the logo; with which = group, the group logo on the sign-in page', responses: ok('brand') } },
     '/api/v1/brand': { get: { summary: 'Public: branding (name, tagline, colour, logo, support contact, print footer) for the sign-in page', responses: ok('brand') } },
     '/api/v1/platform/settings': {
       get: { ...secured, summary: 'Platform owner: default settings for companies', responses: ok('settings') },
@@ -68,6 +68,21 @@ export const openapi = {
       put: { ...secured, summary: 'Change a site (projects.change there). people = who runs it now; anyone left out gets an end date', responses: ok('site') },
       delete: { ...secured, summary: 'Delete an unused site (projects.delete there); never the Head Office', responses: { 200: { description: 'deleted' }, 409: { description: 'in use' } } },
     },
+    '/api/v1/employees': {
+      get: { ...secured, summary: 'Employees at the sites the user may see, in pages. ?category=labor|staff &q= &siteId= &projectId= &designationId= &departmentId= &status=working|left|all &page= &pageSize=. Pay and bank details only with wages.view', responses: ok('page of employees') },
+      post: { ...secured, summary: 'Add a worker or staff member (employees.edit at the site; a wage needs wages.change). Without a number the next one is given', responses: { 201: { description: 'created' }, 409: { description: 'CNIC already on another record' } } },
+    },
+    '/api/v1/employees/sites': { get: { ...secured, summary: 'Sites to filter by and to add people to', responses: ok('sites') } },
+    '/api/v1/employees/next-number': { get: { ...secured, summary: 'The next free employee number (?category=), as a suggestion', responses: ok('number') } },
+    '/api/v1/employees/{id}': {
+      get: { ...secured, summary: 'One employee with sites and, with wages.view, the wage history', responses: ok('employee') },
+      put: { ...secured, summary: 'Change the details (employees.change)', responses: ok('employee') },
+      delete: { ...secured, summary: 'Delete a record made by mistake (employees.delete)', responses: { 200: { description: 'deleted' }, 409: { description: 'in use' } } },
+    },
+    '/api/v1/employees/{id}/pay': { post: { ...secured, summary: 'New wage or salary from a date on (wages.change; before today also entry.backdate)', responses: { 201: { description: 'employee' } } } },
+    '/api/v1/employees/{id}/pay/{payId}': { delete: { ...secured, summary: 'Remove a wage entered by mistake (wages.change)', responses: ok('employee') } },
+    '/api/v1/employees/{id}/leave': { post: { ...secured, summary: 'Record the last day of work (employees.change)', responses: ok('employee') } },
+    '/api/v1/employees/{id}/come-back': { post: { ...secured, summary: 'Works again from a date, at a site', responses: ok('employee') } },
     '/api/v1/sites/{id}/people/{personId}/rights': { post: { ...secured, summary: 'Super Administrator: give the timekeeper of a site the Timekeeper rights there', responses: ok('ok') } },
     '/api/v1/users': {
       get: { ...secured, summary: 'Super Administrator: users with site access (?q= search)', responses: ok('users') },

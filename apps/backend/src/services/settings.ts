@@ -62,6 +62,11 @@ export function cleanSettings(input: Record<string, unknown> | undefined, scope:
       if (def.options && !def.options.some((o) => o.value === value)) throw badRequest(`"${def.label}" must be one of: ${def.options.map((o) => o.label).join(', ')}.`);
     }
     if (key === 'brandColor' && value && !/^#[0-9a-fA-F]{6}$/.test(String(value))) throw badRequest('Brand colour: like #10a37f, or leave it empty.');
+    if (key.startsWith('employeePrefix')) {
+      value = String(value).toUpperCase();
+      if (!/^[A-Z0-9]{0,6}$/.test(value)) throw badRequest(`"${def.label}": up to 6 letters or digits.`);
+    }
+    if (key === 'employeeNumberDigits' && !Number.isInteger(value)) throw badRequest(`"${def.label}" must be a whole number.`);
     if (key === 'backupTime' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw badRequest('Backup time: hours and minutes like 02:00.');
     if (key === 'fiscalYearStartMonth' && !(Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 12))
       throw badRequest('The financial year must start in a month from 1 to 12.');
