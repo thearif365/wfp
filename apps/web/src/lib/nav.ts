@@ -1,7 +1,10 @@
 import { BUILT_PHASE, MODULES, NAV_GROUPS, can, settingDef, type Me, type ModulePage, type NavGroupKey } from '@wfp/shared';
+import { maySeeRules } from './rules';
 
 export interface NavItem { to: string; label: string; icon: string; note?: string; keywords?: string }
 export interface NavGroup { key: string; label: string; items: NavItem[] }
+
+const RULES_ITEM: NavItem = { to: '/rules', label: 'HR and Payroll Rules', icon: 'Scale', keywords: 'settings policy policies overtime leave days salary divisor holidays working hours pay periods approval lock rounding medical' };
 
 /**
  * The menu, grouped. Built from data: fixed setup pages per role + every module the user may view
@@ -33,13 +36,14 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
     }
     if (me.role === 'company_owner') {
       add('setup', { to: '/settings', label: 'Settings', icon: 'SlidersHorizontal', keywords: 'setup configuration all settings' });
+      add('setup', RULES_ITEM);
       add('setup', { to: '/company', label: 'Company', icon: 'Settings', keywords: 'profile settings financial year' });
       add('setup', { to: '/users', label: 'Users', icon: 'Users', keywords: 'people access permissions' });
       add('setup', { to: '/lists', label: 'Lists', icon: 'List', keywords: 'designations departments document types payment methods' });
       add('setup', { to: '/number-formats', label: 'Number formats', icon: 'FileText', keywords: 'document numbering prefix series payslip payroll' });
       add('setup', { to: '/audit', label: 'Audit log', icon: 'History', keywords: 'history changes who when log' });
       add('setup', { to: '/backups', label: 'Backups', icon: 'DatabaseBackup', keywords: 'backup restore download copy' });
-    }
+    } else if (maySeeRules(me)) add('setup', RULES_ITEM);
   }
 
   return {

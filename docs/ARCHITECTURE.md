@@ -153,7 +153,7 @@ one history with two meanings would be easy to misread.
 
 | Table | Main fields |
 |---|---|
-| `rules` | key, scope type, scope id, category (`labor`, `staff` or both), value, from, to, status, reason, created by, approved by, previous value |
+| `rules` | key, project, site or employee (none = the whole company), category (`labor`, `staff` or both), value, value before, from, to, status, reason, note, created by, decided by |
 | `attendance_statuses` | code, name, Urdu name, meaning, paid part of a day, active |
 | `public_holidays` | date, name, paid or unpaid per category, project or site (optional) |
 
@@ -218,12 +218,21 @@ and the scopes it allows. Settings screens are built from it. The values are in 
 **Saving a rule**
 
 - The same rule at the same scope may not overlap in time (database constraint). A new value closes the old one the day before.
+- With a last day, the change is temporary: the old value comes back the day after, as a row of its own (`resumes_id`).
+- A later change that is already planned stays: the new value then ends the day before it.
+- A change that has not started can be taken back; the value it would have ended goes on. The row stays with status `removed`.
+- Changing needs `rules.change` at every site the rule counts for (a company rule: every site in use). A first day before today
+  also needs `entry.backdate`. Reading needs `rules.change` or the payroll, and shows only the places of one's own sites.
+- A pay schedule has no last day and starts on the first day of a pay period, so periods never overlap and leave no gap.
+- One change at a time per company (a lock), so two people cannot save values that contradict each other.
 - A reason is always required. A rule can wait as `pending` for approval if the company asks for that.
-- A start date inside a finalized payroll period of anyone it covers is refused, with the first allowed date in the message.
+- From P7: a start date inside a finalized payroll period of anyone it covers is refused, with the first allowed date in the message.
 - Active rules are never edited or deleted, only ended and followed by a new one. That is the history.
 
-**Contradictions refused**, for example: half-day hours above full-day hours; fixed overtime rate chosen without a rate; pay
-periods that leave a gap or overlap; carry-forward limit with "expires" chosen; no working day in the week.
+**Contradictions refused**, at every place with a value of its own and on every later day: a full day plus the most overtime above
+24 hours; holiday work counted as overtime while overtime is not paid; extra leave taken from next month where there is no paid
+leave; ordinary leave used after the medical leave while that has no number of days. Within one rule: a fixed rate without an amount,
+a week without a working day. What was already so before a change does not stop it.
 
 **Snapshot.** Calculating payroll stores every rule value used, where it came from and the rule's id. Approving freezes it.
 
@@ -285,6 +294,8 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Medical leave, staff | D | Paid, 8 days a year | Unpaid, part paid, monthly limit |
 | Medical leave, labor | D | Unpaid | Paid, with a limit |
 | Medical certificate | D | Needed after 2 days | Always, never, other number |
+| Leave needs approval | D | Yes | No |
+| Medical leave needs approval | D | Yes | No |
 | Longest medical leave in a row | D | No limit | Any |
 | Medical leave uses ordinary leave | D | No | Yes, or once the medical allowance is used up |
 

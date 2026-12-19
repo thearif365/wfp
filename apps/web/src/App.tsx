@@ -2,6 +2,7 @@ import { can, type ModuleKey, type UserRole } from '@wfp/shared';
 import { useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
+import { maySeeRules } from './lib/rules';
 import { PhoneCodeRequired } from './components/PhoneCode';
 import { Shell } from './layouts/Shell';
 import { HomePage } from './pages/HomePage';
@@ -14,6 +15,8 @@ import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { ImportPage } from './pages/employees/ImportPage';
 import { TransfersPage } from './pages/employees/TransfersPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
+import { RulePage } from './pages/rules/RulePage';
+import { RulesPage } from './pages/rules/RulesPage';
 import { CompanyPage } from './pages/company/CompanyPage';
 import { UsersPage } from './pages/company/UsersPage';
 import { ListsPage } from './pages/company/ListsPage';
@@ -36,6 +39,12 @@ function Only({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
 function Allowed({ module, children }: { module: ModuleKey; children: ReactNode }) {
   const { me } = useAuth();
   return me && can(me, module) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+/** The HR and payroll rules: for whoever may change them or see the payroll. */
+function Rules({ children }: { children: ReactNode }) {
+  const { me } = useAuth();
+  return me && maySeeRules(me) ? <>{children}</> : <Navigate to="/" replace />;
 }
 
 // Each phase adds its pages here.
@@ -63,6 +72,8 @@ export function App() {
         <Route path="employees/transfers" element={<Allowed module="employees"><TransfersPage /></Allowed>} />
         <Route path="employees/import/:category" element={<Allowed module="employees"><ImportPage /></Allowed>} />
         <Route path="employees/person/:id" element={<Allowed module="employees"><EmployeePage /></Allowed>} />
+        <Route path="rules" element={<Rules><RulesPage /></Rules>} />
+        <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
         <Route path="sites" element={<Navigate to="/projects" replace />} />
         <Route path="users" element={<Only roles={['company_owner']}><UsersPage /></Only>} />
         <Route path="lists" element={<Only roles={['company_owner']}><ListsPage /></Only>} />

@@ -7,6 +7,7 @@ const ITEMS = [
   { area: 'Company', to: '/company', icon: 'Settings', label: 'Company profile', about: 'Name, address, financial year, sign-in rules.' },
   { area: 'Company', to: '/projects', icon: 'HardHat', label: 'Projects and Sites', about: 'Projects, their sites, the Head Office and who runs them.' },
   { area: 'Company', to: '/users', icon: 'Users', label: 'Users', about: 'People, their sites and what they may do.' },
+  { area: 'Rules', to: '/rules', icon: 'Scale', label: 'HR and Payroll Rules', about: 'Hours, overtime, leave, pay periods and approvals, with dates.' },
   { area: 'Records', to: '/lists', icon: 'List', label: 'Lists', about: 'Designations, departments, document types, payment methods.' },
   { area: 'Records', to: '/number-formats', icon: 'FileText', label: 'Number formats', about: 'How payrolls, payslips and transfers are numbered.' },
   { area: 'Safety', to: '/backups', icon: 'DatabaseBackup', label: 'Backups', about: 'Download a copy of your company, or restore one.' },

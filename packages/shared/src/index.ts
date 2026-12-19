@@ -15,3 +15,4 @@ export * from './reports';
 export * from './employees';
 export * from './employee-import';
 export * from './transfers';
+export * from './rules';

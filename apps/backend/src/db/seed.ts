@@ -9,7 +9,7 @@
 import '../config/env'; // loads the settings file first (a server install names it in WFP_ENV_FILE)
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
-import { DEFAULT_THEMES, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions } from '@wfp/shared';
+import { DEFAULT_THEMES, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions, ruleDef, type RuleValue } from '@wfp/shared';
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { provisionCompany } from '../services/company-setup';
 import { saveFile } from '../services/files';
@@ -154,6 +154,7 @@ async function demo() {
   await demoDocuments(tenantId);
   await demoTransfers(tenantId, sites);
   await demoHistory(tenantId);
+  await demoRules(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -247,6 +248,25 @@ async function demoHistory(tenantId: string) {
       lines.push(line(e.leavingDate, 'employee', 'update', last.siteId, { number: e.number, leavingDate: null }, { number: e.number, leavingDate: iso(e.leavingDate), leavingReason: e.leavingReason }));
     }
     await db.auditLog.createMany({ data: lines });
+  }
+}
+
+/** Three changed rules: shorter days in Ramadan, an overtime rate agreed at one site, and more leave for one person. Only while there are none. */
+async function demoRules(tenantId: string, sites: Record<string, string>) {
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } });
+  if (!hr || await db.rule.count({ where: { tenantId } })) return;
+  const person = await db.employee.findFirst({ where: { tenantId, category: 'staff', name: { endsWith: ' Demo' }, leavingDate: null }, orderBy: { number: 'asc' } });
+  const rules: { key: string; value: RuleValue; before: RuleValue; fromDate: string; toDate: string | null; reason: string; place: string; for: { siteId?: string; category?: string; employeeId?: string } }[] = [
+    { key: 'hours.standard', value: { hours: 6 }, before: { hours: 8 }, fromDate: '2027-02-08', toDate: '2027-03-09', reason: 'Ramadan hours', place: 'Whole company', for: {} },
+    { key: 'overtime.rate', value: { how: 'fixed', amount: 350 }, before: { how: 'wage' }, fromDate: '2026-12-01', toDate: null, reason: 'Rate agreed for the flyover', place: 'Ring Road Site', for: { siteId: sites.S02, category: 'labor' } },
+    ...(person ? [{ key: 'leave.monthly', value: { days: 6 }, before: { days: 4 }, fromDate: '2027-01-01', toDate: null, reason: 'Agreed in the contract', place: `${person.name} (${person.number})`, for: { employeeId: person.id } }] : []),
+  ];
+  for (const x of rules) {
+    const { place, for: who, ...rule } = x;
+    const d = ruleDef(x.key)!;
+    const made = await db.rule.create({ data: { tenantId, ...rule, ...who, fromDate: new Date(x.fromDate), toDate: x.toDate && new Date(x.toDate), status: 'active', createdBy: hr.name, createdById: hr.id } });
+    await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: who.siteId ?? null, action: 'create', entity: 'rule', recordId: made.id, before: { value: d.say(x.before) },
+      after: { rule: d.question, for: place, category: who.category ?? null, value: d.say(x.value), from: x.fromDate, to: x.toDate, reason: x.reason, status: 'active' } } });
   }
 }
 

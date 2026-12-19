@@ -146,6 +146,27 @@ record: everyone, staff only, or nobody.
 Timekeepers see the people at their own sites but not their wages. To show wages to one of them, open the person in **Users** and switch
 on the right to see wages.
 
+## HR and payroll rules
+
+Under **Setup**, **HR and Payroll Rules** lists how the company works: working hours, weekly holidays, overtime, pay periods, leave,
+medical leave and approvals. It shows today's value for labor and for staff. Pick a site at the top to see what counts there.
+
+**To change a rule**, open it and choose **Change**:
+
+1. **For whom:** the whole company, one project, one site or one person, and for labor, staff or everybody.
+2. **New value.**
+3. **First day.** Earlier days keep the old value. For a change that ends again, such as shorter hours in Ramadan, switch on **For a time
+   only** and enter the last day: the old value then comes back by itself.
+4. **Reason.** It stays in the history.
+
+- When several values fit, the closest one counts: one person, then the site, the project, labor or staff, and last the whole company.
+- Rules about pay periods, the leave allowance and the salary of one day are read once for each pay period. A change in the middle of a
+  period counts from the next one.
+- Two rules that contradict each other are refused, and the message says which and where.
+- **End it** gives a value a last day. **Remove** takes back a change that has not started. **With history** shows everything there was.
+- Only people with the right **Change HR rules** can change them; a rule for the whole company needs it at every site. People who see the
+  payroll can read the rules. A first day before today needs the right to enter past dates.
+
 ## Setting up the company
 
 For the Super Administrator, under **Settings**:
@@ -153,6 +174,7 @@ For the Super Administrator, under **Settings**:
 - **Company profile:** name, address, and the sign-in rules (shortest password, lock after wrong tries).
 - **Users:** who can sign in, the sites they work in, and what they may do there. Start from a ready-made role such as
   HR Manager or Timekeeper, then change any switch. **Also in new sites** gives them the same rights in every site added later.
+- **HR and Payroll Rules:** see above.
 - **Lists:** designations, departments, document types and payment methods.
 - **Number formats:** how payrolls, payslips and transfers are numbered.
 - **Backups:** **Back up now** saves a copy of the company's records. A copy is also made every day. Download one now and then and keep it

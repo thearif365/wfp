@@ -14,7 +14,7 @@ describe('menu', () => {
     expect(groups.map((g) => g.label)).toEqual(['Workforce', 'Attendance & Leave', 'Payroll', 'Setup']);
     expect(groups[0].items.map((i) => i.to)).toEqual(['/employees/labor', '/employees/staff', '/employees/transfers']);
     expect(groups[0].items[0]).toEqual(expect.objectContaining({ icon: 'Hammer' }));
-    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'Company', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
+    expect(groups[3].items.map((i) => i.label)).toEqual(['Settings', 'HR and Payroll Rules', 'Company', 'Users', 'Lists', 'Number formats', 'Audit log', 'Backups']);
   });
 
   it('a user sees only modules they can view, and no setup', () => {
@@ -22,6 +22,11 @@ describe('menu', () => {
     expect(groups.map((g) => g.label)).toEqual(['Attendance & Leave']);
     // The entry page needs "Add", so a view-only user does not get it.
     expect(groups[0].items.map((i) => i.to)).not.toContain('/attendance/daily');
+  });
+
+  it('HR gets the rules under Setup, and nothing else there', () => {
+    const me: Me = { ...base, role: 'user', enabledModules: MODULE_KEYS, sites: [{ id: 'b', code: 'B', name: 'B', permissions: rolePermissions('hr-manager', MODULE_KEYS) }] };
+    expect(buildNav(me).groups.find((g) => g.key === 'setup')?.items.map((i) => i.to)).toEqual(['/rules']);
   });
 
   it('the platform owner gets the Platform group only', () => {

@@ -47,6 +47,12 @@ export const openapi = {
       delete: { ...secured, summary: 'Platform owner: delete an unused theme', responses: ok('deleted') },
     },
     '/api/v1/search': { get: { ...secured, summary: 'Universal search (?q= text, amount or date) across everything the user may see', responses: ok('hits') } },
+    '/api/v1/rules': {
+      get: { ...secured, summary: 'HR and payroll rules with dates, for the places the user may see (rules.change or payroll.view); the rules and their starting values are in packages/shared/src/rules.ts', responses: ok('today, projects, sites, rows') },
+      post: { ...secured, summary: 'A new value from a day on ({ key, scope, scopeId, category, value, from, to, reason }); ends the old one the day before. Needs rules.change at every site it counts for', responses: { 201: { description: 'created' }, 400: { description: 'contradicts another rule, or overlaps a planned change' } } },
+    },
+    '/api/v1/rules/{id}/end': { post: { ...secured, summary: 'Give a rule a last day ({ lastDay, reason })', responses: ok('id') } },
+    '/api/v1/rules/{id}': { delete: { ...secured, summary: 'Take back a change that has not started', responses: ok('id') } },
     '/api/v1/company': {
       get: { ...secured, summary: 'Super Administrator: company profile and settings', responses: ok('company') },
       put: { ...secured, summary: 'Super Administrator: change profile and company settings', responses: ok('company') },
