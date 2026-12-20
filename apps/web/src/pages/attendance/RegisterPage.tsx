@@ -10,11 +10,13 @@ import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
 import {
-  changed, keepUnsaved, lineProblem, marksOf, readUnsaved, REGISTER, sheetKey, stepOvertime, toSend, totals, useLanguage, useRegisterSites, useSheet, useUnsaved, withStatus, WORDS,
+  changed, keepUnsaved, lineProblem, marksOf, readUnsaved, REGISTER, sheetKey, toSend, totals, useLanguage, useRegisterSites, useSheet, useUnsaved, withStatus, WORDS,
   type Language, type Mark, type Marks, type Words,
 } from '@/lib/register';
 import { toast } from '@/lib/toast';
 import { useUrlSite } from '@/lib/workSite';
+import { CorrectionForm } from './CorrectionForm';
+import { MarkButtons, WorkBoxes } from './Mark';
 
 /**
  * Attendance & Leave → Daily Attendance: everybody at one site on one day, marked with big buttons. Phone first, English or Urdu
@@ -93,6 +95,8 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
   const [only, setOnly] = useState<'all' | 'missing'>('all');
   const [checked, setChecked] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
+  const [correcting, setCorrecting] = useState<string | null>(null);
+  const wrong = sheet.people.find((p) => p.id === correcting);
   // What stopped the last press; it goes away by itself once it is put right.
   const [stopped, setStopped] = useState<'wrong' | 'missing' | null>(null);
 
@@ -167,7 +171,7 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
 
       {sheet.people.length > 0 && <ul className="register no-print">
         {shown.map((p) => <Line key={p.id} p={p} mark={marks[p.id]!} sheet={sheet} open={open} main={main} others={others} w={w} name={name} showDay={!everyoneOff} problem={checked || marks[p.id]!.hours || marks[p.id]!.overtime ? problems.get(p.id) : undefined}
-          onChange={(m) => write({ ...marks, [p.id]: m })} />)}
+          onCorrect={sheet.correct === 'no' || p.correction === 'pending' ? undefined : () => setCorrecting(p.id)} onChange={(m) => write({ ...marks, [p.id]: m })} />)}
       </ul>}
       <div className="no-print"><TableState empty={sheet.people.length > 0 && !shown.length} emptyText={only === 'missing' && !q ? w.missing(0) : w.nobodyFound} /></div>
       <Paper sheet={sheet} marks={marks} />
@@ -188,6 +192,7 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
             <button type="button" className="btn primary" disabled={busy} onClick={() => void submit()}>{busy ? w.saving : w.submit}</button></>)}
       </div>}
 
+      {wrong && <CorrectionForm key={wrong.id} sheet={sheet} p={wrong} w={w} lang={lang} main={main} others={others} name={name} onClose={() => setCorrecting(null)} />}
       <FormDialog open={reason !== null} onClose={() => setReason(null)} title="Open this sheet again" subtitle={`${sheet.site.name}, ${fmt.date(sheet.date)}. It becomes a draft, which the timekeeper can change and must submit again.`} submitLabel="Open again" doneText="The sheet is open again."
         busy={reopen.isPending} error={reopen.error} onSubmit={() => reason !== null && reopen.mutate(reason)}>
         <Field label="Reason" needed><input value={reason ?? ''} maxLength={250} onChange={(e) => setReason(e.target.value)} /></Field>
@@ -201,7 +206,7 @@ const Say = ({ lang, children }: { lang: Language; children: ReactNode }) => <sp
 /** One sentence on where the sheet stands and until when it can be entered. */
 function about(s: Sheet, w: Words, local: (t: string) => string, moment: (iso: string) => string): { text: string; warn?: boolean } | null {
   const by = s.submittedBy && s.submittedAt ? w.by(s.submittedBy, moment(s.submittedAt)) : '';
-  if (s.state === 'frozen') return { text: [by, s.approvedBy && w.approved(s.approvedBy), !s.mayReopen && w.askHr].filter(Boolean).join(' ') };
+  if (s.state === 'frozen') return { text: [by, s.approvedBy && w.approved(s.approvedBy), s.correct !== 'no' && !s.mayReopen && w.askHr].filter(Boolean).join(' ') };
   if (s.state === 'submitted') return { text: [by, !s.closed && (s.lockedAt ? w.locksAt(moment(s.lockedAt)) : w.openUntilApproved)].filter(Boolean).join(' ') };
   if (s.closed) return { text: w.closed[s.closed], warn: s.closed === 'late' };
   if (s.reopened) return { text: w.reopened, warn: true };
@@ -209,14 +214,13 @@ function about(s: Sheet, w: Words, local: (t: string) => string, moment: (iso: s
 }
 
 type Status = Sheet['statuses'][number];
-function Line({ p, mark, sheet, open, main, others, w, name, showDay, problem, onChange }: {
-  p: SheetPerson; mark: Mark; sheet: Sheet; open: boolean; main: Status[]; others: Status[]; w: Words; name: (s: Status) => string; showDay: boolean; problem?: string; onChange: (m: Mark) => void;
+function Line({ p, mark, sheet, open, main, others, w, name, showDay, problem, onCorrect, onChange }: {
+  p: SheetPerson; mark: Mark; sheet: Sheet; open: boolean; main: Status[]; others: Status[]; w: Words; name: (s: Status) => string; showDay: boolean; problem?: string; onCorrect?: () => void; onChange: (m: Mark) => void;
 }) {
   const fmt = useFormat();
   const [noting, setNoting] = useState(false);
   const status = sheet.statuses.find((s) => s.id === mark.statusId);
   const works = !!status && atWork(status.meaning);
-  const pick = (s: Status | undefined) => onChange(s ? withStatus(mark, s, p.limits) : { ...mark, statusId: '', hours: '', overtime: '' });
   const day = showDay && p.day.kind !== 'work' ? (p.day.kind === 'weekly' ? w.weekly : p.day.holiday) : '';
   return (
     <li className={`register-line${open ? '' : ' closed'}${status ? ` is-${status.meaning}` : open ? ' unmarked' : ''}${problem ? ' wrong' : ''}`} aria-label={p.name}>
@@ -224,21 +228,11 @@ function Line({ p, mark, sheet, open, main, others, w, name, showDay, problem, o
         <bdi className="cell-main">{p.name}</bdi>
         <span className="cell-sub"><bdi>{p.number}</bdi> · <bdi>{p.designation}</bdi>{p.wage != null && <> · <bdi title={w.wage}>{fmt.symbol} {fmt.money(p.wage)}</bdi></>}</span>
         {day && <Badge tone="warn">{day}</Badge>}
+        {p.correction && !open && <Badge tone={p.correction === 'pending' ? 'warn' : 'neutral'}>{p.correction === 'pending' ? w.correctWaits : w.corrected}</Badge>}
       </div>
       {open ? <>
-        <div className="register-marks" role="group" aria-label={p.name}>
-          {main.filter((s) => s.meaning !== 'half' || p.limits.half).map((s) => <button key={s.id} type="button" className={`mark-btn ${s.meaning}`} aria-pressed={mark.statusId === s.id} onClick={() => pick(mark.statusId === s.id ? undefined : s)}>{name(s)}</button>)}
-          {others.length > 0 && <select aria-label={w.other} className={others.some((s) => s.id === mark.statusId) ? 'on' : ''} value={others.some((s) => s.id === mark.statusId) ? mark.statusId : ''} onChange={(e) => pick(others.find((s) => s.id === e.target.value))}>
-            <option value="">{w.other}</option>{others.map((s) => <option key={s.id} value={s.id}>{name(s)}</option>)}</select>}
-        </div>
-        <div className="register-work">
-          {works && <label className="register-box"><span>{w.hours}</span><input dir="ltr" inputMode="decimal" maxLength={5} value={mark.hours} onChange={(e) => onChange({ ...mark, hours: e.target.value })} /></label>}
-          {works && p.limits.overtime > 0 && <div className="register-box"><span>{w.overtime}</span><span className="stepper" dir="ltr">
-            <button type="button" aria-label={`${w.less}: ${p.name}`} title={w.less} onClick={() => onChange(stepOvertime(mark, -1, p.limits))}>−</button>
-            <input aria-label={w.overtime} inputMode="decimal" maxLength={5} placeholder="0" value={mark.overtime} onChange={(e) => onChange({ ...mark, overtime: e.target.value })} />
-            <button type="button" aria-label={`${w.more}: ${p.name}`} title={w.more} onClick={() => onChange(stepOvertime(mark, 1, p.limits))}>+</button>
-          </span></div>}
-        </div>
+        <MarkButtons p={p} mark={mark} main={main} others={others} w={w} name={name} onChange={onChange} />
+        <WorkBoxes p={p} mark={mark} statuses={sheet.statuses} w={w} onChange={onChange} />
         {noting || mark.remarks
           ? <input className="register-note-box" aria-label={w.note} placeholder={w.note} dir="auto" maxLength={200} autoFocus={noting && !mark.remarks} value={mark.remarks} onBlur={() => setNoting(false)} onChange={(e) => { setNoting(true); onChange({ ...mark, remarks: e.target.value }); }} />
           : <button type="button" className="icon-btn register-note-btn" aria-label={`${w.addNote}: ${p.name}`} title={w.addNote} disabled={!status} onClick={() => setNoting(true)}><Icon name="Pencil" size={16} /></button>}
@@ -247,9 +241,10 @@ function Line({ p, mark, sheet, open, main, others, w, name, showDay, problem, o
         <div className="register-marks">{status ? <span className={`mark-chip ${status.meaning}`}>{name(status)}</span> : <span className="muted">-</span>}</div>
         <div className="register-work">
           {works && <span>{w.hours}: {mark.hours}</span>}
-          {p.entry && p.entry.overtime > 0 && <span>{w.overtime}: {mark.overtime}{w.ot[p.entry.overtimeStatus] && <> <span className="cell-sub">{w.ot[p.entry.overtimeStatus]}</span></>}</span>}
+          {p.entry && p.entry.overtime > 0 && <span>{w.overtime}: {mark.overtime}{w.ot[p.entry.overtimeStatus] && <> <span className="cell-sub">{w.ot[p.entry.overtimeStatus]}{p.entry.overtimeNote && <>: <bdi>{p.entry.overtimeNote}</bdi></>}</span></>}</span>}
         </div>
         <span className="register-said" dir="auto">{mark.remarks}</span>
+        {onCorrect && <button type="button" className="btn small register-correct" aria-label={`${w.correct}: ${p.name}`} onClick={onCorrect}><Icon name="ClipboardPen" size={15} />{w.correct}</button>}
       </>}
     </li>
   );

@@ -75,9 +75,9 @@ type Full = Employee & {
 const WITH_FILES = {
   ...RELATIONS, files: { include: { type: true }, orderBy: { createdAt: 'desc' } },
   transfers: { where: { status: { in: ['pending', 'approved'] } }, include: { toSite: true }, orderBy: { startDate: 'desc' } },
-  _count: { select: { attendance: true } },
+  _count: { select: { attendance: true, corrections: true } },
 } satisfies Prisma.EmployeeInclude;
-type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[]; transfers: (Transfer & { toSite: Site })[]; _count: { attendance: number } };
+type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[]; transfers: (Transfer & { toSite: Site })[]; _count: { attendance: number; corrections: number } };
 const entry = (l: ListItem | null) => (l ? { id: l.id, name: l.name } : null);
 const byDate = (pay: EmployeePay[]) => [...pay].sort((a, b) => b.fromDate.getTime() - a.fromDate.getTime());
 /** The pay in force on a day; before the first row, the first row. */
@@ -347,7 +347,7 @@ async function moveJoining(tx: Tx, e: Full, joining: string) {
 
 /** Why a record cannot be deleted (empty = it can). LATER PHASES ADD THEIRS: leave, payroll, advances. */
 function usage(e: Person): string[] {
-  return [...(e.assignments.length > 1 ? ['they worked at more than one site or came back after leaving'] : []), ...(e._count.attendance ? ['their attendance is entered'] : [])];
+  return [...(e.assignments.length > 1 ? ['they worked at more than one site or came back after leaving'] : []), ...(e._count.attendance || e._count.corrections ? ['their attendance is entered'] : [])];
 }
 
 export async function deleteEmployee(tx: Tx, ctx: AuthCtx, id: string) {

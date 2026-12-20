@@ -168,7 +168,7 @@ one history with two meanings would be easy to misread.
 |---|---|---|
 | `attendance_days` | site, date, category, status, submitted, approved, locked and reopened, version | One sheet per site, date and category |
 | `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks | **Unique employee + date.** The site is that of the sheet. A client id for offline entry comes in P5 if it is needed |
-| `attendance_corrections` | entry, old values, requested values, reason, status, decided by | Never edited after a decision |
+| `attendance_corrections` | person, date, site, old values, requested values, reason, status, asked by, decided by | Never edited after a decision. One waiting request per person and date |
 | `leave_types`, `leave_requests` | type, dates, days, status, decided by | |
 | `leave_ledger` | employee, type, date, days in or out, source | The balance is the sum, never stored |
 | `medical_leaves` | employee, dates, notified by, status, certificate file, HR comment | Own process |
@@ -351,6 +351,7 @@ stateDiagram-v2
   [*] --> Draft
   Draft --> Submitted: timekeeper submits
   Submitted --> Frozen: at once, or as the locking rule says
+  Frozen --> Draft: HR opens it again
   Frozen --> CorrectionRequested
   CorrectionRequested --> Frozen: refused
   CorrectionRequested --> CorrectionApproved: HR approves
@@ -371,6 +372,13 @@ stateDiagram-v2
 - **The log** keeps every mark when a sheet is submitted, each change after that, and each reopening. Saving a draft is not logged.
 - **The screen** (`/attendance/daily`, also the first page of a timekeeper at `/`) keeps unsaved marks in memory while somebody looks at another day.
   Keeping them on the phone without a connection is P5. Urdu covers the register only until P5.
+- **A correction** belongs to a person, a date and a site, not to the sheet's row, so it outlives a sheet that is opened again. It keeps its own copy of
+  the old and the new values. Asking needs "Add" at the site, deciding "Approve attendance". Whoever may approve it has done so by asking, unless
+  `own.corrections` says no; `attendance.correctionApproval` = No makes every correction count at once. On approval the line must still show the old values
+  (409 `changed`) and the new ones must still fit the rules. Opening the sheet again closes what waits.
+- **Deciding on overtime** (`overtime.service.ts`) works on entries of submitted sheets and sends the hours the person saw; other hours get 409 `changed`. A decision
+  can be turned round until payroll uses it (P7). Approving a correction with new overtime approves that overtime too. "Entered by" for the rule
+  `own.overtime` is whoever submitted the sheet, or whoever asked for the correction that set the hours.
 - The correction steps belong to one person's entry, so
   correcting one worker does not reopen the whole site.
 - People on a sheet are those **assigned to that site on that date**, not those assigned today.
@@ -489,7 +497,7 @@ includes the ones before. Templates fill in the ticks and any tick can be change
 |---|---|
 | | Home (the dashboard, P9) |
 | Workforce | Projects and Sites · Labor · Staff · Site Transfers |
-| Attendance & Leave | Daily Attendance · History · Pending Submissions · Corrections · Leave · Medical Leave |
+| Attendance & Leave | Daily Attendance · History · Pending Submissions · Corrections · Overtime Approval · Leave · Medical Leave |
 | Payroll | Labor Payroll · Staff Payroll · Approval · History · Advances |
 | Reports | Reports |
 | Setup | Settings · HR and Payroll Rules · Which Rule Applies? · Public Holidays · Attendance Statuses · Company · Users · Lists · Number formats · Audit log · Backups |

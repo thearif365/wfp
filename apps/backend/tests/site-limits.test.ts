@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', present: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -135,6 +135,15 @@ Object.assign(SITE, {
   })),
   'post /attendance/register/:id/approve': [{ path: () => `/attendance/register/${w.sheet}/approve`, body: () => ({ version: 1 }), status: 404 }],
   'post /attendance/register/:id/reopen': [{ path: () => `/attendance/register/${w.sheet}/reopen`, body: () => ({ reason: 'x' }), status: 404 }],
+  'get /attendance/corrections': ['', '?status=all', `?q=${MARK}`].map((q) => ({ path: () => `/attendance/corrections${q}`, status: 200 })).concat([{ path: () => `/attendance/corrections?siteId=${w.hidden}`, status: 200 }]),
+  'post /attendance/corrections': [0, 1].map((i) => ({ // a hidden sheet, and the hidden worker on my own sheet, which is locked
+    path: () => '/attendance/corrections', status: i ? 400 : 404,
+    body: () => ({ siteId: i ? w.mine : w.hidden, date: i ? '2026-03-02' : '2026-06-01', category: 'labor', employeeId: w.worker, statusId: w.present, reason: 'x' }),
+  })),
+  'post /attendance/corrections/decide': [true, false].map((approve) => ({ path: () => '/attendance/corrections/decide', body: () => ({ ids: [w.correction], approve }), status: 404 })),
+  'post /attendance/corrections/:id/cancel': [{ path: () => `/attendance/corrections/${w.correction}/cancel`, status: 404 }],
+  'get /attendance/overtime': ['', `?q=${MARK}`].map((q) => ({ path: () => `/attendance/overtime${q}`, status: 200 })).concat([{ path: () => `/attendance/overtime?siteId=${w.hidden}`, status: 200 }]),
+  'post /attendance/overtime/decide': [true, false].map((approve) => ({ path: () => '/attendance/overtime/decide', body: () => ({ items: [{ id: w.overtime, overtime: 2 }], approve }), status: 404 })),
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
     path: () => '/holidays', body: () => ({ holidays: [off({ scope, scopeId: scope === 'site' ? w.hidden : scope === 'project' ? w.hiddenProject : null })] }), status: status as number,
@@ -160,7 +169,7 @@ const hiddenNow = async () => ({
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
   worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true, transfers: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
   rules: await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), holidays: await admin.publicHoliday.findMany({ where: { tenantId } }),
-  sheets: await admin.attendanceDay.findMany({ where: { tenantId }, include: { entries: true } }),
+  sheets: await admin.attendanceDay.findMany({ where: { tenantId }, include: { entries: true }, orderBy: { id: 'asc' } }), corrections: await admin.attendanceCorrection.findMany({ where: { tenantId } }),
   asks: await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
 });
 
@@ -210,7 +219,11 @@ beforeAll(async () => {
   w.sheet = (await admin.attendanceDay.create({ data: {
     tenantId, siteId: w.hidden, date: new Date('2026-06-01'), category: 'labor', status: 'submitted', submittedBy: MARK, submittedById: ID, submittedAt: new Date(), approval: 'waiting',
   } })).id;
-  await admin.attendanceEntry.create({ data: { tenantId, dayId: w.sheet, date: new Date('2026-06-01'), employeeId: w.worker, statusId: w.present, hours: 8, remarks: MARK } });
+  w.overtime = (await admin.attendanceEntry.create({ data: { tenantId, dayId: w.sheet, date: new Date('2026-06-01'), employeeId: w.worker, statusId: w.present, hours: 8, overtime: 2, overtimeStatus: 'pending', remarks: MARK } })).id;
+  w.correction = (await admin.attendanceCorrection.create({ data: {
+    tenantId, siteId: w.hidden, employeeId: w.worker, date: new Date('2026-06-01'), category: 'labor', newStatusId: w.present, newHours: 4, reason: MARK, status: 'pending', requestedBy: MARK, requestedById: ID,
+  } })).id;
+  await admin.attendanceDay.create({ data: { tenantId, siteId: w.mine, date: new Date('2026-03-02'), category: 'labor', status: 'submitted', submittedBy: 'Test', submittedById: ID, submittedAt: new Date(), lockedAt: new Date('2026-03-02T12:00:00Z') } });
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
     const u = await makeUser(id, PW, 'user', tenantId);
@@ -287,7 +300,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/corrections', '/attendance/overtime']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

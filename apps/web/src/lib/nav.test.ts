@@ -27,6 +27,7 @@ describe('menu', () => {
   it('HR gets the rules, holidays and statuses under Setup, and nothing else there', () => {
     const me: Me = { ...base, role: 'user', enabledModules: MODULE_KEYS, sites: [{ id: 'b', code: 'B', name: 'B', permissions: rolePermissions('hr-manager', MODULE_KEYS) }] };
     expect(buildNav(me).groups.find((g) => g.key === 'setup')?.items.map((i) => i.to)).toEqual(['/rules', '/which-rule', '/holidays', '/attendance-statuses']);
+    expect(buildNav(me).groups.flatMap((g) => g.items.map((i) => i.to))).toContain('/attendance/overtime');
   });
 
   it('the platform owner gets the Platform group only', () => {
@@ -38,6 +39,8 @@ describe('menu', () => {
     const me: Me = { ...base, role: 'user', enabledModules: MODULE_KEYS, sites: [{ id: 'b', code: 'B', name: 'B', permissions: rolePermissions('timekeeper', MODULE_KEYS) }] };
     const { groups } = buildNav(me);
     expect(groups.map((g) => g.label)).toEqual(['Workforce', 'Attendance & Leave']);
-    expect(groups[1].items.map((i) => i.to)).toContain('/attendance/daily');
+    const pages = groups[1].items.map((i) => i.to);
+    expect(pages).toEqual(expect.arrayContaining(['/attendance/daily', '/attendance/corrections']));
+    expect(pages).not.toContain('/attendance/overtime'); // only for those who may approve
   });
 });

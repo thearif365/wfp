@@ -1174,7 +1174,8 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
 .register-tools .filter { flex: 0 1 260px; }
 .register { container: register / inline-size; list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
 .register-line { display: grid; grid-template-columns: minmax(150px, 1fr) auto 304px 40px; align-items: center; gap: 6px 12px; padding: 8px 14px; border-inline-start: 4px solid transparent; }
-.register-line.closed { grid-template-columns: minmax(150px, 1.3fr) 150px 250px minmax(60px, 1fr); }
+.register-line.closed { grid-template-columns: minmax(150px, 1.2fr) 130px 250px minmax(60px, 1fr) auto; }
+.register-who .badge { margin-top: 2px; }
 .register-line + .register-line { border-top: 1px solid var(--border); }
 .register-line.unmarked { border-inline-start-color: var(--signal); }
 .register-line.wrong { border-inline-start-color: var(--danger); }
@@ -1206,6 +1207,14 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
 .register-sum strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .register-sum .register-note { color: var(--danger); }
 .register-missing { color: var(--text); font-weight: 600; }
+/* What one line on a locked sheet should have been (pages/attendance/CorrectionForm). */
+.correct-form { display: grid; gap: 14px; }
+.correct-form p { margin: 0; }
+.correct-form .register-marks { flex-wrap: wrap; }
+.correct-form .register-marks > * { flex: 1 1 84px; height: 46px; }
+.correct-form .register-work:empty { display: none; }
+.from-to { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.from-to input { width: 148px; }
 /* Urdu letters are taller, and the sign lettering has none. */
 [lang="ur"] { line-height: 1.75; font-family: "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, sans-serif; }
 [lang="ur"] :is(h1, .btn, .badge, .mark-btn, .mark-chip, .register-day, select) { font-family: inherit; letter-spacing: 0; }
@@ -1215,6 +1224,7 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
   .register-work { grid-column: 1; min-height: 40px; }
   .register-note-btn { grid-column: 2; grid-row: 2; justify-self: end; }
   .register-line.closed .register-work { min-height: 0; }
+  .register-correct { grid-column: 2; justify-self: end; }
   .register-note-box, .register-said { grid-column: 1 / -1; }
   .register-said:empty, .register-work:empty { display: none; }
 }

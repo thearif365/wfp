@@ -1,10 +1,14 @@
+import { CORRECTION_STATUSES } from '@wfp/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
+import * as corrections from './corrections.service';
+import * as overtime from './overtime.service';
 import * as svc from './register.service';
 
-/** The daily register. See: "View" in Attendance at the site. Enter and submit: "Add". Approve a sheet or open it again: "Approve attendance". */
+/** The daily register. See: "View" in Attendance at the site. Enter and submit: "Add". Approve a sheet or open it again: "Approve attendance". Ask for a correction: "Add"; decide
+ * about corrections and overtime: "Approve attendance". */
 export const attendanceRouter = Router();
 attendanceRouter.use('/attendance', requireAuth, requireRole('company_owner', 'user'));
 
@@ -32,4 +36,33 @@ attendanceRouter.post('/attendance/register/:id/approve', h(async (req, res) => 
 attendanceRouter.post('/attendance/register/:id/reopen', h(async (req, res) => {
   const id = uuid.parse(req.params.id), { reason } = z.object({ reason: z.string().trim().min(1, 'Enter the reason').max(250) }).parse(req.body);
   res.json({ data: await inCtx(req, (tx) => svc.reopenSheet(tx, req.ctx!, id, reason)) });
+}));
+
+const page = { siteId: uuid.optional(), q: z.string().trim().max(100).optional(), page: z.coerce.number().int().min(1).max(100000).optional(), pageSize: z.coerce.number().int().min(1).max(500).optional() };
+const given = (q: object) => Object.fromEntries(Object.entries(q).filter(([, v]) => v !== '')); // an empty box is no filter
+const note = z.string().trim().max(250).nullish().transform((v) => v || null);
+
+attendanceRouter.get('/attendance/corrections', h(async (req, res) => {
+  const q = z.object({ ...page, status: z.enum([...CORRECTION_STATUSES, 'all']).optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => corrections.listCorrections(tx, req.ctx!, q)) });
+}));
+attendanceRouter.post('/attendance/corrections', h(async (req, res) => {
+  const body = key.extend({ employeeId: uuid, statusId: uuid, hours: hours.optional(), overtime: hours.optional(), remarks: z.string().trim().max(200).nullish(), reason: z.string().trim().min(1, 'Enter the reason').max(250) }).parse(req.body);
+  res.status(201).json({ data: await inCtx(req, (tx) => corrections.askCorrection(tx, req.ctx!, body)) });
+}));
+attendanceRouter.post('/attendance/corrections/decide', h(async (req, res) => {
+  const body = z.object({ ids: z.array(uuid).min(1).max(500), approve: z.boolean(), note }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => corrections.decideCorrections(tx, req.ctx!, body)) });
+}));
+attendanceRouter.post('/attendance/corrections/:id/cancel', h(async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  res.json({ data: await inCtx(req, (tx) => corrections.cancelCorrection(tx, req.ctx!, id)) });
+}));
+attendanceRouter.get('/attendance/overtime', h(async (req, res) => {
+  const q = z.object({ ...page, status: z.enum(['pending', 'approved', 'refused', 'all']).optional(), from: z.string().optional(), to: z.string().optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => overtime.listOvertime(tx, req.ctx!, q)) });
+}));
+attendanceRouter.post('/attendance/overtime/decide', h(async (req, res) => {
+  const body = z.object({ items: z.array(z.object({ id: uuid, overtime: hours })).min(1).max(500), approve: z.boolean(), note }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => overtime.decideOvertime(tx, req.ctx!, body)) });
 }));

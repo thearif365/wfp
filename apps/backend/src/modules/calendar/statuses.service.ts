@@ -64,7 +64,7 @@ export async function changeStatus(tx: Tx, ctx: AuthCtx, id: string, i: StatusIn
 
 export async function removeStatus(tx: Tx, ctx: AuthCtx, id: string) {
   const before = (await open(tx, ctx, id))!;
-  if (await tx.attendanceEntry.count({ where: { statusId: id } })) throw inUse(`"${before.name}" is used on the attendance register, so it cannot be deleted. Switch it off instead.`);
+  if (await tx.attendanceEntry.count({ where: { statusId: id } }) || await tx.attendanceCorrection.count({ where: { OR: [{ oldStatusId: id }, { newStatusId: id }] } })) throw inUse(`"${before.name}" is used on the attendance register, so it cannot be deleted. Switch it off instead.`);
   await tx.attendanceStatus.delete({ where: { id } });
   await covered(tx);
   await audit(tx, ctx, { action: 'delete', entity: 'attendance_status', recordId: id, before: show(before) });

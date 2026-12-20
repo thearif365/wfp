@@ -215,12 +215,39 @@ Good to know:
 
 - **Open again** gives a submitted sheet back to the timekeeper. Write the reason. The log keeps it.
 - A sheet that waits for you has the button **Approve**.
-- Overtime shows **waits for HR** when the rules want it approved. The page to approve it comes later in this phase.
+- Overtime shows **waits for HR** when the rules want it approved: see **Overtime approval** below.
 - Print, PDF, Excel and Email are at the top on a computer.
 - The daily wage shows only if the rule **Wage shown on the register** allows it and you have the right to see wages.
 
 The rules are under **HR and Payroll Rules**, **Attendance and hours**. A transfer or a last day that would cut off attendance already entered
 is refused: pick another date.
+
+## Correcting a locked day
+
+When a sheet is locked and one person's mark is wrong, you do not need to open the whole sheet again.
+
+1. Open the day in **Daily Attendance** and press **Correct** next to the name.
+2. Pick what is right, write why, and press **Send to HR**. The line shows **Correction waits for HR**, and nothing changes yet.
+3. HR opens **Attendance & Leave**, **Corrections**, and chooses **Approve** or **Refuse**. After a yes, the register shows the new mark and **Corrected**.
+
+Good to know:
+
+- **Corrections** lists every request with the old mark, the new mark, the reason and the answer. Both marks are kept for good, also in the audit log.
+- You can withdraw a request while it waits. A person can have one waiting request for each day.
+- Somebody who was missing on the sheet can be added the same way.
+- HR sees **Correct now** instead: their correction counts at once. The log says that the same person asked and approved.
+- If HR opens the whole sheet again, waiting requests for that day are closed. Enter them on the sheet.
+- Rules: **Does a correction need approval?** and **May someone approve an attendance correction they asked for?**
+
+## Overtime approval
+
+For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Approval** shows the overtime that waits, from every site you look after.
+
+- Pick a site or dates if you like, then **Pick all waiting** and **Approve**. Or decide one by one.
+- **Refuse** takes a note. The timekeeper sees it on the register, next to the hours.
+- Changed your mind? Choose **Approved** or **Refused** at the top, find the person and press the other button.
+- Only approved hours will be paid. If the hours themselves are wrong, use **Correct** on the register. New hours in an approved correction count as approved.
+- If the hours change after your decision, they wait for a new one.
 
 ## Public holidays
 

@@ -24,6 +24,8 @@ export type NavGroupKey = (typeof NAV_GROUPS)[number]['key'];
  */
 export interface ModulePage {
   path: string; label: string; icon: string; need: 'view' | 'edit'; keywords?: string;
+  /** Needs this extra right (access.ts) in at least one site. */
+  right?: string;
   /** Shown only when a company setting has this value. */
   when?: { setting: string; is: string };
   /** Finished before the rest of its phase: no "P4" note in the menu. Remove it when BUILT_PHASE reaches the phase. */
@@ -49,7 +51,8 @@ export const MODULES = [
       { path: '/attendance/daily', label: 'Daily Attendance', icon: 'CalendarCheck', need: 'edit', keywords: 'register present absent overtime mark', built: true },
       { path: '/attendance/history', label: 'Attendance History', icon: 'History', need: 'view', keywords: 'register past days frozen locked' },
       { path: '/attendance/pending', label: 'Pending Submissions', icon: 'Clock', need: 'view', keywords: 'missing late not submitted' },
-      { path: '/attendance/corrections', label: 'Corrections', icon: 'ClipboardPen', need: 'view', keywords: 'correct change locked frozen request' },
+      { path: '/attendance/corrections', label: 'Corrections', icon: 'ClipboardPen', need: 'view', keywords: 'correct change locked frozen request wrong', built: true },
+      { path: '/attendance/overtime', label: 'Overtime Approval', icon: 'ClockPlus', need: 'view', right: 'attendance.approve', keywords: 'overtime extra hours approve refuse', built: true },
     ],
   },
   {

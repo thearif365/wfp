@@ -126,9 +126,9 @@ export function OkText({ children }: { children: ReactNode }) {
  * Saving twice while the first save is running does nothing. After a save closes the dialog, a short
  * message says so (`doneText`; default "Saved." for a Save button, nothing for other buttons; false = none).
  */
-export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, error, children, size = 'md', extraButtons, submitLabel = 'Save', doneText, readOnly, parts }: {
+export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, error, children, size = 'md', extraButtons, submitLabel = 'Save', cancelLabel = 'Cancel', doneText, readOnly, parts }: {
   title: string; subtitle?: ReactNode; open: boolean; onClose: () => void; onSubmit: () => void; busy?: boolean; error?: unknown;
-  children: ReactNode; size?: 'md' | 'lg' | 'xl'; extraButtons?: ReactNode; submitLabel?: string; doneText?: string | false;
+  children: ReactNode; size?: 'md' | 'lg' | 'xl'; extraButtons?: ReactNode; submitLabel?: string; cancelLabel?: string; doneText?: string | false;
   /** Only to look at: Close instead of Cancel and Save. */
   readOnly?: boolean;
   /** A long form: each FormSection shows its heading at the left and its boxes at the right. */
@@ -194,7 +194,7 @@ export function FormDialog({ title, subtitle, open, onClose, onSubmit, busy, err
           {/* Delete and other extra buttons close the dialog themselves: no "Saved." after them. */}
           {extraButtons && <span style={{ display: 'contents' }} onClickCapture={() => { submitted.current = false; }}>{extraButtons}</span>}
           {!readOnly && <span className="kbd-hint">Enter or Ctrl+S to save · Esc to close</span>}
-          <button type="button" className="btn" onClick={requestClose}>{readOnly ? 'Close' : 'Cancel'}</button>
+          <button type="button" className="btn" onClick={requestClose}>{readOnly ? 'Close' : cancelLabel}</button>
           {!readOnly && <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>}
         </footer>
       </form>

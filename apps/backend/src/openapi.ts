@@ -71,6 +71,14 @@ export const openapi = {
     },
     '/api/v1/attendance/register/{id}/approve': { post: { ...secured, summary: 'Approve a sheet that waits ({ version }; attendance.approve)', responses: ok('the sheet') } },
     '/api/v1/attendance/register/{id}/reopen': { post: { ...secured, summary: 'Open a submitted sheet again ({ reason }; attendance.approve)', responses: ok('the sheet') } },
+    '/api/v1/attendance/corrections': {
+      get: { ...secured, summary: 'Corrections of locked sheets, page by page (?status=&siteId=&q=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
+      post: { ...secured, summary: "Ask to correct one person's line on a locked sheet ({ siteId, date, category, employeeId, statusId, hours?, overtime?, remarks?, reason }). Counts at once where the rules and rights allow", responses: { 201: { description: 'correction' } } },
+    },
+    '/api/v1/attendance/corrections/decide': { post: { ...secured, summary: 'Approve or refuse corrections, all or none ({ ids, approve, note? }; attendance.approve)', responses: ok('corrections') } },
+    '/api/v1/attendance/corrections/{id}/cancel': { post: { ...secured, summary: 'Withdraw a correction that still waits', responses: ok('correction') } },
+    '/api/v1/attendance/overtime': { get: { ...secured, summary: 'Overtime on submitted sheets, page by page (?status=&siteId=&q=&from=&to=&page=&pageSize=; attendance.approve)', responses: ok('page, pageSize, total, hours, rows') } },
+    '/api/v1/attendance/overtime/decide': { post: { ...secured, summary: 'Approve or refuse overtime, all or none ({ items: [{ id, overtime: the hours seen }], approve, note? }; attendance.approve)', responses: ok('rows') } },
     '/api/v1/holidays': {
       get: { ...secured, summary: 'Public holidays of the company and of the places the user may see', responses: ok('today, projects, sites, rows') },
       post: { ...secured, summary: 'Add holidays ({ holidays: [{ name, nameUr, from, to, scope, scopeId, labor, staff, expected }] }), all or none', responses: { 201: { description: 'ids' }, 400: { description: 'the same place already has a holiday on one of the days' } } },

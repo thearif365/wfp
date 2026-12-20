@@ -70,6 +70,8 @@ model Company {
   attendance   AttendanceEntry[]
   holidays     PublicHoliday[]
 
+  corrections AttendanceCorrection[]
+
   @@map("companies")
 }
 
@@ -143,6 +145,8 @@ model Site {
   ruleRequests  RuleRequest[]
   holidays      PublicHoliday[]
   sheets        AttendanceDay[]
+
+  corrections AttendanceCorrection[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -311,6 +315,8 @@ model Employee {
   rules         Rule[]
   ruleRequests  RuleRequest[]
   attendance    AttendanceEntry[]
+
+  corrections AttendanceCorrection[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -563,8 +569,10 @@ model AttendanceStatus {
   isActive Boolean @default(true) @map("is_active")
   sort     Int     @default(0)
 
-  company Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  company Company                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   entries AttendanceEntry[]
+  oldIn   AttendanceCorrection[] @relation("correctionOld")
+  newIn   AttendanceCorrection[] @relation("correctionNew")
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -613,21 +621,27 @@ model AttendanceDay {
 
 /// One person on one date, at the site of the sheet. A person has at most one entry per date in the whole company.
 model AttendanceEntry {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String   @map("tenant_id") @db.Uuid
-  dayId          String   @map("day_id") @db.Uuid
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  dayId             String    @map("day_id") @db.Uuid
   /// The same as on the sheet (the foreign key sees to it).
-  date           DateTime @db.Date
-  employeeId     String   @map("employee_id") @db.Uuid
-  statusId       String   @map("status_id") @db.Uuid
+  date              DateTime  @db.Date
+  employeeId        String    @map("employee_id") @db.Uuid
+  statusId          String    @map("status_id") @db.Uuid
   /// Hours worked, without overtime. 0 when not at work.
-  hours          Decimal  @default(0) @db.Decimal(5, 2)
+  hours             Decimal   @default(0) @db.Decimal(5, 2)
   /// As entered; the rounding rule is applied when it is paid.
-  overtime       Decimal  @default(0) @db.Decimal(5, 2)
+  overtime          Decimal   @default(0) @db.Decimal(5, 2)
   /// none | pending | approved | refused
-  overtimeStatus String   @default("none") @map("overtime_status")
-  remarks        String?
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  overtimeStatus    String    @default("none") @map("overtime_status")
+  /// Who decided about the overtime, when, and a note for the site (why it was refused).
+  overtimeBy        String?   @map("overtime_by")
+  overtimeAt        DateTime? @map("overtime_at") @db.Timestamptz(3)
+  overtimeNote      String?   @map("overtime_note")
+  /// Who asked for it, when that was a correction. Empty = whoever submitted the sheet.
+  overtimeAskedById String?   @map("overtime_asked_by_id") @db.Uuid
+  remarks           String?
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   day      AttendanceDay    @relation(fields: [tenantId, dayId, date], references: [tenantId, id, date], onDelete: Cascade)
@@ -638,6 +652,48 @@ model AttendanceEntry {
   @@index([tenantId, dayId])
   @@index([tenantId, statusId])
   @@map("attendance_entries")
+}
+
+/// A change of one person's entry on a locked sheet: what it was, what it should be, and who said yes or no. Never edited after the decision.
+/// The database also checks: one waiting request per person and date.
+model AttendanceCorrection {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  siteId        String    @map("site_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  date          DateTime  @db.Date
+  /// labor | staff
+  category      String
+  /// Empty = the person was not marked.
+  oldStatusId   String?   @map("old_status_id") @db.Uuid
+  oldHours      Decimal   @default(0) @map("old_hours") @db.Decimal(5, 2)
+  oldOvertime   Decimal   @default(0) @map("old_overtime") @db.Decimal(5, 2)
+  oldRemarks    String?   @map("old_remarks")
+  newStatusId   String    @map("new_status_id") @db.Uuid
+  newHours      Decimal   @default(0) @map("new_hours") @db.Decimal(5, 2)
+  newOvertime   Decimal   @default(0) @map("new_overtime") @db.Decimal(5, 2)
+  newRemarks    String?   @map("new_remarks")
+  reason        String
+  /// pending | approved | refused | cancelled
+  status        String
+  requestedBy   String    @map("requested_by")
+  requestedById String    @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime  @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedBy     String?   @map("decided_by")
+  decidedById   String?   @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
+  note          String?
+
+  company   Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  site      Site              @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  employee  Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  oldStatus AttendanceStatus? @relation("correctionOld", fields: [tenantId, oldStatusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  newStatus AttendanceStatus  @relation("correctionNew", fields: [tenantId, newStatusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, status, requestedAt])
+  @@index([tenantId, siteId, date])
+  @@index([tenantId, employeeId, date])
+  @@map("attendance_corrections")
 }
 
 /// A public holiday, for the whole company (no project, no site), one project or one site.

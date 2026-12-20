@@ -158,6 +158,7 @@ async function demo() {
   await demoRuleRequest(tenantId, sites);
   await demoHolidays(tenantId, sites);
   await demoAttendance(tenantId, sites);
+  await demoCorrections(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -325,6 +326,34 @@ async function demoAttendance(tenantId: string, sites: Record<string, string>) {
       }
       if (!draft) await db.auditLog.create({ data: { tenantId, userId: keeper.id, siteId: sites[code], action: 'submit', entity: 'attendance', recordId: day.id, createdAt: at, after: { site: code, date: iso, category, late: false, people: people.length } } });
     }
+  }
+}
+
+/** On the register above: the overtime of older days is decided, one correction was approved, and one waits for HR. */
+async function demoCorrections(tenantId: string, sites: Record<string, string>) {
+  if (await db.attendanceCorrection.count({ where: { tenantId } })) return;
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } }), keeper = await db.user.findFirst({ where: { tenantId, loginId: 'demo.keeper1' } });
+  const half = await db.attendanceStatus.findFirst({ where: { tenantId, code: 'HD' } });
+  if (!hr || !keeper || !half) return;
+  const at = new Date(), by = { overtimeBy: hr.name, overtimeAt: at };
+  const older = { tenantId, overtimeStatus: 'pending', overtimeBy: null, date: { lt: new Date(addDays(todayIn('Asia/Karachi'), -4)) } };
+  const no = await db.attendanceEntry.findFirst({ where: older, orderBy: { date: 'asc' } });
+  if (no) await db.attendanceEntry.update({ where: { id: no.id }, data: { ...by, overtimeStatus: 'refused', overtimeNote: 'The site closed at five that day' } });
+  await db.attendanceEntry.updateMany({ where: older, data: { ...by, overtimeStatus: 'approved' } });
+  const marked = await db.attendanceEntry.findMany({
+    where: { tenantId, overtime: 0, status: { code: 'P' }, day: { siteId: sites.S01, category: 'labor', status: 'submitted', lockedAt: { lte: at } } }, include: { status: true, employee: true }, orderBy: [{ date: 'desc' }, { employee: { number: 'asc' } }], take: 2,
+  });
+  for (const [i, e] of marked.entries()) {
+    const done = i === 1, reason = done ? 'Went home ill at noon' : 'Came after lunch, the gate book shows it';
+    const t = await db.attendanceCorrection.create({ data: {
+      tenantId, siteId: sites.S01!, employeeId: e.employeeId, date: e.date, category: 'labor', oldStatusId: e.statusId, oldHours: e.hours, oldRemarks: e.remarks, newStatusId: half.id, newHours: 4, reason,
+      status: done ? 'approved' : 'pending', requestedBy: keeper.name, requestedById: keeper.id, ...(done ? { decidedBy: hr.name, decidedById: hr.id, decidedAt: at } : {}),
+    } });
+    if (done) await db.attendanceEntry.update({ where: { id: e.id }, data: { statusId: half.id, hours: 4, remarks: null } });
+    await db.auditLog.create({ data: {
+      tenantId, userId: done ? hr.id : keeper.id, siteId: sites.S01, action: done ? 'approve' : 'create', entity: 'correction', recordId: t.id, before: { mark: 'P, 8 h' },
+      after: { employee: e.employee.number, name: e.employee.name, date: e.date.toISOString().slice(0, 10), mark: 'HD, 4 h', reason, requestedBy: keeper.name },
+    } });
   }
 }
 

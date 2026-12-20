@@ -19,18 +19,19 @@ import { checkDate, context, iso, toDate, type Context } from '../employees/empl
  *    "Back-dating" is not asked here.
  *  - A submitted sheet is frozen from `lockedAt` on. Only people with "Approve attendance" can approve a sheet or open it again.
  *  - The log keeps every mark of a sheet each time it is submitted or opened again.
+ *  - After that one person's line is changed by a correction (corrections.service.ts), which leaves the sheet locked.
  * PHASE 7: refuse to open a sheet again when a finalized payroll has used it.
  */
 export interface SheetKey { siteId: string; date: string; category: EmployeeCategory }
 export interface EntryInput { employeeId: string; /** null = not marked. */ statusId: string | null; hours?: number; overtime?: number; remarks?: string | null }
 export interface SheetInput extends SheetKey { version: number; entries: EntryInput[]; submit: boolean }
 
-type Mark = AttendanceEntry & { status: AttendanceStatus };
+export type Mark = AttendanceEntry & { status: AttendanceStatus };
 type Day = AttendanceDay & { entries: Mark[] };
 
-const sees = (c: Context, siteId: string) => can(c.access, 'attendance', 'view', siteId);
-const enters = (c: Context, siteId: string) => can(c.access, 'attendance', 'edit', siteId);
-const approves = (c: Context, siteId: string) => sees(c, siteId) && hasRight(c.access, 'attendance.approve', siteId);
+export const sees = (c: Context, siteId: string) => can(c.access, 'attendance', 'view', siteId);
+export const enters = (c: Context, siteId: string) => can(c.access, 'attendance', 'edit', siteId);
+export const approves = (c: Context, siteId: string) => sees(c, siteId) && hasRight(c.access, 'attendance.approve', siteId);
 
 /** The sites whose register this person may open. */
 export async function registerSites(tx: Tx, ctx: AuthCtx): Promise<{ today: string; sites: SheetSite[] }> {
@@ -44,7 +45,7 @@ export async function registerSites(tx: Tx, ctx: AuthCtx): Promise<{ today: stri
 }
 
 /** Everything about one sheet: who is on it, what the rules say for each of them, and what may be done. */
-async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
+export async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
   const c = await context(tx, ctx);
   assertCan(c.access, 'attendance', 'view');
   checkDate(k.date, 'the sheet');
@@ -59,6 +60,9 @@ async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
   const rules = await loadRules(tx), holidays = await loadHolidays(tx);
   const here: RuleWho = { category: k.category, siteId: k.siteId, projectId: site.projectId };
   const rule = (key: string, who: RuleWho = here, on = k.date) => ruleFor(rules, key, who, on).value;
+
+  const corrections = day ? await tx.attendanceCorrection.findMany({ where: { siteId: k.siteId, date, category: k.category, status: { in: ['pending', 'approved'] } }, select: { employeeId: true, status: true } }) : [];
+  const correctionOf = (id: string) => { const all = corrections.filter((x) => x.employeeId === id).map((x) => x.status); return all.includes('pending') ? 'pending' as const : all.length ? 'approved' as const : undefined; };
 
   const mayApprove = approves(c, k.siteId);
   /** "Approving your own work" is read for today, like every rule about deciding. */
@@ -75,7 +79,8 @@ async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
       id: e.id, number: e.number, name: e.name, designation: e.designation.name,
       ...(showWage ? { wage: pay ? Number(pay.amount) : null } : {}),
       day: dayKind(rules, holidays, { ...here, employeeId: e.id }, k.date), limits: limits(e.id),
-      entry: m ? { statusId: m.statusId, hours: Number(m.hours), overtime: Number(m.overtime), overtimeStatus: m.overtimeStatus as OvertimeStatus, remarks: m.remarks } : null,
+      entry: m ? { statusId: m.statusId, hours: Number(m.hours), overtime: Number(m.overtime), overtimeStatus: m.overtimeStatus as OvertimeStatus, ...(m.overtimeNote ? { overtimeNote: m.overtimeNote } : {}), remarks: m.remarks } : null,
+      ...(correctionOf(e.id) ? { correction: correctionOf(e.id) } : {}),
     };
   });
 
@@ -86,9 +91,11 @@ async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
   // Once submitted in time, or opened again by HR, the deadline has done its work.
   const tooLate = pastDeadline && lateRule === 'refused' && !mayApprove && day?.status !== 'submitted' && !day?.reopenedAt;
   const closed: SheetClosed | null = !enters(c, k.siteId) ? 'view' : k.date > c.today ? 'future' : frozen ? 'frozen' : !site.isActive ? 'siteOff' : tooLate ? 'late' : !people.length ? 'nobody' : null;
-  return { userId: ctx.userId, c, k, site, day, people, rule, rules: { lock: rule('attendance.lock'), approveOvertime: (id: string) => rule('overtime.approval', { ...here, employeeId: id }).yes === true, rounding: rule('overtime.rounding') }, mayApprove, ownAllowed, showWage, deadline, pastDeadline, lateRule, frozen, closed, now };
+  // Whoever may approve a correction corrects at once, unless the rule wants somebody else.
+  const correct: Sheet['correct'] = !frozen || !enters(c, k.siteId) ? 'no' : rule('attendance.correctionApproval').yes !== true || (mayApprove && rule('own.corrections', here, c.today).yes === true) ? 'now' : 'ask';
+  return { correct, userId: ctx.userId, c, k, site, day, people, rule, rules: { lock: rule('attendance.lock'), approveOvertime: (id: string) => rule('overtime.approval', { ...here, employeeId: id }).yes === true, rounding: rule('overtime.rounding') }, mayApprove, ownAllowed, showWage, deadline, pastDeadline, lateRule, frozen, closed, now };
 }
-type Open = Awaited<ReturnType<typeof open>>;
+export type Open = Awaited<ReturnType<typeof open>>;
 
 async function show(tx: Tx, o: Open): Promise<Sheet> {
   const d = o.day;
@@ -101,11 +108,11 @@ async function show(tx: Tx, o: Open): Promise<Sheet> {
     state: !d ? 'new' : d.status === 'draft' ? 'draft' : o.frozen ? 'frozen' : 'submitted', approval: (d?.approval ?? 'none') as SheetApproval, late: d?.late ?? false, closed: o.closed,
     submittedBy: d?.submittedBy ?? null, submittedAt: d?.submittedAt?.toISOString() ?? null, approvedBy: d?.approvedBy ?? null, lockedAt: d?.lockedAt?.toISOString() ?? null, reopened: !!d?.reopenedAt,
     deadline: o.deadline, pastDeadline: o.pastDeadline, lateRule: o.lateRule, lockRule: o.rules.lock, rounding: o.rules.rounding,
-    mayApprove: waiting && o.mayApprove, needsOther: waiting && o.mayApprove && d.submittedById === o.userId && !o.ownAllowed, mayReopen: d?.status === 'submitted' && o.mayApprove, showWage: o.showWage,
+    mayApprove: waiting && o.mayApprove, needsOther: waiting && o.mayApprove && d.submittedById === o.userId && !o.ownAllowed, mayReopen: d?.status === 'submitted' && o.mayApprove, showWage: o.showWage, correct: o.correct,
     statuses: statuses.map((s) => ({ id: s.id, code: s.code, name: s.name, nameUr: s.nameUr, meaning: s.meaning as StatusMeaning })), people: o.people,
   };
 }
-const fits = (s: AttendanceStatus, category: EmployeeCategory) => s.isActive && (s.category === 'both' || s.category === category);
+export const fits = (s: AttendanceStatus, category: EmployeeCategory) => s.isActive && (s.category === 'both' || s.category === category);
 
 export async function getSheet(tx: Tx, ctx: AuthCtx, k: SheetKey) { return show(tx, await open(tx, ctx, k)); }
 
@@ -130,13 +137,26 @@ const PROBLEMS: Record<EntryProblem, (l: EntryLimits) => string> = {
 };
 
 /** One save at a time on a sheet, so nobody overwrites what somebody else has just saved. */
-const lockSheet = (tx: Tx, ctx: AuthCtx, k: SheetKey) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sheet ${ctx.tenantId} ${k.siteId} ${k.date} ${k.category}`}, 0))`;
+export const lockSheet = (tx: Tx, ctx: AuthCtx, k: SheetKey) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sheet ${ctx.tenantId} ${k.siteId} ${k.date} ${k.category}`}, 0))`;
 /** What the log keeps of a sheet: one line per person. */
-const marks = (people: SheetPerson[], entries: Mark[]) => people.flatMap((p) => {
+export const marks = (people: SheetPerson[], entries: Mark[]) => people.flatMap((p) => {
   const m = entries.find((e) => e.employeeId === p.id);
   return m ? [[p.number, p.name, m.status.code, Number(m.hours) ? `${Number(m.hours)} h` : '', Number(m.overtime) ? `overtime ${Number(m.overtime)} h` : '', m.remarks ?? ''].filter(Boolean).join(', ')] : [];
 });
 const forLog = (o: Open) => ({ site: o.site.name, date: o.k.date, category: o.k.category });
+
+/** Is this mark allowed for this person on this date? Returns it with the usual hours filled in, or refuses it with their name. */
+export function checkMark(o: Open, p: SheetPerson, statuses: Map<string, AttendanceStatus>, e: Omit<EntryInput, 'employeeId'>, before?: string | null) {
+  const s = statuses.get(e.statusId ?? '');
+  if (!s || (!fits(s, o.k.category) && before !== s.id)) throw badRequest(`${p.name}: pick a status from the list.`);
+  const meaning = s.meaning as StatusMeaning;
+  const hours = e.hours ?? usualHours(meaning, p.limits.standard), overtime = e.overtime ?? 0;
+  const wrong = entryProblem(meaning, hours, overtime, p.limits);
+  if (wrong) throw badRequest(`${p.name}: ${PROBLEMS[wrong](p.limits)}`);
+  return { statusId: s.id, hours, overtime, remarks: e.remarks?.trim() || null };
+}
+/** Nobody has decided about the overtime. */
+export const UNDECIDED = { overtimeStatus: 'none', overtimeBy: null, overtimeAt: null, overtimeNote: null, overtimeAskedById: null };
 
 /** Saves marks as a draft, or submits the sheet. People left out of `entries` keep what they had. */
 export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sheet> {
@@ -153,21 +173,15 @@ export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sh
 
   const statuses = new Map((await tx.attendanceStatus.findMany()).map((s) => [s.id, s]));
   const old = new Map((o.day?.entries ?? []).map((e) => [e.employeeId, e]));
-  const wanted = new Map<string, Omit<AttendanceEntry, 'id' | 'tenantId' | 'dayId' | 'date' | 'updatedAt' | 'hours' | 'overtime'> & { hours: number; overtime: number }>();
+  const wanted = new Map<string, ReturnType<typeof checkMark> & { employeeId: string } & Partial<typeof UNDECIDED>>();
   const removed: string[] = [];
   for (const e of i.entries) {
     const p = o.people.find((x) => x.id === e.employeeId), before = old.get(e.employeeId);
     if (!p) throw badRequest('Someone on this sheet did not work at this site on that date. Reload the page.');
     if (!e.statusId) { if (before) removed.push(before.id); old.delete(e.employeeId); continue; }
-    const s = statuses.get(e.statusId);
-    if (!s || (!fits(s, k.category) && before?.statusId !== s.id)) throw badRequest(`${p.name}: pick a status from the list.`);
-    const meaning = s.meaning as StatusMeaning;
-    const hours = e.hours ?? usualHours(meaning, p.limits.standard), overtime = e.overtime ?? 0;
-    const wrong = entryProblem(meaning, hours, overtime, p.limits);
-    if (wrong) throw badRequest(`${p.name}: ${PROBLEMS[wrong](p.limits)}`);
+    const m = checkMark(o, p, statuses, e, before?.statusId);
     // A decision about the overtime stands only for the hours it was made for.
-    const decided = before && Number(before.overtime) === overtime ? before.overtimeStatus : 'none';
-    wanted.set(p.id, { employeeId: p.id, statusId: s.id, hours, overtime, overtimeStatus: overtime ? decided : 'none', remarks: e.remarks?.trim() || null });
+    wanted.set(p.id, { employeeId: p.id, ...m, ...(m.overtime && before && Number(before.overtime) === m.overtime ? {} : UNDECIDED) });
   }
   const missing = o.people.filter((p) => !wanted.has(p.id) && !old.has(p.id)).length;
   if (submit && missing) throw badRequest(missing === 1 ? '1 person is not marked yet.' : `${missing} people are not marked yet.`);
@@ -192,7 +206,7 @@ export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sh
   for (const [id, w] of wanted) {
     const b = old.get(id);
     if (!b) fresh.push({ ...w, tenantId, dayId: day.id, date });
-    else if (b.statusId !== w.statusId || Number(b.hours) !== w.hours || Number(b.overtime) !== w.overtime || b.remarks !== w.remarks || b.overtimeStatus !== w.overtimeStatus) await tx.attendanceEntry.update({ where: { id: b.id }, data: w });
+    else if (b.statusId !== w.statusId || Number(b.hours) !== w.hours || Number(b.overtime) !== w.overtime || b.remarks !== w.remarks) await tx.attendanceEntry.update({ where: { id: b.id }, data: w });
   }
   if (fresh.length) await tx.attendanceEntry.createMany({ data: fresh });
   if (submit) {
@@ -246,7 +260,11 @@ export async function reopenSheet(tx: Tx, ctx: AuthCtx, id: string, reason: stri
   await tx.attendanceDay.update({ where: { id }, data: {
     status: 'draft', submittedBy: null, submittedById: null, submittedAt: null, approval: 'none', approvedBy: null, approvedById: null, approvedAt: null, lockedAt: null, reopenedAt: o.now, version: { increment: 1 },
   } });
-  await audit(tx, ctx, { action: 'reopen', entity: 'attendance', recordId: id, siteId: k.siteId, before: { ...forLog(o), submittedBy: day.submittedBy, marks: marks(o.people, day.entries) }, after: { ...forLog(o), reason } });
+  // What was asked for can now be entered on the sheet itself.
+  const asked = { siteId: k.siteId, date: toDate(k.date), category: k.category, status: 'pending' };
+  const dropped = await tx.attendanceCorrection.findMany({ where: asked, include: { employee: true } });
+  await tx.attendanceCorrection.updateMany({ where: asked, data: { status: 'cancelled', decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: o.now, note: 'The sheet was opened again' } });
+  await audit(tx, ctx, { action: 'reopen', entity: 'attendance', recordId: id, siteId: k.siteId, before: { ...forLog(o), submittedBy: day.submittedBy, marks: marks(o.people, day.entries) }, after: { ...forLog(o), reason, ...(dropped.length ? { requestsClosed: dropped.map((x) => `${x.employee.number}, ${x.employee.name}`) } : {}) } });
   return getSheet(tx, ctx, k);
 }
 

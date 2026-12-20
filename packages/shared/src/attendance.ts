@@ -95,12 +95,14 @@ export function countedOvertime(rule: RuleValue, hours: number): number {
   return ((rule.how === 'down' ? Math.floor(minutes / step) : Math.round(minutes / step)) * step) / 60;
 }
 
-export interface SheetEntry { statusId: string; hours: number; overtime: number; overtimeStatus: OvertimeStatus; remarks: string | null }
+export interface SheetEntry { statusId: string; hours: number; overtime: number; overtimeStatus: OvertimeStatus; /** Why HR refused it. */ overtimeNote?: string | null; remarks: string | null }
 export interface SheetPerson {
   id: string; number: string; name: string; designation: string;
   /** Only where the rule shows it and the reader may see wages. */
   wage?: number | null;
   day: DayKind; limits: EntryLimits; entry: SheetEntry | null;
+  /** A request to change this line waits for HR, or the line was changed after the sheet was locked. */
+  correction?: 'pending' | 'approved';
 }
 /** Why nothing can be entered. */
 export type SheetClosed = 'view' | 'future' | 'frozen' | 'late' | 'siteOff' | 'nobody';
@@ -112,7 +114,28 @@ export interface Sheet {
   submittedBy: string | null; submittedAt: string | null; approvedBy: string | null; lockedAt: string | null; reopened: boolean;
   deadline: string; pastDeadline: boolean; lateRule: 'allowed' | 'hr' | 'refused'; lockRule: RuleValue; rounding: RuleValue;
   mayApprove: boolean; /** The rule wants somebody else to approve it. */ needsOther: boolean; mayReopen: boolean; showWage: boolean;
+  /** On a locked sheet: ask = a request goes to HR, now = it counts at once, no = may not. */
+  correct: 'no' | 'ask' | 'now';
   statuses: Pick<AttendanceStatus, 'id' | 'code' | 'name' | 'nameUr' | 'meaning'>[];
   people: SheetPerson[];
 }
+
+// ---- After the sheet is locked: corrections, and the decision about overtime ----
+
+export const CORRECTION_STATUSES = ['pending', 'approved', 'refused', 'cancelled'] as const;
+export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
+/** One person's mark, as it was or as it should be. */
+export interface MarkShown { code: string; name: string; hours: number; overtime: number; remarks: string | null }
+interface Listed { id: string; date: string; category: EmployeeCategory; site: { id: string; name: string }; employee: { id: string; number: string; name: string } }
+export interface CorrectionRow extends Listed {
+  /** null = the person was not marked. */
+  old: MarkShown | null; wanted: MarkShown; reason: string; status: CorrectionStatus;
+  requestedBy: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null; note: string | null;
+  /** Asked for and approved by the same person. */
+  own: boolean; mayDecide: boolean; /** The rule wants somebody else to approve it. */ needsOther: boolean; mayCancel: boolean;
+}
+export interface OvertimeRow extends Listed {
+  mark: MarkShown; status: OvertimeStatus; enteredBy: string | null; decidedBy: string | null; decidedAt: string | null; note: string | null; needsOther: boolean;
+}
+
 export interface SheetSite { id: string; code: string; name: string; project: { id: string; name: string } | null; mayEnter: boolean }

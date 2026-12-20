@@ -72,7 +72,7 @@ beforeEach(async () => {
   await admin.transfer.deleteMany({ where: { tenantId } });
   await admin.employee.deleteMany({ where: { tenantId } });
   await admin.rule.deleteMany({ where: { tenantId } });
-  await admin.auditLog.deleteMany({ where: { tenantId, entity: 'attendance' } });
+  await admin.auditLog.deleteMany({ where: { tenantId, entity: { in: ['attendance', 'correction', 'overtime'] } } });
 });
 afterAll(async () => { await dropCompany('T_ATT'); await dropCompany('T_ATT2'); await admin.$disconnect(); });
 
@@ -310,6 +310,159 @@ describe('submitting and locking', () => {
   });
 });
 
+describe('corrections of a locked sheet (acceptance test 3)', () => {
+  const ask = (c: Client, employeeId: string, more: object = {}) => c.post('/attendance/corrections', { siteId: A, date: day(0), category: 'labor', employeeId, statusId: S.P, reason: 'Came after lunch', ...more });
+  const entry = (employeeId: string) => admin.attendanceEntry.findFirstOrThrow({ where: { employeeId } });
+  const list = async (c: Client, q = '') => (await c.get(`/attendance/corrections${q}`)).body.data;
+
+  it('the timekeeper asks, HR approves: old and new values are kept, the sheet stays locked', async () => {
+    const a = await person(A, 'labor', -60, 'Bashir'), b = await person();
+    const before = (await save(keeper, { submit: true, change: { [a]: { statusId: S.A, remarks: 'Not seen' } } })).body.data as Sheet;
+    expect(before.correct).toBe('ask');
+    const r = await ask(keeper, a, { statusId: S.HD, overtime: 1, remarks: 'Late' });
+    expect(r.status).toBe(201);
+    expect(r.body.data).toMatchObject({ status: 'pending', old: { code: 'A', hours: 0, remarks: 'Not seen' }, wanted: { code: 'HD', hours: 4, overtime: 1, remarks: 'Late' }, mayDecide: false, mayCancel: true });
+    expect((await entry(a)).statusId).toBe(S.A); // nothing has changed yet
+    expect((await sheet(keeper)).people.map((p) => p.correction)).toEqual(['pending', undefined]);
+    expect((await ask(keeper, a)).status).toBe(409); // one request at a time
+    const ids = [r.body.data.id];
+    for (const c of [keeper, boss]) expect((await c.post('/attendance/corrections/decide', { ids, approve: true })).status).toBe(403);
+    expect((await list(officer, '?status=pending')).rows).toMatchObject([{ id: ids[0], mayDecide: true, needsOther: false, employee: { name: 'Bashir' }, site: { name: 'Canal Road' } }]);
+    const yes = await officer.post('/attendance/corrections/decide', { ids, approve: true });
+    expect(yes.body.data).toMatchObject([{ status: 'approved', decidedBy: 'Test t_att_officer', own: false }]);
+    expect(await entry(a)).toMatchObject({ statusId: S.HD, remarks: 'Late', overtimeStatus: 'approved', overtimeBy: 'Test t_att_officer' });
+    expect((await sheet(keeper))).toMatchObject({ state: 'frozen', version: before.version + 1, people: [{ correction: 'approved' }, { id: b }] });
+    expect((await officer.post('/attendance/corrections/decide', { ids, approve: false })).status).toBe(409);
+    const log = await admin.auditLog.findFirstOrThrow({ where: { tenantId, entity: 'correction', action: 'approve' } });
+    expect(log).toMatchObject({ siteId: A, before: { mark: 'A, Not seen' }, after: { name: 'Bashir', mark: 'HD, 4 h, overtime 1 h, Late', reason: 'Came after lunch', requestedBy: 'Test t_att_keeper' } });
+  });
+
+  it('refused or withdrawn: the sheet stays as it was', async () => {
+    const a = await person(), b = await person();
+    await save(keeper, { submit: true, mark: 'A' });
+    const one = (await ask(keeper, a)).body.data.id, two = (await ask(keeper, b)).body.data.id;
+    expect((await officer.post('/attendance/corrections/decide', { ids: [one], approve: false, note: 'Gate book says absent' })).body.data[0]).toMatchObject({ status: 'refused', note: 'Gate book says absent' });
+    for (const c of [other, stranger]) expect((await c.post(`/attendance/corrections/${two}/cancel`)).status).toBe(404);
+    expect((await boss.post(`/attendance/corrections/${two}/cancel`)).status).toBe(403);
+    expect((await keeper.post(`/attendance/corrections/${two}/cancel`)).body.data.status).toBe('cancelled');
+    expect((await keeper.post(`/attendance/corrections/${two}/cancel`)).status).toBe(409);
+    expect((await admin.attendanceEntry.findMany({ where: { tenantId } })).map((e) => e.statusId)).toEqual([S.A, S.A]);
+    expect((await ask(keeper, b)).status).toBe(201); // a new request after that is fine
+  });
+
+  it('HR corrects at once; another rule wants a second person, or no approval at all', async () => {
+    const a = await person();
+    expect((await save(hr, { submit: true, mark: 'A' })).body.data.correct).toBe('now');
+    expect((await ask(hr, a)).body.data).toMatchObject({ status: 'approved', own: true });
+    expect((await admin.auditLog.findFirstOrThrow({ where: { tenantId, entity: 'correction' } })).after).toMatchObject({ ownRequest: true });
+    await rule('own.corrections', { yes: false });
+    const mine = (await ask(hr, a, { overtime: 2 })).body.data;
+    expect(mine).toMatchObject({ status: 'pending', mayDecide: true, needsOther: true });
+    expect(message(await hr.post('/attendance/corrections/decide', { ids: [mine.id], approve: true }))).toMatch(/Someone else/);
+    expect((await officer.post('/attendance/corrections/decide', { ids: [mine.id], approve: true })).status).toBe(200);
+    await rule('attendance.correctionApproval', { yes: false }, { siteId: A });
+    expect((await sheet(keeper)).correct).toBe('now');
+    expect((await ask(keeper, a, { overtime: 3 })).body.data).toMatchObject({ status: 'approved', decidedBy: null, own: false });
+    expect(await entry(a)).toMatchObject({ overtimeStatus: 'pending', overtimeBy: null }); // the overtime still needs HR
+  });
+
+  it('refuses what makes no sense', async () => {
+    const a = await person(A, 'labor', -60, 'Bashir'), away = await person(B);
+    await save(keeper);
+    expect(message(await ask(keeper, a))).toMatch(/not locked/);
+    await save(keeper, { submit: true });
+    expect(message(await ask(keeper, a))).toMatch(/Nothing is different/);
+    expect(message(await ask(keeper, a, { overtime: 9 }))).toMatch(/Bashir: at most 4 hours/);
+    expect((await ask(keeper, a, { statusId: S.A, reason: ' ' })).status).toBe(400);
+    expect(message(await ask(keeper, away))).toMatch(/did not work at this site/);
+    expect((await ask(boss, a, { statusId: S.A })).status).toBe(403);
+    for (const c of [other, stranger]) expect((await ask(c, a, { statusId: S.A })).status).toBe(404);
+    expect((await list(other)).rows).toEqual([]);
+  });
+
+  it('somebody who was missing on the sheet can be added; opening the sheet again closes what waits', async () => {
+    const a = await person();
+    const s = (await save(keeper, { submit: true })).body.data as Sheet, late = await person(A, 'labor', -1);
+    const r = await ask(keeper, late);
+    expect(r.body.data).toMatchObject({ old: null, wanted: { code: 'P', hours: 8 } });
+    await officer.post('/attendance/corrections/decide', { ids: [r.body.data.id], approve: true });
+    expect((await sheet(keeper)).people.map((p) => p.entry?.hours)).toEqual([8, 8]);
+    const waits = (await ask(keeper, a, { statusId: S.A })).body.data.id;
+    await hr.post(`/attendance/register/${s.id}/reopen`, { reason: 'x' });
+    expect(await admin.attendanceCorrection.findUniqueOrThrow({ where: { id: waits } })).toMatchObject({ status: 'cancelled', note: 'The sheet was opened again' });
+  });
+
+  it('two people deciding at once: one counts', async () => {
+    const a = await person();
+    await save(keeper, { submit: true });
+    const ids = [(await ask(keeper, a, { statusId: S.A })).body.data.id];
+    const both = await Promise.all([hr.post('/attendance/corrections/decide', { ids, approve: true }), officer.post('/attendance/corrections/decide', { ids, approve: false })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+});
+
+describe('approving overtime', () => {
+  const list = async (c: Client, q = '') => (await c.get(`/attendance/overtime${q}`)).body.data;
+  type Item = { id: string; overtime: number };
+  const items = async (c: Client, q = '') => ((await list(c, q)).rows as { id: string; mark: { overtime: number } }[]).map((r): Item => ({ id: r.id, overtime: r.mark.overtime }));
+
+  it('HR approves many at once, refuses one with a note, and can change their mind', async () => {
+    const a = await person(A, 'labor', -60, 'Bashir'), b = await person(), c = await person();
+    await save(keeper, { date: day(-1), submit: true, change: { [a]: { overtime: 2 }, [b]: { overtime: 1.5 } } });
+    await save(keeper, { submit: true, change: { [a]: { overtime: 1 }, [c]: { overtime: 4 } } });
+    expect((await keeper.get('/attendance/overtime')).status).toBe(403);
+    expect((await boss.get('/attendance/overtime')).status).toBe(403);
+    expect(await list(officer, '?status=pending')).toMatchObject({ total: 4, hours: 8.5 });
+    expect(await list(officer, `?from=${day(0)}&q=bash`)).toMatchObject({ total: 1, rows: [{ employee: { name: 'Bashir' }, mark: { code: 'P', overtime: 1 }, enteredBy: 'Test t_att_keeper', status: 'pending' }] });
+    const all = await items(officer);
+    expect((await keeper.post('/attendance/overtime/decide', { items: all, approve: true })).status).toBe(403);
+    expect((await officer.post('/attendance/overtime/decide', { items: all, approve: true })).status).toBe(200);
+    expect((await list(officer, '?status=pending')).total).toBe(0);
+    expect((await officer.post('/attendance/overtime/decide', { items: all.slice(0, 1), approve: true })).status).toBe(409);
+    const one = await items(officer, `?from=${day(0)}&q=bash`);
+    expect((await officer.post('/attendance/overtime/decide', { items: one, approve: false, note: 'Left at five' })).body.data).toMatchObject([{ status: 'refused', note: 'Left at five' }]);
+    expect((await sheet(keeper)).people[0]!.entry).toMatchObject({ overtime: 1, overtimeStatus: 'refused', overtimeNote: 'Left at five' });
+    const log = await admin.auditLog.findMany({ where: { tenantId, entity: 'overtime' }, orderBy: { createdAt: 'asc' } });
+    expect(log.map((l) => l.action)).toEqual(['approve', 'approve', 'refuse']); // one for each sheet
+    expect(log[2]).toMatchObject({ siteId: A, after: { people: [expect.stringContaining('Bashir, 1 h')], note: 'Left at five' } });
+  });
+
+  it('only the hours HR has seen, only on a submitted sheet, only at their own sites', async () => {
+    const a = await person();
+    await person(B);
+    const s = (await save(keeper, { submit: true, change: { [a]: { overtime: 2 } } })).body.data as Sheet;
+    const all = await items(officer);
+    expect((await officer.post('/attendance/overtime/decide', { items: [{ ...all[0]!, overtime: 1 }], approve: true })).status).toBe(409);
+    expect((await stranger.post('/attendance/overtime/decide', { items: all, approve: true })).status).toBe(404);
+    expect((await list(stranger)).rows).toEqual([]);
+    await hr.post(`/attendance/register/${s.id}/reopen`, { reason: 'x' });
+    expect((await list(officer)).rows).toEqual([]);
+    expect(message(await officer.post('/attendance/overtime/decide', { items: all, approve: true }))).toMatch(/open again/);
+    await admin.attendanceDay.deleteMany({ where: { tenantId } });
+    const at = { siteId: B, submit: true };
+    const far = await person(B);
+    await save(other, { ...at, change: { [far]: { overtime: 1 } } });
+    expect((await list(officer)).total).toBe(0); // works at the first site only
+    expect((await list(hr)).total).toBe(1);
+    expect((await officer.post('/attendance/overtime/decide', { items: await items(hr), approve: true })).status).toBe(404);
+  });
+
+  it('the rule on approving your own overtime; also when it came in by a correction', async () => {
+    const a = await person();
+    await save(hr, { submit: true, change: { [a]: { overtime: 2 } } });
+    await rule('own.overtime', { yes: false });
+    expect((await list(hr)).rows[0]).toMatchObject({ needsOther: true });
+    expect(message(await hr.post('/attendance/overtime/decide', { items: await items(hr), approve: true }))).toMatch(/Someone else/);
+    expect((await officer.post('/attendance/overtime/decide', { items: await items(officer), approve: true })).status).toBe(200);
+    // The officer changes the hours by a correction, which counts at once; the overtime itself then needs another person.
+    const fix = await officer.post('/attendance/corrections', { siteId: A, date: day(0), category: 'labor', employeeId: a, statusId: S.P, overtime: 3, reason: 'x' });
+    expect(fix.body.data.status).toBe('approved');
+    expect((await list(officer)).rows[0]).toMatchObject({ status: 'pending', needsOther: true, mark: { overtime: 3 } });
+    expect((await list(hr)).rows[0]).toMatchObject({ needsOther: false });
+    expect((await hr.post('/attendance/overtime/decide', { items: await items(hr), approve: true })).status).toBe(200);
+  });
+});
+
 describe('what is entered holds', () => {
   it('transfers, last days and joining dates may not cut it off', async () => {
     const a = await person(A, 'labor', -60, 'Bashir');
@@ -345,10 +498,13 @@ describe('what is entered holds', () => {
 
   it('comes back from a backup exactly as it was', async () => {
     await person(); await person();
-    await save(keeper, { submit: true });
-    const all = async () => [await admin.attendanceDay.findMany({ where: { tenantId } }), await admin.attendanceEntry.findMany({ where: { tenantId }, orderBy: { employeeId: 'asc' } })];
+    const s = (await save(keeper, { submit: true })).body.data as Sheet;
+    for (const [i, statusId] of [S.A, S.HD].entries()) await (i ? keeper : hr).post('/attendance/corrections', { siteId: A, date: day(0), category: 'labor', employeeId: s.people[i]!.id, statusId, reason: 'x' });
+    const all = async () => [await admin.attendanceCorrection.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), await admin.attendanceDay.findMany({ where: { tenantId } }), await admin.attendanceEntry.findMany({ where: { tenantId }, orderBy: { employeeId: 'asc' } })];
     const before = await all(), ctx = { tenantId, userId: ownerId };
     const file = JSON.parse(JSON.stringify(await withContext(ctx, (tx) => exportCompany(tx, tenantId, 'manual'))));
+    expect(before[0]).toHaveLength(2);
+    await admin.attendanceCorrection.deleteMany({ where: { tenantId } });
     await admin.attendanceDay.deleteMany({ where: { tenantId } });
     await withContext(ctx, (tx) => restoreCompany(tx, ctx, tenantId, file), { timeout: 60_000 });
     expect(await all()).toEqual(before);

@@ -116,7 +116,7 @@ describe('the daily register in a browser', () => {
     expect(await keeper.getByRole('button', { name: 'جمع کرائیں' }).count()).toBe(0);
     await app.shot(keeper, 'at5-phone-urdu-locked');
     await keeper.getByRole('radio', { name: 'English' }).click();
-    await keeper.getByText(/Submitted by Test t_e2at_keeper.*If something is wrong, ask HR\./).waitFor();
+    await keeper.getByText(/Submitted by Test t_e2at_keeper.*If something is wrong, press Correct/).waitFor();
     expect(await admin.attendanceEntry.count({ where: { tenantId } })).toBe(6);
   });
 

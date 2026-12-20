@@ -14,6 +14,8 @@ import { EmployeePage } from './pages/employees/EmployeePage';
 import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { ImportPage } from './pages/employees/ImportPage';
 import { TransfersPage } from './pages/employees/TransfersPage';
+import { CorrectionsPage } from './pages/attendance/CorrectionsPage';
+import { OvertimePage } from './pages/attendance/OvertimePage';
 import { RegisterPage } from './pages/attendance/RegisterPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { HolidaysPage } from './pages/calendar/HolidaysPage';
@@ -80,6 +82,8 @@ export function App() {
         <Route path="employees/import/:category" element={<Allowed module="employees"><ImportPage /></Allowed>} />
         <Route path="employees/person/:id" element={<Allowed module="employees"><EmployeePage /></Allowed>} />
         <Route path="attendance/daily" element={<Allowed module="attendance"><RegisterPage /></Allowed>} />
+        <Route path="attendance/corrections" element={<Allowed module="attendance"><CorrectionsPage /></Allowed>} />
+        <Route path="attendance/overtime" element={me && hasRight(me, 'attendance.approve') ? <OvertimePage /> : <Navigate to="/" replace />} />
         <Route path="rules" element={<Rules><RulesPage /></Rules>} />
         <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
         <Route path="which-rule" element={<Rules><WhichRulePage /></Rules>} />
