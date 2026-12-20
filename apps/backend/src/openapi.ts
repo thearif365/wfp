@@ -71,6 +71,9 @@ export const openapi = {
     },
     '/api/v1/attendance/register/{id}/approve': { post: { ...secured, summary: 'Approve a sheet that waits ({ version }; attendance.approve)', responses: ok('the sheet') } },
     '/api/v1/attendance/register/{id}/reopen': { post: { ...secured, summary: 'Open a submitted sheet again ({ reason }; attendance.approve)', responses: ok('the sheet') } },
+    '/api/v1/attendance/days': { get: { ...secured, summary: 'Sheets already entered, newest first (?state=draft|submitted|frozen|late|waiting&siteId=&category=&q=&from=&to=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') } },
+    '/api/v1/attendance/month': { get: { ...secured, summary: "A month by person, one value per day (?month=YYYY-MM&siteId=&category=&employeeId=&q=&page=&pageSize=); only days at the reader's sites", responses: ok('month, today, sites, page, pageSize, total, rows') } },
+    '/api/v1/attendance/pending': { get: { ...secured, summary: 'Days without a finished sheet, at most 93 days at once (?due=overdue|open|hr&siteId=&category=&q=&from=&to=&page=&pageSize=); without dates: the last 31 days', responses: ok('from, to, counts, page, pageSize, total, rows') } },
     '/api/v1/attendance/corrections': {
       get: { ...secured, summary: 'Corrections of locked sheets, page by page (?status=&siteId=&q=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
       post: { ...secured, summary: "Ask to correct one person's line on a locked sheet ({ siteId, date, category, employeeId, statusId, hours?, overtime?, remarks?, reason }). Counts at once where the rules and rights allow", responses: { 201: { description: 'correction' } } },

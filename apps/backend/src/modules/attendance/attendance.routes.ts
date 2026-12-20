@@ -1,9 +1,10 @@
-import { CORRECTION_STATUSES } from '@wfp/shared';
+import { CORRECTION_STATUSES, PENDING_DUE } from '@wfp/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
 import * as corrections from './corrections.service';
+import * as history from './history.service';
 import * as overtime from './overtime.service';
 import * as svc from './register.service';
 
@@ -20,7 +21,7 @@ const sheet = key.extend({
   entries: z.array(z.object({ employeeId: uuid, statusId: uuid.nullable(), hours: hours.optional(), overtime: hours.optional(), remarks: z.string().trim().max(200).nullish() })).max(2000),
 });
 
-attendanceRouter.get('/attendance/sites', h(async (req, res) => { res.json({ data: await inCtx(req, (tx) => svc.registerSites(tx, req.ctx!)) }); }));
+attendanceRouter.get('/attendance/sites', h(async (req, res) => { res.json({ data: await inCtx(req, (tx) => svc.registerSites(tx, req.ctx!, req.query.all === '1')) }); }));
 attendanceRouter.get('/attendance/register', h(async (req, res) => {
   const k = key.parse(req.query);
   res.json({ data: await inCtx(req, (tx) => svc.getSheet(tx, req.ctx!, k)) });
@@ -41,6 +42,22 @@ attendanceRouter.post('/attendance/register/:id/reopen', h(async (req, res) => {
 const page = { siteId: uuid.optional(), q: z.string().trim().max(100).optional(), page: z.coerce.number().int().min(1).max(100000).optional(), pageSize: z.coerce.number().int().min(1).max(500).optional() };
 const given = (q: object) => Object.fromEntries(Object.entries(q).filter(([, v]) => v !== '')); // an empty box is no filter
 const note = z.string().trim().max(250).nullish().transform((v) => v || null);
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pick a month');
+const dates = { category: z.enum(['labor', 'staff']).optional(), from: z.string().optional(), to: z.string().optional() };
+
+attendanceRouter.get('/attendance/days', h(async (req, res) => {
+  const q = z.object({ ...page, ...dates, state: z.enum(history.DAY_FILTERS).optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => history.listDays(tx, req.ctx!, q)) });
+}));
+attendanceRouter.get('/attendance/month', h(async (req, res) => {
+  const q = z.object({ ...page, month, category: dates.category, employeeId: uuid.optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => history.listMonth(tx, req.ctx!, q)) });
+}));
+attendanceRouter.get('/attendance/pending', h(async (req, res) => {
+  const q = z.object({ ...page, ...dates, due: z.enum([...PENDING_DUE, 'all']).optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => history.listPending(tx, req.ctx!, q)) });
+}));
 
 attendanceRouter.get('/attendance/corrections', h(async (req, res) => {
   const q = z.object({ ...page, status: z.enum([...CORRECTION_STATUSES, 'all']).optional() }).parse(given(req.query));

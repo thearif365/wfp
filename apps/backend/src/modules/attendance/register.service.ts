@@ -33,14 +33,14 @@ export const sees = (c: Context, siteId: string) => can(c.access, 'attendance', 
 export const enters = (c: Context, siteId: string) => can(c.access, 'attendance', 'edit', siteId);
 export const approves = (c: Context, siteId: string) => sees(c, siteId) && hasRight(c.access, 'attendance.approve', siteId);
 
-/** The sites whose register this person may open. */
-export async function registerSites(tx: Tx, ctx: AuthCtx): Promise<{ today: string; sites: SheetSite[] }> {
+/** The sites whose register this person may open. `all`: also those switched off, to look back. */
+export async function registerSites(tx: Tx, ctx: AuthCtx, all = false): Promise<{ today: string; sites: SheetSite[] }> {
   const c = await context(tx, ctx);
   assertCan(c.access, 'attendance', 'view');
-  const sites = await tx.site.findMany({ where: { isActive: true }, include: { project: true }, orderBy: [{ kind: 'desc' }, { code: 'asc' }] });
+  const sites = await tx.site.findMany({ where: all ? {} : { isActive: true }, include: { project: true }, orderBy: [{ kind: 'desc' }, { code: 'asc' }] });
   return {
     today: c.today,
-    sites: sites.filter((s) => sees(c, s.id)).map((s) => ({ id: s.id, code: s.code, name: s.name, project: s.project && { id: s.project.id, name: s.project.name }, mayEnter: enters(c, s.id) })),
+    sites: sites.filter((s) => sees(c, s.id)).map((s) => ({ id: s.id, code: s.code, name: s.name, project: s.project && { id: s.project.id, name: s.project.name }, isActive: s.isActive, mayEnter: enters(c, s.id) })),
   };
 }
 

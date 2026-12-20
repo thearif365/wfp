@@ -88,6 +88,8 @@ export const RULES: RuleDef[] = [
   { key: 'attendance.halfDay', section: 'Attendance', question: 'Can someone be marked for half a day?', timing: 'day', scopes: PLACES,
     fields: [{ key: 'allowed', label: 'Half day', type: 'yesno' }, { key: 'part', label: 'Part of the day that is paid', type: 'number', min: 1, max: 99, unit: '%', when: { allowed: [true] } }],
     start: { allowed: true, part: 50 }, say: (v) => (v.allowed ? `Yes, ${n(v.part)}% is paid` : 'No') },
+  pickOne('attendance.expected', 'Attendance', 'Which days need an attendance sheet?', [['work', 'Every day, except when everybody has a holiday'], ['all', 'Every day, holidays too'], ['none', 'No day']], 'work',
+    { help: 'A day that needs one and has none is listed under Pending Submissions. For a site that does not use the register yet, pick "No day".' }),
   { key: 'attendance.deadline', section: 'Attendance', question: 'Until when can a day be submitted on time?', timing: 'day', scopes: PLACES,
     fields: [{ key: 'days', label: 'Days after', type: 'number', min: 0, max: 31, unit: 'days (0 = the same day)' }, { key: 'time', label: 'Time', type: 'time' }],
     start: { days: 1, time: '12:00' }, say: (v) => `${v.days === 0 ? 'The same day' : v.days === 1 ? 'The next day' : `${n(v.days)} days later`}, ${String(v.time)}` },

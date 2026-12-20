@@ -123,7 +123,11 @@ Object.assign(SITE, {
   // "moved" was at the hidden site in January: the day says "Another site" and no value.
   'get /rules/person/:id': [{ path: () => `/rules/person/${w.worker}?date=2026-06-01`, status: 404 }, { path: () => `/rules/person/${w.moved}?date=2026-01-15`, status: 200 }, { path: () => `/rules/person/${w.moved}?date=2026-03-02`, status: 200 }],
   'delete /rules/:id': [{ path: () => `/rules/${w.rule}`, status: 404 }, { path: () => `/rules/${w.personRule}`, status: 404 }],
-  'get /attendance/sites': [{ path: () => '/attendance/sites', status: 200 }],
+  'get /attendance/sites': [{ path: () => '/attendance/sites', status: 200 }, { path: () => '/attendance/sites?all=1', status: 200 }],
+  'get /attendance/days': ['', `?q=${MARK}`, '?state=waiting'].map((q) => ({ path: () => `/attendance/days${q}`, status: 200 })).concat([{ path: () => `/attendance/days?siteId=${w.hidden}`, status: 200 }]),
+  // "moved" was at the hidden site in January, at their own in March.
+  'get /attendance/month': [() => 'month=2026-06', () => `month=2026-06&siteId=${w.hidden}`, () => `month=2026-06&employeeId=${w.worker}`, () => `month=2026-01&employeeId=${w.moved}`, () => `month=2026-03&employeeId=${w.moved}`].map((q) => ({ path: () => `/attendance/month?${q()}`, status: 200 })),
+  'get /attendance/pending': [() => '', () => '?from=2026-05-20&to=2026-06-10', () => `?from=2026-05-20&to=2026-06-10&siteId=${w.hidden}`, () => `?q=${MARK}`].map((q) => ({ path: () => `/attendance/pending${q()}`, status: 200 })),
   // "moved" was at the hidden site in January: my sheet of that day must not say where they were.
   'get /attendance/register': [
     { path: () => `/attendance/register?siteId=${w.hidden}&date=2026-06-01&category=labor`, status: 404 },
@@ -300,7 +304,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/corrections', '/attendance/overtime']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

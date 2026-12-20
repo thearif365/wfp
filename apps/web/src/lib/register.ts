@@ -5,7 +5,8 @@ import { get } from './api';
 
 export const REGISTER = '/api/v1/attendance/register';
 export const sheetKey = (siteId: string, date: string, category: string) => ['attendance', 'sheet', siteId, date, category];
-export const useRegisterSites = () => useQuery({ queryKey: ['attendance', 'sites'], queryFn: () => get<{ today: string; sites: SheetSite[] }>('/api/v1/attendance/sites') });
+/** `all`: also sites that are switched off, to look back. */
+export const useRegisterSites = (all = false) => useQuery({ queryKey: ['attendance', 'sites', all], queryFn: () => get<{ today: string; sites: SheetSite[] }>(`/api/v1/attendance/sites${all ? '?all=1' : ''}`) });
 export const useSheet = (siteId: string, date: string, category: string) => useQuery({
   queryKey: sheetKey(siteId, date, category), enabled: !!siteId, queryFn: () => get<Sheet>(`${REGISTER}?siteId=${siteId}&date=${date}&category=${category}`),
 });
@@ -109,7 +110,7 @@ const en = {
   ot: { none: '', pending: 'waits for HR', approved: 'approved', refused: 'refused' },
   correct: 'Correct', correctTitle: 'Correct this line', correctWas: 'On the sheet', correctNone: 'Not marked', correctReason: 'Why?', correctAsk: 'HR looks at it first. Until then the sheet stays as it is.', correctSend: 'Send to HR', correctNow: 'Correct now',
   correctSent: 'Sent to HR.', correctDone: 'Corrected.', correctPick: 'Pick what is right.', correctSame: 'Nothing is different yet.', correctWhy: 'Write why it must change.', correctWaits: 'Correction waits for HR', corrected: 'Corrected',
-  alsoUnsaved: 'Not saved yet:', nobodyFound: 'No one found.', loading: 'Loading…',
+  alsoUnsaved: 'Not saved yet:', stillToSend: 'Still to submit:', allOfThem: 'See all', nobodyFound: 'No one found.', loading: 'Loading…',
   problem: {
     notNumber: () => 'Enter a number, like 8 or 1.5.', noHalf: () => 'A half day is not allowed here.', notAtWork: () => 'No hours for someone who was not at work.', noHours: () => 'Enter the hours worked.',
     tooManyHours: (l: EntryLimits) => `A full day is ${l.standard} hours. Enter the rest as overtime.`, noOvertime: () => 'Overtime is not paid here.', tooMuchOvertime: (l: EntryLimits) => `At most ${l.overtime} hours of overtime.`, longDay: () => 'A day has only 24 hours.',
@@ -136,7 +137,7 @@ const ur: Words = {
   ot: { none: '', pending: 'منظوری باقی', approved: 'منظور', refused: 'نامنظور' },
   correct: 'درست کریں', correctTitle: 'حاضری درست کریں', correctWas: 'اس وقت لکھا ہے', correctNone: 'حاضری نہیں لگی', correctReason: 'وجہ؟', correctAsk: 'پہلے ایچ آر اسے دیکھے گا۔ تب تک حاضری ویسی ہی رہے گی۔', correctSend: 'ایچ آر کو بھیجیں', correctNow: 'ابھی درست کریں',
   correctSent: 'ایچ آر کو بھیج دیا گیا۔', correctDone: 'درست ہو گیا۔', correctPick: 'صحیح حاضری چنیں۔', correctSame: 'ابھی کچھ نہیں بدلا۔', correctWhy: 'تبدیلی کی وجہ لکھیں۔', correctWaits: 'ایچ آر کی منظوری باقی', corrected: 'درست کی گئی',
-  alsoUnsaved: 'ابھی محفوظ نہیں:', nobodyFound: 'کوئی نہیں ملا۔', loading: 'کھل رہا ہے…',
+  alsoUnsaved: 'ابھی محفوظ نہیں:', stillToSend: 'ابھی جمع کرانی ہے:', allOfThem: 'سب دیکھیں', nobodyFound: 'کوئی نہیں ملا۔', loading: 'کھل رہا ہے…',
   problem: {
     notNumber: () => 'نمبر لکھیں، جیسے 8 یا 1.5', noHalf: () => 'یہاں آدھا دن نہیں لگ سکتا۔', notAtWork: () => 'جو کام پر نہیں تھا اس کے گھنٹے نہیں ہوتے۔', noHours: () => 'کام کے گھنٹے لکھیں۔',
     tooManyHours: (l) => `پورا دن ${l.standard} گھنٹے کا ہے۔ باقی اوور ٹائم میں لکھیں۔`, noOvertime: () => 'یہاں اوور ٹائم نہیں ملتا۔', tooMuchOvertime: (l) => `اوور ٹائم زیادہ سے زیادہ ${l.overtime} گھنٹے۔`, longDay: () => 'دن میں صرف 24 گھنٹے ہیں۔',

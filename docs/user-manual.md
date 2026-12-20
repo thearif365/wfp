@@ -207,6 +207,7 @@ Good to know:
 - On a weekly or public holiday the page says so. Press **All holiday**, then mark who worked as present.
 - If there is no signal, the marks stay on the page. Press the button again when it is back. Do not close the browser before that.
 - Marks you did not save stay while you look at another day, under **Not saved yet**.
+- **Still to submit** names the days of this site whose time has passed. Press one to open it.
 - If someone else changed the same sheet first, press **Load it again**.
 - The page says until when you can submit. After that the sheet is marked **Late**, waits for HR, or only HR can enter it: your company's rules decide.
 - After submitting, the sheet is **Locked** at once, after some hours, or when HR approves it, also by the rules.
@@ -248,6 +249,32 @@ For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Ap
 - Changed your mind? Choose **Approved** or **Refused** at the top, find the person and press the other button.
 - Only approved hours will be paid. If the hours themselves are wrong, use **Correct** on the register. New hours in an approved correction count as approved.
 - If the hours change after your decision, they wait for a new one.
+
+## Attendance history
+
+**Attendance & Leave**, **Attendance History** looks back at what was entered. You see only your own sites, also the ones that are switched off by now.
+
+- **Days** lists every sheet, the newest first: how many were present, absent or on leave, the overtime, who submitted it and when. Filter by
+  site, dates, labor or staff, and by state: locked, drafts, late, or waiting for approval. The date opens the register of that day.
+- **Month** shows everybody with one column for each day, and the totals at the end. The arrows change the month. **+2** under a mark is overtime
+  in hours; refused overtime is left out. Pale marks come from a draft. A dot means not marked, a dash means not at this site. Press a mark to open that day.
+- Press a name, or open a person and choose **Attendance**, to see one person's month with hours, overtime and notes.
+- The month fits on one sheet of paper across. Excel has every day in its own column.
+
+## Pending submissions
+
+**Attendance & Leave**, **Pending Submissions** lists the days that need an attendance sheet and have no finished one.
+
+- **Overdue:** the time to submit has passed. The timekeeper's name and phone number are beside it. **Still in time:** today, and other days that can wait.
+  **Waits for approval:** the sheet is there, and HR must accept it.
+- It also shows drafts, sheets that were opened again, and submitted sheets where somebody has no mark.
+- **Open** goes to the register of that day.
+- The list starts with the last 31 days. Change **From** and **To** for other days, at most three months at once. Days before the company's first
+  attendance sheet are never missing.
+- HR sees on **Home** how many sheets are overdue.
+
+The rule **Which days need an attendance sheet?** decides what counts as missing. At the start: every day, except when everybody has a holiday.
+If a site does not use the register yet, set **No day** for that site.
 
 ## Public holidays
 

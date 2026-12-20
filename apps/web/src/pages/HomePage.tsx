@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { ErrorText } from '@/components/ui';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { PENDING, type PendingPage } from '@/lib/attendance';
 import { TRANSFERS, type TransferPage } from '@/lib/employees';
 import { toDecide, useRules } from '@/lib/rules';
 import { buildNav, splitByReady } from '@/lib/nav';
@@ -39,6 +40,7 @@ export function HomePage() {
 
       {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers />}
       {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules />}
+      {me.role !== 'platform_owner' && hasRight(me, 'attendance.approve') && <MissingSheets />}
       {maySee && <SiteBoards />}
       {me.role === 'user' && !maySee && me.sites.length > 0 && (
         <section>
@@ -74,6 +76,13 @@ function WaitingTransfers() {
   const n = data.data?.rows.filter((t) => t.mayDecide && !t.needsOther).length ?? 0;
   if (!n) return null;
   return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{n === 1 ? '1 site transfer waits' : `${n} site transfers wait`} for your approval</span><Icon name="ChevronRight" size={16} /></Link>;
+}
+
+/** Days whose attendance did not come in time, at the sites this person looks after. */
+function MissingSheets() {
+  const n = useQuery({ queryKey: ['attendance', 'pending', 'home'], queryFn: () => get<PendingPage>(`${PENDING}?due=overdue&pageSize=1`) }).data?.total ?? 0;
+  if (!n) return null;
+  return <Link to="/attendance/pending?due=overdue" className="alert warn home-note"><Icon name="Clock" size={16} /><span>{n === 1 ? '1 attendance sheet is' : `${n} attendance sheets are`} overdue</span><Icon name="ChevronRight" size={16} /></Link>;
 }
 
 /** Rule changes this person can say yes or no to. */

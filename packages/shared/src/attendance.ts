@@ -138,4 +138,46 @@ export interface OvertimeRow extends Listed {
   mark: MarkShown; status: OvertimeStatus; enteredBy: string | null; decidedBy: string | null; decidedAt: string | null; note: string | null; needsOther: boolean;
 }
 
-export interface SheetSite { id: string; code: string; name: string; project: { id: string; name: string } | null; mayEnter: boolean }
+// ---- Looking back: the sheets that were entered, a month by person, and what was never sent ----
+
+/** One sheet in Attendance History. */
+export interface SheetRow {
+  id: string; date: string; category: EmployeeCategory; site: { id: string; name: string };
+  state: Exclude<SheetState, 'new'>; late: boolean; approval: SheetApproval; submittedBy: string | null; submittedAt: string | null;
+  people: number; counts: Partial<Record<StatusMeaning, number>>; overtime: number; /** Of that, not decided yet. */ overtimeWaiting: number; /** Lines changed after it was locked. */ corrected: number;
+}
+
+/** One person on one day of a month. null in the list = not at a site the reader may see. */
+export interface MonthDay {
+  siteId: string;
+  mark: (MarkShown & { meaning: StatusMeaning; overtimeStatus: OvertimeStatus; /** The sheet is not submitted. */ draft: boolean }) | null;
+  /** Why nobody needs a mark there: the name of the holiday. Only while there is none. */
+  off: string | null;
+}
+export interface MonthPerson { id: string; number: string; name: string; category: EmployeeCategory; designation: string; /** Day 1 first. */ days: (MonthDay | null)[] }
+
+/** A month added up. Overtime that was refused counts nowhere; what nobody has decided about stands apart. */
+export function monthTotals(days: (MonthDay | null)[]) {
+  const t = { present: 0, half: 0, absent: 0, leave: 0, holiday: 0, hours: 0, overtime: 0, overtimeWaiting: 0 };
+  for (const d of days) {
+    const m = d?.mark;
+    if (!m) continue;
+    t[m.meaning === 'paid_leave' || m.meaning === 'unpaid_leave' || m.meaning === 'medical' ? 'leave' : m.meaning] += 1;
+    t.hours += Math.round(m.hours * 100);
+    if (m.overtimeStatus !== 'refused') t[m.overtimeStatus === 'approved' ? 'overtime' : 'overtimeWaiting'] += Math.round(m.overtime * 100);
+  }
+  return { ...t, hours: t.hours / 100, overtime: t.overtime / 100, overtimeWaiting: t.overtimeWaiting / 100 };
+}
+
+/** new = nothing entered, draft = started, reopened = HR opened it again, waiting = HR must approve it, people = submitted, but somebody on it has no mark. */
+export type PendingState = 'new' | 'draft' | 'reopened' | 'waiting' | 'people';
+export const PENDING_DUE = ['overdue', 'open', 'hr'] as const;
+export interface PendingRow {
+  id: string; date: string; category: EmployeeCategory; site: { id: string; name: string; project: string | null };
+  state: PendingState; /** overdue = after the deadline, open = still in time, hr = waits for approval. */ due: (typeof PENDING_DUE)[number];
+  people: number; marked: number; /** Local time, like Sheet.deadline. */ deadline: string; submittedBy: string | null;
+  /** The phone number only for people who may approve attendance there. */
+  timekeepers: { name: string; phone: string | null }[];
+}
+
+export interface SheetSite { id: string; code: string; name: string; project: { id: string; name: string } | null; isActive: boolean; mayEnter: boolean }

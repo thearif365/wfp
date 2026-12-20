@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CATEGORY_LABELS, formatCnic, PAY_LABELS } from '@wfp/shared';
+import { can, CATEGORY_LABELS, formatCnic, PAY_LABELS } from '@wfp/shared';
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ErrorText, Field, FormDialog, FormGrid, Initials, PageHeader, Segmented } from '@/components/ui';
@@ -11,6 +11,7 @@ import { confirmDelete } from '@/lib/confirm';
 import { EMPLOYEES, STATUS_WORDS, useEmployeeSites, type Employee } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
 import { maySeeRules } from '@/lib/rules';
+import { PersonMonth } from '../attendance/PersonMonth';
 import { Documents } from './Documents';
 import { EmployeeForm } from './EmployeeForm';
 import { History } from './History';
@@ -28,7 +29,10 @@ export function EmployeePage() {
   const { me } = useAuth();
   const sites = useEmployeeSites();
   const data = useQuery({ queryKey: ['employees', 'one', id], queryFn: () => get<Employee>(`${EMPLOYEES}/${id}`) });
-  const [tab, setTab] = useState<'profile' | 'history'>('profile');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab'), seesAttendance = !!me && can(me, 'attendance');
+  const tab = asked === 'history' || (asked === 'attendance' && seesAttendance) ? asked : 'profile';
+  const setTab = (t: string) => setParams(t === 'profile' ? {} : { tab: t }, { replace: true });
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
@@ -80,14 +84,14 @@ export function EmployeePage() {
         </p>
       )}
       <div className="tab-row no-print">
-        <div className="person-tabs"><Segmented label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, { value: 'history', label: 'History' }]} /></div>
+        <div className="person-tabs"><Segmented<string> label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, ...(seesAttendance ? [{ value: 'attendance', label: 'Attendance' }] : []), { value: 'history', label: 'History' }]} /></div>
         <div className="tools">
           {me && maySeeRules(me) && <Link className="btn ghost" to={`/which-rule?person=${e.id}`}><Icon name="Scale" size={16} />Rules</Link>}
           <ExportButtons name={`${e.number} ${e.name}`} />
         </div>
       </div>
 
-      {tab === 'history' ? <History id={e.id} /> : <>
+      {tab === 'history' ? <History id={e.id} /> : tab === 'attendance' ? <PersonMonth id={e.id} lastDay={e.leavingDate} /> : <>
       <div className="person-grid">
         <div className="column">
           <section className="panel">

@@ -1,11 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, atWork, isIsoDate, type EmployeeCategory, type Sheet, type SheetPerson, type StatusMeaning } from '@wfp/shared';
 import { useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ErrorText, Field, FormDialog, PageHeader, Segmented, TableState } from '@/components/ui';
-import { ApiError, post, put } from '@/lib/api';
+import { ApiError, get, post, put } from '@/lib/api';
+import { PENDING, type PendingPage } from '@/lib/attendance';
 import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
@@ -62,10 +63,22 @@ export function RegisterPage() {
         <button key={`${u.siteId}${u.date}${u.category}`} type="button" className="btn small" onClick={() => go({ site: u.siteId, date: u.date, category: u.category as EmployeeCategory })}>
           {[list.length > 1 && list.find((x) => x.id === u.siteId)?.name, fmt.date(u.date), w[u.category as EmployeeCategory]].filter(Boolean).join(', ')}
         </button>))}</div>}
+      {site?.mayEnter && <StillToSend siteId={siteId} date={date} category={category} w={w} onPick={(d, c) => go({ date: d, category: c })} />}
       {(sites.error || sheet.error) ? <Failed error={sites.error ?? sheet.error} w={w} /> : !s ? <p className="table-note loading">{w.loading}</p>
         : <Register key={`${s.site.id}${s.date}${s.category}`} sheet={s} user={user} w={w} lang={lang} />}
     </div>
   );
+}
+
+/** Days of this site that are past their time and not submitted, the oldest first. */
+function StillToSend({ siteId, date, category, w, onPick }: { siteId: string; date: string; category: EmployeeCategory; w: Words; onPick: (date: string, category: EmployeeCategory) => void }) {
+  const fmt = useFormat();
+  const data = useQuery({ queryKey: ['attendance', 'pending', 'register', siteId], queryFn: () => get<PendingPage>(`${PENDING}?due=overdue&siteId=${siteId}&pageSize=500`) }).data;
+  const list = (data?.rows ?? []).filter((r) => r.state !== 'people' && (r.date !== date || r.category !== category)).reverse();
+  if (!list.length) return null;
+  return <div className="alert warn register-unsaved no-print"><span>{w.stillToSend}</span>
+    {list.slice(0, 3).map((r) => <button key={r.id} type="button" className="btn small" onClick={() => onPick(r.date, r.category)}><bdi>{fmt.date(r.date)}</bdi>, {w[r.category]}</button>)}
+    {list.length > 3 && <Link className="btn small" to={`/attendance/pending?due=overdue&site=${siteId}`}>{w.allOfThem}</Link>}</div>;
 }
 
 /** What went wrong, in the language of the page where a timekeeper can meet it: no signal, or somebody else on the same sheet. */
@@ -112,7 +125,7 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
     if (changed(sheet, { ...marksOf(sheet), ...next }).length) keepUnsaved({ ...here, version, marks: next }); else keepUnsaved(here);
   };
   const forget = () => { setTyped(null); keepUnsaved(here); setChecked(false); setStopped(null); };
-  const took = (s: Sheet) => { qc.setQueryData(sheetKey(here.siteId, here.date, here.category), s); forget(); setOnly('all'); };
+  const took = (s: Sheet) => { qc.setQueryData(sheetKey(here.siteId, here.date, here.category), s); for (const k of ['pending', 'days', 'month']) void qc.invalidateQueries({ queryKey: ['attendance', k] }); forget(); setOnly('all'); };
 
   const save = useMutation({
     mutationFn: (submit: boolean) => put<Sheet>(REGISTER, { siteId: here.siteId, date: here.date, category: here.category, version: typed?.version ?? sheet.version, submit, entries: toSend(edited, marks) }),

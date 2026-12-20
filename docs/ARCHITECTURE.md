@@ -278,6 +278,7 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Weekly holidays | D | Sunday | Any days, or none |
 | Public holiday on the weekly holiday | D | The weekly holiday counts | The public holiday counts |
 | Half day allowed | D | Yes, pays half | No, or another part |
+| Days that need a sheet | D | Every day, except when everybody has a holiday | Every day, or no day |
 | Submission deadline | D | 12:00 the next day | Any time and day |
 | Late submission | D | Allowed and marked late | Refused, or needs HR |
 | Locking | D | At submission | After HR approval, or after some hours |
@@ -379,6 +380,11 @@ stateDiagram-v2
 - **Deciding on overtime** (`overtime.service.ts`) works on entries of submitted sheets and sends the hours the person saw; other hours get 409 `changed`. A decision
   can be turned round until payroll uses it (P7). Approving a correction with new overtime approves that overtime too. "Entered by" for the rule
   `own.overtime` is whoever submitted the sheet, or whoever asked for the correction that set the hours.
+- **Looking back** (`history.service.ts`) only reads. "Days" counts the sheets, "Month" gives one value per person and day, also for one person's page. Sites
+  that are switched off stay in it. A day at a site the reader may not see is left out, the same as a day not worked.
+- **A missing sheet is not stored.** Pending Submissions works it out from the assignments, the calendar and the rules of each date, for at most 93 days.
+  Counting starts on the day of the company's first sheet, so the time before the program is not missing; a site that starts later gets the rule
+  `attendance.expected` = none. A sheet that was begun, waits for approval, or has somebody without a mark is listed whatever that rule says.
 - The correction steps belong to one person's entry, so
   correcting one worker does not reopen the whole site.
 - People on a sheet are those **assigned to that site on that date**, not those assigned today.

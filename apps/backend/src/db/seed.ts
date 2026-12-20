@@ -156,6 +156,7 @@ async function demo() {
   await demoHistory(tenantId);
   await demoRules(tenantId, sites);
   await demoRuleRequest(tenantId, sites);
+  await demoNoSheets(tenantId, sites);
   await demoHolidays(tenantId, sites);
   await demoAttendance(tenantId, sites);
   await demoCorrections(tenantId, sites);
@@ -291,6 +292,16 @@ async function demoRuleRequest(tenantId: string, sites: Record<string, string>) 
   const waits = await db.ruleRequest.create({ data: { tenantId, ...ask, action: 'set', fromDate: new Date(first), toDate: new Date(last), askedBy: hr.name, askedById: hr.id } });
   await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: sites.S01, action: 'create', entity: 'rule_request', recordId: waits.id,
     after: { rule: hours.question, request: 'New value', for: 'Canal Road Site', category: null, value: hours.say(ask.value), from: first, to: last, reason: ask.reason, askedBy: hr.name, status: 'pending' } } });
+}
+
+/** The Head Office does not use the register, so its days are not missing. Only while nobody has decided about it. */
+async function demoNoSheets(tenantId: string, sites: Record<string, string>) {
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } }), d = ruleDef('attendance.expected')!;
+  if (!hr || !sites.HO || await db.rule.count({ where: { tenantId, key: d.key } })) return;
+  const value = { how: 'none' }, before = { how: 'work' }, from = '2026-12-01', reason = 'The Head Office does not use the register yet';
+  const made = await db.rule.create({ data: { tenantId, key: d.key, siteId: sites.HO, value, before, fromDate: new Date(from), reason, status: 'active', createdBy: hr.name, createdById: hr.id } });
+  await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: sites.HO, action: 'create', entity: 'rule', recordId: made.id, before: { value: d.say(before) },
+    after: { rule: d.question, for: 'Head Office', category: null, value: d.say(value), from, to: null, reason, status: 'active' } } });
 }
 
 /** The public holidays of 2027; one site works on Iqbal Day and has a day off of its own. Only while there are none. */

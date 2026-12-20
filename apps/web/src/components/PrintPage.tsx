@@ -149,9 +149,9 @@ export async function buildPagePdf(root: HTMLElement, title = document.title || 
   const tables = [...root.querySelectorAll('table')].filter(keep).filter((t) => t.tBodies[0]?.rows.length);
   const head = root.querySelector('.print-head');
   if (![head, ...tables].every((el) => PDF_CAN_WRITE.test(el?.textContent ?? ''))) throw new NeedsPrintWindow();
-  const widest = Math.max(0, ...tables.map((t) => t.tHead?.rows[0]?.cells.length ?? 0));
+  const widest = Math.max(0, ...tables.map((t) => t.tHead?.rows[0]?.cells.length ?? 0)), dense = widest > 20; // a month, one column per day
   const doc = new jsPDF({ orientation: widest > 7 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
-  const left = 36;
+  const left = dense ? 18 : 36;
   let y = 40;
   [...(head?.children ?? [])].forEach((line, i) => {
     doc.setFont('helvetica', i === 1 ? 'bold' : 'normal');
@@ -168,7 +168,7 @@ export async function buildPagePdf(root: HTMLElement, title = document.title || 
     autoTable(doc, {
       startY: y, margin: { left, right: left }, theme: 'grid',
       head: rowsOf(t.tHead?.rows ?? []), body: rowsOf(t.tBodies[0]!.rows), foot: rowsOf(t.tFoot?.rows ?? []),
-      styles: { fontSize: 8.5, cellPadding: 3, textColor: 20, lineColor: 180, lineWidth: 0.5 },
+      styles: { fontSize: dense ? 6 : 8.5, cellPadding: dense ? 1.5 : 3, textColor: 20, lineColor: 180, lineWidth: 0.5 },
       headStyles: { fillColor: 235, textColor: 20, fontStyle: 'bold' },
       footStyles: { fillColor: 245, textColor: 20, fontStyle: 'bold' },
       showFoot: 'lastPage',
