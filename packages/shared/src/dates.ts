@@ -9,6 +9,14 @@ export function todayIn(timeZone: string, at: Date = new Date()): string {
   }
 }
 
+/** The clock in a time zone, to compare as text: nowIn('Asia/Karachi') = "2026-12-10T14:05". */
+export function nowIn(timeZone: string, at: Date = new Date()): string {
+  const time = (tz?: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+  let clock: string;
+  try { clock = time(timeZone); } catch { clock = time(); }
+  return `${todayIn(timeZone, at)}T${clock}`;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Shows an ISO date in the company's format: formatDate('2026-12-10', 'DD/MM/YYYY') = "10/12/2026". */

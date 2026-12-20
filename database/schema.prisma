@@ -66,6 +66,8 @@ model Company {
   rules        Rule[]
   ruleRequests RuleRequest[]
   statuses     AttendanceStatus[]
+  sheets       AttendanceDay[]
+  attendance   AttendanceEntry[]
   holidays     PublicHoliday[]
 
   @@map("companies")
@@ -140,6 +142,7 @@ model Site {
   rules         Rule[]
   ruleRequests  RuleRequest[]
   holidays      PublicHoliday[]
+  sheets        AttendanceDay[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -297,16 +300,17 @@ model Employee {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company       Company        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  designation   ListItem       @relation("designation", fields: [tenantId, designationId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  department    ListItem?      @relation("department", fields: [tenantId, departmentId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
-  paymentMethod ListItem?      @relation("paymentMethod", fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  company       Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  designation   ListItem          @relation("designation", fields: [tenantId, designationId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  department    ListItem?         @relation("department", fields: [tenantId, departmentId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  paymentMethod ListItem?         @relation("paymentMethod", fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   pay           EmployeePay[]
   assignments   Assignment[]
   files         EmployeeFile[]
   transfers     Transfer[]
   rules         Rule[]
   ruleRequests  RuleRequest[]
+  attendance    AttendanceEntry[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -559,11 +563,81 @@ model AttendanceStatus {
   isActive Boolean @default(true) @map("is_active")
   sort     Int     @default(0)
 
-  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  company Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  entries AttendanceEntry[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
   @@map("attendance_statuses")
+}
+
+/// One sheet of the daily register: a site, a date, and labor or staff. "Frozen" is not stored: a submitted sheet is frozen
+/// from `lockedAt` on, worked out by the locking rule when it was submitted or approved.
+model AttendanceDay {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  siteId        String    @map("site_id") @db.Uuid
+  date          DateTime  @db.Date
+  /// labor | staff
+  category      String
+  /// draft | submitted
+  status        String    @default("draft")
+  /// Raised by every save, so two people cannot overwrite each other.
+  version       Int       @default(1)
+  submittedBy   String?   @map("submitted_by")
+  submittedById String?   @map("submitted_by_id") @db.Uuid
+  submittedAt   DateTime? @map("submitted_at") @db.Timestamptz(3)
+  /// Submitted after the deadline that counted for the date.
+  late          Boolean   @default(false)
+  /// none | waiting | approved
+  approval      String    @default("none")
+  approvedBy    String?   @map("approved_by")
+  approvedById  String?   @map("approved_by_id") @db.Uuid
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(3)
+  /// Nobody enters on this sheet from this moment on; null = open.
+  lockedAt      DateTime? @map("locked_at") @db.Timestamptz(3)
+  /// HR opened it again: the deadline counts no more for it.
+  reopenedAt    DateTime? @map("reopened_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  site    Site              @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  entries AttendanceEntry[]
+
+  @@unique([tenantId, siteId, date, category])
+  @@unique([tenantId, id, date])
+  @@index([tenantId, date])
+  @@map("attendance_days")
+}
+
+/// One person on one date, at the site of the sheet. A person has at most one entry per date in the whole company.
+model AttendanceEntry {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  dayId          String   @map("day_id") @db.Uuid
+  /// The same as on the sheet (the foreign key sees to it).
+  date           DateTime @db.Date
+  employeeId     String   @map("employee_id") @db.Uuid
+  statusId       String   @map("status_id") @db.Uuid
+  /// Hours worked, without overtime. 0 when not at work.
+  hours          Decimal  @default(0) @db.Decimal(5, 2)
+  /// As entered; the rounding rule is applied when it is paid.
+  overtime       Decimal  @default(0) @db.Decimal(5, 2)
+  /// none | pending | approved | refused
+  overtimeStatus String   @default("none") @map("overtime_status")
+  remarks        String?
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  day      AttendanceDay    @relation(fields: [tenantId, dayId, date], references: [tenantId, id, date], onDelete: Cascade)
+  employee Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  status   AttendanceStatus @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, employeeId, date])
+  @@index([tenantId, dayId])
+  @@index([tenantId, statusId])
+  @@map("attendance_entries")
 }
 
 /// A public holiday, for the whole company (no project, no site), one project or one site.

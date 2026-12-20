@@ -179,7 +179,7 @@ export const RULES: RuleDef[] = [
   yesNo('rules.approval', 'Approvals', 'Does a change of these rules need approval?', false, { timing: 'now', scopes: COMPANY, everybody: true, help: 'Approving needs the right "Approve rule changes" at every site the rule counts for. A change that waits counts for nothing.' }),
 
   // ---- Approving your own work ----
-  ...([['payroll', 'a payroll they prepared'], ['corrections', 'an attendance correction they asked for'], ['overtime', 'overtime they entered'], ['leave', 'leave they asked for'], ['medical', 'medical leave they reported']] as const)
+  ...([['payroll', 'a payroll they prepared'], ['corrections', 'an attendance correction they asked for'], ['sheets', 'an attendance sheet they submitted'], ['overtime', 'overtime they entered'], ['leave', 'leave they asked for'], ['medical', 'medical leave they reported']] as const)
     .map(([k, what]) => yesNo(`own.${k}`, 'Own approval', `May someone approve ${what}?`, true, { timing: 'now', scopes: k === 'payroll' ? COMPANY : PLACES, help: LOG })),
   yesNo('own.transfer', 'Own approval', 'May someone approve a site transfer they asked for?', true, { timing: 'now', scopes: COMPANY, help: LOG }),
   yesNo('own.rules', 'Own approval', 'May someone approve a rule change they asked for?', true, { timing: 'now', scopes: COMPANY, everybody: true, help: `If nobody else has the right to approve it, they still may. ${LOG}` }),

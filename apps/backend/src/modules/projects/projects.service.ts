@@ -278,7 +278,7 @@ export async function updateSite(tx: Tx, ctx: AuthCtx, id: string, input: SiteIn
   return after;
 }
 
-/** Why a site cannot be deleted (empty = it can). Later phases add their checks here (attendance...). */
+/** Why a site cannot be deleted (empty = it can). Attendance needs no check of its own: who is marked there works or worked there. */
 export async function siteUsage(tx: Tx, id: string): Promise<string[]> {
   const reasons: string[] = [];
   if (await tx.assignment.count({ where: { siteId: id } })) return ['people work or worked there'];

@@ -9,6 +9,7 @@ import { assertCan, loadAccess } from '../../services/access';
 import { audit } from '../../services/audit';
 import { getSettings } from '../../services/settings';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
+import { keepAttendance } from '../attendance/register.service';
 import { dropPending } from './transfers.service';
 
 /**
@@ -74,8 +75,9 @@ type Full = Employee & {
 const WITH_FILES = {
   ...RELATIONS, files: { include: { type: true }, orderBy: { createdAt: 'desc' } },
   transfers: { where: { status: { in: ['pending', 'approved'] } }, include: { toSite: true }, orderBy: { startDate: 'desc' } },
+  _count: { select: { attendance: true } },
 } satisfies Prisma.EmployeeInclude;
-type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[]; transfers: (Transfer & { toSite: Site })[] };
+type Person = Full & { files: (EmployeeFile & { type: ListItem | null })[]; transfers: (Transfer & { toSite: Site })[]; _count: { attendance: number } };
 const entry = (l: ListItem | null) => (l ? { id: l.id, name: l.name } : null);
 const byDate = (pay: EmployeePay[]) => [...pay].sort((a, b) => b.fromDate.getTime() - a.fromDate.getTime());
 /** The pay in force on a day; before the first row, the first row. */
@@ -324,6 +326,7 @@ export async function updateEmployee(tx: Tx, ctx: AuthCtx, id: string, i: Employ
   if (e.leavingDate && i.joiningDate > iso(e.leavingDate)) throw badRequest('The joining date is after their last day.');
   if (i.joiningDate !== iso(e.joiningDate)) await moveJoining(tx, e, i.joiningDate);
   await tx.employee.update({ where: { id }, data: { ...data, number } });
+  await keepAttendance(tx, id, e.name, String(c.settings.dateFormat));
   const after = await again(tx, c, id);
   await audit(tx, ctx, { action: 'update', entity: 'employee', recordId: id, siteId, before: profile(e, c), after });
   return after;
@@ -342,9 +345,9 @@ async function moveJoining(tx: Tx, e: Full, joining: string) {
   if (starting) await tx.employeePay.update({ where: { id: starting.id }, data: { fromDate: toDate(joining) } });
 }
 
-/** Why a record cannot be deleted (empty = it can). LATER PHASES ADD THEIRS: attendance, leave, payroll, advances. */
-function usage(e: Full): string[] {
-  return e.assignments.length > 1 ? ['they worked at more than one site or came back after leaving'] : [];
+/** Why a record cannot be deleted (empty = it can). LATER PHASES ADD THEIRS: leave, payroll, advances. */
+function usage(e: Person): string[] {
+  return [...(e.assignments.length > 1 ? ['they worked at more than one site or came back after leaving'] : []), ...(e._count.attendance ? ['their attendance is entered'] : [])];
 }
 
 export async function deleteEmployee(tx: Tx, ctx: AuthCtx, id: string) {
@@ -414,6 +417,7 @@ export async function leaveWork(tx: Tx, ctx: AuthCtx, id: string, i: { lastDay: 
   await dropPending(tx, ctx, id);
   await tx.assignment.update({ where: { id: open.id }, data: { toDate: toDate(i.lastDay) } });
   await tx.employee.update({ where: { id }, data: { leavingDate: toDate(i.lastDay), leavingReason: i.reason ?? null } });
+  await keepAttendance(tx, id, e.name, String(c.settings.dateFormat));
   await audit(tx, ctx, {
     action: 'update', entity: 'employee', recordId: id, siteId,
     before: { number: e.number, leavingDate: null }, after: { number: e.number, leavingDate: i.lastDay, leavingReason: i.reason ?? null },

@@ -1,4 +1,7 @@
+import { addDays } from './dates';
 import type { EmployeeCategory } from './employees';
+import type { DayKind } from './holidays';
+import type { RuleValue } from './rules';
 
 /**
  * What an attendance status means. Companies name their own statuses (table `attendance_statuses`), but each one has exactly one of
@@ -40,3 +43,76 @@ export function missingMeanings(list: Pick<AttendanceStatus, 'meaning' | 'catego
   }
   return out;
 }
+
+// ---- The daily register: one sheet per site, date, and labor or staff ----
+
+/** new = nothing entered yet. frozen = submitted and locked by the rule; only HR can open it again. */
+export type SheetState = 'new' | 'draft' | 'submitted' | 'frozen';
+export type SheetApproval = 'none' | 'waiting' | 'approved';
+export type OvertimeStatus = 'none' | 'pending' | 'approved' | 'refused';
+
+/** Was somebody at work on such a day? Only then are there hours and overtime. */
+export const atWork = (meaning: StatusMeaning) => meaning === 'present' || meaning === 'half';
+
+/** What the rules allow one person on one date. */
+export interface EntryLimits {
+  /** Hours of a full day. */
+  standard: number;
+  half: boolean;
+  /** The most overtime: 0 = overtime is not paid, 24 = no limit. */
+  overtime: number;
+}
+
+/** The hours a status stands for while nobody typed other ones. */
+export const usualHours = (meaning: StatusMeaning, standard: number) =>
+  (meaning === 'present' ? standard : meaning === 'half' ? Math.round(standard * 50) / 100 : 0);
+
+export type EntryProblem = 'noHalf' | 'notAtWork' | 'noHours' | 'tooManyHours' | 'noOvertime' | 'tooMuchOvertime' | 'longDay';
+/** What is wrong with an entry, or null. The screen says it in its own language, the server in English. */
+export function entryProblem(meaning: StatusMeaning, hours: number, overtime: number, l: EntryLimits): EntryProblem | null {
+  if (!atWork(meaning)) return hours || overtime ? 'notAtWork' : null;
+  if (meaning === 'half' && !l.half) return 'noHalf';
+  if (!(hours > 0)) return 'noHours';
+  if (hours > l.standard) return 'tooManyHours';
+  if (overtime > 0 && l.overtime === 0) return 'noOvertime';
+  if (overtime > l.overtime) return 'tooMuchOvertime';
+  return hours + overtime > 24 ? 'longDay' : null;
+}
+
+/** The last minute to submit a date on time ("2026-12-11T12:00"), from the value of attendance.deadline. Compare with nowIn(). */
+export const sheetDeadline = (rule: RuleValue, date: string) => `${addDays(date, Number(rule.days))}T${String(rule.time)}`;
+
+/** When a sheet locks, from the value of attendance.lock. `approvedAt` null = nobody has approved it. */
+export function lockTime(rule: RuleValue, submittedAt: Date, approvedAt: Date | null): Date | null {
+  if (rule.when === 'approval') return approvedAt;
+  return rule.when === 'hours' ? new Date(submittedAt.getTime() + Number(rule.hours) * 3_600_000) : approvedAt ?? submittedAt;
+}
+
+/** Overtime as it counts for pay, from the value of overtime.rounding. What was entered is kept as it is. */
+export function countedOvertime(rule: RuleValue, hours: number): number {
+  if (rule.how === 'none') return hours;
+  const step = Number(rule.minutes), minutes = Math.round(hours * 60);
+  return ((rule.how === 'down' ? Math.floor(minutes / step) : Math.round(minutes / step)) * step) / 60;
+}
+
+export interface SheetEntry { statusId: string; hours: number; overtime: number; overtimeStatus: OvertimeStatus; remarks: string | null }
+export interface SheetPerson {
+  id: string; number: string; name: string; designation: string;
+  /** Only where the rule shows it and the reader may see wages. */
+  wage?: number | null;
+  day: DayKind; limits: EntryLimits; entry: SheetEntry | null;
+}
+/** Why nothing can be entered. */
+export type SheetClosed = 'view' | 'future' | 'frozen' | 'late' | 'siteOff' | 'nobody';
+/** GET and PUT /attendance/register. */
+export interface Sheet {
+  id: string | null; version: number; today: string; date: string; category: EmployeeCategory;
+  site: { id: string; code: string; name: string; project: string | null };
+  state: SheetState; approval: SheetApproval; late: boolean; closed: SheetClosed | null;
+  submittedBy: string | null; submittedAt: string | null; approvedBy: string | null; lockedAt: string | null; reopened: boolean;
+  deadline: string; pastDeadline: boolean; lateRule: 'allowed' | 'hr' | 'refused'; lockRule: RuleValue; rounding: RuleValue;
+  mayApprove: boolean; /** The rule wants somebody else to approve it. */ needsOther: boolean; mayReopen: boolean; showWage: boolean;
+  statuses: Pick<AttendanceStatus, 'id' | 'code' | 'name' | 'nameUr' | 'meaning'>[];
+  people: SheetPerson[];
+}
+export interface SheetSite { id: string; code: string; name: string; project: { id: string; name: string } | null; mayEnter: boolean }

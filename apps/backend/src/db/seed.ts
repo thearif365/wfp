@@ -9,7 +9,7 @@
 import '../config/env'; // loads the settings file first (a server install names it in WFP_ENV_FILE)
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
-import { DEFAULT_THEMES, holidaySuggestions, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions, ruleDef, type RuleValue } from '@wfp/shared';
+import { addDays, DEFAULT_THEMES, holidaySuggestions, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions, ruleDef, todayIn, type RuleValue } from '@wfp/shared';
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { provisionCompany } from '../services/company-setup';
 import { saveFile } from '../services/files';
@@ -157,6 +157,7 @@ async function demo() {
   await demoRules(tenantId, sites);
   await demoRuleRequest(tenantId, sites);
   await demoHolidays(tenantId, sites);
+  await demoAttendance(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -301,6 +302,29 @@ async function demoHolidays(tenantId: string, sites: Record<string, string>) {
   for (const { from, to, place, ...h } of rows) {
     const made = await db.publicHoliday.create({ data: { tenantId, ...h, fromDate: new Date(from), toDate: new Date(to) } });
     await db.auditLog.create({ data: { tenantId, userId: hr.id, siteId: made.siteId, action: 'create', entity: 'public_holiday', recordId: made.id, after: { name: h.name, nameUr: h.nameUr, for: place, from, to, labor: made.labor, staff: made.staff, expected: h.expected } } });
+  }
+}
+
+/** The register of the last ten days at two sites: yesterday is a draft at the second one, and nobody has entered today yet. */
+async function demoAttendance(tenantId: string, sites: Record<string, string>) {
+  if (await db.attendanceDay.count({ where: { tenantId } })) return;
+  const today = todayIn('Asia/Karachi');
+  const status = Object.fromEntries((await db.attendanceStatus.findMany({ where: { tenantId } })).map((s) => [s.code, s.id]));
+  for (const [code, login] of [['S01', 'demo.keeper1'], ['S02', 'demo.keeper2']] as const) {
+    const keeper = await db.user.findFirst({ where: { tenantId, loginId: login } });
+    if (!keeper || !status.P || !status.A || !status.HD || !status.H) return;
+    for (let back = 10; back >= 1; back -= 1) for (const category of ['labor', 'staff'] as const) {
+      const iso = addDays(today, -back), date = new Date(iso), sunday = date.getUTCDay() === 0, draft = back === 1 && code === 'S02';
+      const people = await db.employee.findMany({ where: { tenantId, category, assignments: { some: { siteId: sites[code], fromDate: { lte: date }, OR: [{ toDate: null }, { toDate: { gte: date } }] } } }, orderBy: { number: 'asc' } });
+      if (!people.length) continue;
+      const at = new Date(`${iso}T13:30:00Z`); // half past six in the evening there
+      const day = await db.attendanceDay.create({ data: { tenantId, siteId: sites[code]!, date, category, ...(draft ? {} : { status: 'submitted', submittedBy: keeper.name, submittedById: keeper.id, submittedAt: at, lockedAt: at }) } });
+      for (const [i, p] of people.entries()) {
+        const mark = sunday ? 'H' : (i + back) % 9 === 0 ? 'A' : (i + back) % 13 === 0 ? 'HD' : 'P', overtime = mark === 'P' && category === 'labor' && (i + back) % 4 === 0 ? 2 : 0;
+        await db.attendanceEntry.create({ data: { tenantId, dayId: day.id, date, employeeId: p.id, statusId: status[mark]!, hours: mark === 'P' ? 8 : mark === 'HD' ? 4 : 0, overtime, overtimeStatus: overtime && !draft ? 'pending' : 'none', remarks: overtime ? 'Concrete pour' : null } });
+      }
+      if (!draft) await db.auditLog.create({ data: { tenantId, userId: keeper.id, siteId: sites[code], action: 'submit', entity: 'attendance', recordId: day.id, createdAt: at, after: { site: code, date: iso, category, late: false, people: people.length } } });
+    }
   }
 }
 

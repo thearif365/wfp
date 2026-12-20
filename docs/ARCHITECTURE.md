@@ -132,7 +132,8 @@ one history with two meanings would be easy to misread.
   carries `ownRequest` when both were the same person. Everything is checked again on approval, under a lock on the request and the person,
   because days may have passed. A crew is saved whole or not at all. The new site sees a transfer only once it is approved, and sites a
   reader may not see are "Another site", with the number left out because it holds the site code. Cancelling an approved move removes the
-  new assignment and opens the old one again, only while nothing came after it. **Phase 4** must refuse both when attendance would be cut off.
+  new assignment and opens the old one again, only while nothing came after it. Both, and a
+  last day or a corrected joining date, are refused when attendance would be cut off (`keepAttendance`).
 - **Excel import.** The browser unpacks the .xlsx itself (no library, size limits against files that unpack to something huge) and sends rows
   of text. `POST /employees/import` adds every row with the same code as the form, each under a savepoint, and rolls everything back when it
   only checks, so the check cannot disagree with the save. Saving is all or nothing; the screen leaves out rows with a problem. Numbers typed
@@ -165,8 +166,8 @@ one history with two meanings would be easy to misread.
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `attendance_days` | site, date, category, status, submitted by and at | One sheet per site, date and category |
-| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime approved, remarks, client id | **Unique employee + date.** The client id makes an offline resend harmless |
+| `attendance_days` | site, date, category, status, submitted, approved, locked and reopened, version | One sheet per site, date and category |
+| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks | **Unique employee + date.** The site is that of the sheet. A client id for offline entry comes in P5 if it is needed |
 | `attendance_corrections` | entry, old values, requested values, reason, status, decided by | Never edited after a decision |
 | `leave_types`, `leave_requests` | type, dates, days, status, decided by | |
 | `leave_ledger` | employee, type, date, days in or out, source | The balance is the sum, never stored |
@@ -261,7 +262,7 @@ a week without a working day. What was already so before a change does not stop 
   and paid or not. Attendance and payroll both ask it.
 - "Fill a year" only suggests. Dates that follow the moon come from the Umm al-Qura calendar plus one day and are marked *expected*
   until HR confirms them.
-- From P4 a status in use cannot be deleted. From P7 a holiday inside a finalized payroll period cannot be changed.
+- A status in use cannot be deleted. From P7 a holiday inside a finalized payroll period cannot be changed.
 
 **Snapshot (P7).** Calculating payroll stores every rule value used, where it came from and the rule's id. Approving freezes it.
 
@@ -338,7 +339,7 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Approval steps | P | Review, then approve | Approve only |
 | Site transfers need approval | N | Always | Only to another project, never |
 | Changes of these rules need approval | N | No | Yes |
-| Approving your own work | N | Allowed | Must be another person. Set separately for payroll, corrections, leave, medical leave, overtime, transfers and rules |
+| Approving your own work | N | Allowed | Must be another person. Set separately for payroll, corrections, leave, medical leave, overtime, transfers, rules and attendance sheets |
 
 Pay schedules allow only company or category scope. If sites had different schedules, a transferred worker would have
 overlapping periods.
@@ -356,10 +357,24 @@ stateDiagram-v2
   CorrectionApproved --> Corrected: new values written
 ```
 
-- The sheet (`attendance_days`) is draft, submitted or frozen. The correction steps belong to one person's entry, so
+- **Frozen is not stored.** The sheet (`attendance_days`) is draft or submitted. Submitting works out `locked_at` from the locking rule (now, after
+  some hours, or on approval), and the sheet is frozen from that moment. No background job is needed, and a later change of the rule does not
+  touch sheets already submitted.
+- **Deadline.** The rules of the site and category on that date say until when a day can be entered. After it: marked late, waits for HR, or only
+  people with "Approve attendance" can enter it. The right "Back-dating" is not asked here. A sheet waits for approval when it is late under
+  the rule "needs HR" or when approval is what locks it. Whoever may approve it has done so by submitting, unless the rule `own.sheets` says no.
+- **Two people on one sheet.** Each save sends the version it started from; an older one gets 409 `changed`. A save only touches the people it
+  names, so sending the same marks twice does no harm.
+- **Open again** (HR, with a reason) makes a submitted sheet a draft. The deadline no longer counts for it, and an earlier "late" stays.
+- **Overtime** is kept as typed and is waiting, approved or refused. A decision counts only for the hours it was given for. The rounding rule is
+  used when it is paid (`countedOvertime`).
+- **The log** keeps every mark when a sheet is submitted, each change after that, and each reopening. Saving a draft is not logged.
+- **The screen** (`/attendance/daily`, also the first page of a timekeeper at `/`) keeps unsaved marks in memory while somebody looks at another day.
+  Keeping them on the phone without a connection is P5. Urdu covers the register only until P5.
+- The correction steps belong to one person's entry, so
   correcting one worker does not reopen the whole site.
 - People on a sheet are those **assigned to that site on that date**, not those assigned today.
-- The server checks lock, rights and assignment again when an offline entry arrives. If the day is closed, the entry becomes
+- P5: the server checks lock, rights and assignment again when an offline entry arrives. If the day is closed, the entry becomes
   a correction request.
 - Each status has a fixed *meaning* (present, half, absent, paid leave, unpaid leave, medical, holiday). HR can rename or add
   statuses, but each maps to one meaning, so payroll never depends on a name.

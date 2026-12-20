@@ -7,6 +7,7 @@ import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
 import { nextDocNumber } from '../../services/sequence';
 import { badRequest, forbidden, inUse, notFound } from '../../utils/errors';
+import { keepAttendance } from '../attendance/register.service';
 import { checkDate, context, employeeFor, iso, openSite, toDate, type Context } from './employees.service';
 
 /**
@@ -104,10 +105,11 @@ function needBackdate(c: Context, date: string, sites: string[], first = '') {
   if (date < c.today && !sites.every((s) => hasRight(c.access, 'entry.backdate', s))) throw forbidden(`${first}Only people with Back-dating can change a move that starts before today.`);
 }
 
-/** PHASE 4: refuse when attendance is already entered at the old site from the start date on. */
-async function move(tx: Tx, ctx: AuthCtx, open: { id: string }, t: { employeeId: string; toSiteId: string; startDate: string }) {
+/** Refused when attendance is already entered at the old site from the start date on. */
+async function move(tx: Tx, ctx: AuthCtx, c: Context, open: { id: string }, t: { employeeId: string; name: string; toSiteId: string; startDate: string }) {
   await tx.assignment.update({ where: { id: open.id }, data: { toDate: toDate(addDays(t.startDate, -1)) } });
   await tx.assignment.create({ data: { tenantId: ctx.tenantId!, employeeId: t.employeeId, siteId: t.toSiteId, fromDate: toDate(t.startDate) } });
+  await keepAttendance(tx, t.employeeId, t.name, String(c.settings.dateFormat));
 }
 
 export interface NewTransfers { employeeIds: string[]; toSiteId: string; startDate: string; reason: string; approve?: boolean }
@@ -139,7 +141,7 @@ export async function createTransfers(tx: Tx, ctx: AuthCtx, i: NewTransfers) {
       status: approved ? 'approved' : 'pending', requestedBy: ctx.name, requestedById: ctx.userId,
       ...(ask && approved ? { decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: new Date() } : {}),
     }, include: WITH });
-    if (approved) await move(tx, ctx, open, { employeeId: id, toSiteId: i.toSiteId, startDate: i.startDate });
+    if (approved) await move(tx, ctx, c, open, { employeeId: id, name: e.name, toSiteId: i.toSiteId, startDate: i.startDate });
     await audit(tx, ctx, {
       action: approved ? 'approve' : 'create', entity: 'transfer', recordId: id, siteId: open.siteId,
       after: { ...forLog(t), ...(ask ? {} : { approval: 'not needed' }), ...(ask && approved ? { ownRequest: true } : {}) },
@@ -179,7 +181,7 @@ export async function decideTransfers(tx: Tx, ctx: AuthCtx, i: { ids: string[]; 
       const open = await checkMove(tx, c, t.employee, { fromSiteId: t.fromSiteId, toSiteId: t.toSiteId, startDate: start });
       await openSite(tx, t.toSiteId);
       needBackdate(c, start, [t.fromSiteId, t.toSiteId], `The start date of ${t.number} has passed. `);
-      await move(tx, ctx, open, { employeeId: t.employeeId, toSiteId: t.toSiteId, startDate: start });
+      await move(tx, ctx, c, open, { employeeId: t.employeeId, name: t.employee.name, toSiteId: t.toSiteId, startDate: start });
     }
     const saved = await settle(tx, t, { status: i.approve ? 'approved' : 'refused', decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: new Date(), note: i.note ?? null });
     await audit(tx, ctx, {
@@ -210,6 +212,7 @@ export async function cancelTransfer(tx: Tx, ctx: AuthCtx, id: string, note: str
     await openSite(tx, t.fromSiteId);
     await tx.assignment.delete({ where: { id: last.id } });
     await tx.assignment.update({ where: { id: before.id }, data: { toDate: null } });
+    await keepAttendance(tx, t.employeeId, t.employee.name, String(c.settings.dateFormat));
   }
   const saved = await settle(tx, t, { status: 'cancelled', decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: new Date(), note });
   await audit(tx, ctx, { action: 'cancel', entity: 'transfer', recordId: t.employeeId, siteId: t.fromSiteId, before: { transfer: t.number, status: t.status }, after: { ...forLog(saved), note } });

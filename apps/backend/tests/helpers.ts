@@ -17,6 +17,7 @@ export async function makeCompany(code: string, enabledModules: string[] = []) {
 export async function dropCompany(code: string) {
   const c = await admin.company.findUnique({ where: { code } });
   if (!c) return;
+  await admin.attendanceDay.deleteMany({ where: { tenantId: c.id } });
   await admin.employee.deleteMany({ where: { tenantId: c.id } });
   await admin.numberSequence.deleteMany({ where: { tenantId: c.id } });
   await admin.company.delete({ where: { id: c.id } }); // cascades to sites, users, lists, settings

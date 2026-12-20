@@ -24,6 +24,7 @@ export const CREATE_ACTIONS: CreateAction[] = [
   { key: 'transfer', label: 'Site transfer', to: '/employees/transfers?add=1', icon: 'ArrowRightLeft', group: 'workforce', module: 'employees', action: 'change' },
   { key: 'project', label: 'Project', to: '/projects?add=1', icon: 'HardHat', group: 'workforce', module: 'projects' },
   { key: 'site', label: 'Site', to: '/projects?add=site', icon: 'MapPin', group: 'workforce', module: 'projects' },
+  { key: 'attendance', label: 'Daily attendance', to: '/attendance/daily', icon: 'CalendarCheck', group: 'time', module: 'attendance' },
   { key: 'user', label: 'User', to: '/users?add=1', icon: 'Users', group: 'setup', roles: ['company_owner'] },
   { key: 'backup', label: 'Backup', to: '/backups', icon: 'DatabaseBackup', group: 'setup', roles: ['company_owner'] },
 

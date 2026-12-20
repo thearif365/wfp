@@ -1159,3 +1159,90 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
 .year-dates { display: flex; align-items: center; gap: 8px; }
 .year-dates input { width: 150px; }
 @media (max-width: 640px) { .year-dates { flex: 1 1 100%; min-width: 0; } .year-dates input { flex: 1 1 0; width: auto; min-width: 0; } }
+
+/* ---------- Daily register (pages/attendance): one line per person, big buttons, phone first, English or Urdu (right to left) ---------- */
+.register-states, .register-all { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.register-pick, .register-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.register-pick select { width: auto; min-width: 180px; }
+.register-pick .segmented button { height: 34px; min-width: 76px; font-size: .95rem; }
+.register-date { display: inline-flex; align-items: center; gap: 4px; }
+.register-date input { width: 150px; }
+.register-day { font-family: var(--font-sign); font-size: 1.05rem; }
+.register-info { margin: 0 0 12px; color: var(--muted); }
+.register-info.alert { color: var(--text); }
+.register-unsaved { justify-content: flex-start; margin: 0 0 12px; }
+.register-tools .filter { flex: 0 1 260px; }
+.register { container: register / inline-size; list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
+.register-line { display: grid; grid-template-columns: minmax(150px, 1fr) auto 304px 40px; align-items: center; gap: 6px 12px; padding: 8px 14px; border-inline-start: 4px solid transparent; }
+.register-line.closed { grid-template-columns: minmax(150px, 1.3fr) 150px 250px minmax(60px, 1fr); }
+.register-line + .register-line { border-top: 1px solid var(--border); }
+.register-line.unmarked { border-inline-start-color: var(--signal); }
+.register-line.wrong { border-inline-start-color: var(--danger); }
+.register-who { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.register-marks { display: flex; gap: 6px; }
+.mark-btn, .register-marks select { height: 40px; min-width: 76px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-family: var(--font-sign); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.register-marks select { width: 112px; padding-inline: 10px 28px; }
+.mark-btn:hover { background: var(--hover); }
+.mark-btn:focus-visible, .stepper button:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+.mark-btn[aria-pressed="true"], .register-marks select.on, .mark-chip { --mark: var(--accent); background-color: color-mix(in srgb, var(--mark) 16%, var(--bg)); border-color: var(--mark); color: color-mix(in srgb, var(--mark) 60%, var(--text)); box-shadow: inset 0 0 0 1px var(--mark); }
+.mark-btn.present[aria-pressed="true"], .mark-chip.present { --mark: var(--ok); }
+.mark-btn.absent[aria-pressed="true"], .mark-chip.absent { --mark: var(--danger); }
+.mark-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--radius-sm); font-family: var(--font-sign); font-weight: 600; }
+.register-work { display: flex; align-items: center; gap: 14px; }
+.register-box { display: flex; align-items: center; gap: 8px; }
+.register-box > span:first-child { color: var(--muted); font-size: .88rem; }
+.register-box input { width: 56px; height: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.stepper { display: inline-flex; align-items: center; }
+.stepper button { width: 36px; height: 40px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.stepper button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); border-right: 0; }
+.stepper button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; border-left: 0; }
+.stepper input { border-radius: 0; }
+.register-note-btn { grid-column: 4; grid-row: 1; }
+.register-note-box { grid-column: 2 / -1; }
+.register-said { overflow-wrap: anywhere; }
+.register-problem { grid-column: 1 / -1; margin: 0; }
+.register-foot { justify-content: flex-start; }
+.register-sum { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); }
+.register-sum strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.register-sum .register-note { color: var(--danger); }
+.register-missing { color: var(--text); font-weight: 600; }
+/* Urdu letters are taller, and the sign lettering has none. */
+[lang="ur"] { line-height: 1.75; font-family: "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, sans-serif; }
+[lang="ur"] :is(h1, .btn, .badge, .mark-btn, .mark-chip, .register-day, select) { font-family: inherit; letter-spacing: 0; }
+/* By the room the register has, in letters, so it also folds in Large text. */
+@container register (max-width: 62em) {
+  .register-line, .register-line.closed { grid-template-columns: minmax(0, 1fr) auto; }
+  .register-work { grid-column: 1; min-height: 40px; }
+  .register-note-btn { grid-column: 2; grid-row: 2; justify-self: end; }
+  .register-line.closed .register-work { min-height: 0; }
+  .register-note-box, .register-said { grid-column: 1 / -1; }
+  .register-said:empty, .register-work:empty { display: none; }
+}
+@media (max-width: 640px) {
+  .register-page .btn-group { display: none; } /* a timekeeper's phone: print from a computer */
+  .register-pick > .segmented:first-child { flex: 1 1 100%; display: flex; }
+  .register-pick .segmented button { flex: 1; height: 42px; }
+  .register-pick select, .register-tools .filter { flex: 1 1 100%; width: 100%; max-width: none; }
+  .register-date { flex: 1; }
+  .register-date input { flex: 1; min-width: 0; width: auto; }
+  .register-date .icon-btn { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .register-all { flex: 1 1 100%; display: flex; }
+  .register-all .btn { flex: 1; height: 46px; justify-content: center; }
+  .register-tools .segmented { flex: 1 1 100%; display: flex; }
+  .register-tools .segmented button { flex: 1; height: 38px; }
+  .register { border: 0; background: none; overflow: visible; display: grid; gap: 8px; }
+  .register-line, .register-line + .register-line { border: 1px solid var(--border); border-inline-start-width: 4px; border-radius: var(--radius); background: var(--bg); padding: 10px 12px; grid-template-columns: minmax(0, 1fr) auto; }
+  .register-line.unmarked { border-inline-start-color: var(--signal); }
+  .register-line.wrong { border-inline-start-color: var(--danger); }
+  .register-who { grid-column: 1; }
+  .register-note-btn { grid-column: 2; grid-row: 1; width: 44px; height: 44px; }
+  .register-marks { grid-column: 1 / -1; }
+  .register-marks:has(> .mark-chip) { grid-column: 2; grid-row: 1; }
+  .register-marks > .mark-btn, .register-marks > select { flex: 1 1 0; min-width: 0; height: 48px; padding-inline: 4px; width: auto; }
+  .register-marks > select { padding-inline: 8px 24px; }
+  .register-work { grid-column: 1 / -1; justify-content: space-between; }
+  .register-box input { height: 44px; font-size: 16px; }
+  .stepper button { width: 46px; height: 44px; }
+  .register-foot .register-sum { flex: 1 1 100%; }
+  .register-foot .btn { flex: 1; height: 48px; }
+}

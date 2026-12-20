@@ -3,13 +3,13 @@ import { missingMeanings, type AttendanceStatus, type StatusFor, type StatusMean
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { badRequest, forbidden, notFound } from '../../utils/errors';
+import { badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { lockRules, placesOf } from '../rules/rules.service';
 
 /**
  * Attendance statuses of the company: what a timekeeper picks for a day. Each has one fixed meaning; payroll reads only the meaning.
  * See: whoever sees attendance, payroll or the rules. Change: "Change HR rules" at every site, as they count everywhere.
- * PHASE 4: a status in use cannot be deleted (removeStatus), only switched off.
+ * A status in use cannot be deleted, only switched off.
  */
 export interface StatusInput { code: string; name: string; nameUr?: string | null; meaning: StatusMeaning; category: StatusFor; isActive: boolean; sort?: number }
 
@@ -64,6 +64,7 @@ export async function changeStatus(tx: Tx, ctx: AuthCtx, id: string, i: StatusIn
 
 export async function removeStatus(tx: Tx, ctx: AuthCtx, id: string) {
   const before = (await open(tx, ctx, id))!;
+  if (await tx.attendanceEntry.count({ where: { statusId: id } })) throw inUse(`"${before.name}" is used on the attendance register, so it cannot be deleted. Switch it off instead.`);
   await tx.attendanceStatus.delete({ where: { id } });
   await covered(tx);
   await audit(tx, ctx, { action: 'delete', entity: 'attendance_status', recordId: id, before: show(before) });

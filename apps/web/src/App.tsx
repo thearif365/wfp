@@ -1,4 +1,4 @@
-import { can, type ModuleKey, type UserRole } from '@wfp/shared';
+import { can, hasRight, type Me, type ModuleKey, type UserRole } from '@wfp/shared';
 import { useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './lib/auth';
@@ -14,6 +14,7 @@ import { EmployeePage } from './pages/employees/EmployeePage';
 import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { ImportPage } from './pages/employees/ImportPage';
 import { TransfersPage } from './pages/employees/TransfersPage';
+import { RegisterPage } from './pages/attendance/RegisterPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { HolidaysPage } from './pages/calendar/HolidaysPage';
 import { StatusesPage } from './pages/calendar/StatusesPage';
@@ -50,6 +51,9 @@ function Rules({ children }: { children: ReactNode }) {
   return me && maySeeRules(me) ? <>{children}</> : <Navigate to="/" replace />;
 }
 
+/** Somebody who enters attendance and has no work in the office: the register is their first page. */
+const isTimekeeper = (me: Me) => me.role === 'user' && can(me, 'attendance', 'edit') && !can(me, 'projects') && !can(me, 'payroll') && !hasRight(me, 'attendance.approve');
+
 // Each phase adds its pages here.
 export function App() {
   const { me, signedIn, loading, refresh } = useAuth();
@@ -62,7 +66,7 @@ export function App() {
   return (
     <Routes>
       <Route element={<Shell />}>
-        <Route index element={<HomePage />} />
+        <Route index element={me && isTimekeeper(me) ? <RegisterPage /> : <HomePage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="help" element={<HelpPage />} />
         <Route path="platform/companies" element={<Only roles={['platform_owner']}><CompaniesPage /></Only>} />
@@ -75,6 +79,7 @@ export function App() {
         <Route path="employees/transfers" element={<Allowed module="employees"><TransfersPage /></Allowed>} />
         <Route path="employees/import/:category" element={<Allowed module="employees"><ImportPage /></Allowed>} />
         <Route path="employees/person/:id" element={<Allowed module="employees"><EmployeePage /></Allowed>} />
+        <Route path="attendance/daily" element={<Allowed module="attendance"><RegisterPage /></Allowed>} />
         <Route path="rules" element={<Rules><RulesPage /></Rules>} />
         <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
         <Route path="which-rule" element={<Rules><WhichRulePage /></Rules>} />

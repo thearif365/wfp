@@ -64,6 +64,13 @@ export const openapi = {
       put: { ...secured, summary: 'Change a status; its meaning cannot change, and every meaning keeps a status for labor and for staff', responses: ok('the status') },
       delete: { ...secured, summary: 'Delete a status', responses: ok('id') },
     },
+    '/api/v1/attendance/sites': { get: { ...secured, summary: 'Sites whose daily register the user may open', responses: ok('today, sites') } },
+    '/api/v1/attendance/register': {
+      get: { ...secured, summary: 'One sheet (?siteId=&date=&category=labor|staff): the people at the site on that date, their marks, what the rules allow and what may be done', responses: ok('the sheet') },
+      put: { ...secured, summary: 'Save marks as a draft or submit ({ siteId, date, category, version, submit, entries: [{ employeeId, statusId, hours, overtime, remarks }] }); people left out keep their marks', responses: { 200: { description: 'the sheet' }, 400: { description: 'locked, too late, or a mark the rules do not allow' }, 409: { description: 'someone else has changed the sheet' } } },
+    },
+    '/api/v1/attendance/register/{id}/approve': { post: { ...secured, summary: 'Approve a sheet that waits ({ version }; attendance.approve)', responses: ok('the sheet') } },
+    '/api/v1/attendance/register/{id}/reopen': { post: { ...secured, summary: 'Open a submitted sheet again ({ reason }; attendance.approve)', responses: ok('the sheet') } },
     '/api/v1/holidays': {
       get: { ...secured, summary: 'Public holidays of the company and of the places the user may see', responses: ok('today, projects, sites, rows') },
       post: { ...secured, summary: 'Add holidays ({ holidays: [{ name, nameUr, from, to, scope, scopeId, labor, staff, expected }] }), all or none', responses: { 201: { description: 'ids' }, 400: { description: 'the same place already has a holiday on one of the days' } } },

@@ -29,6 +29,7 @@ Your name at the bottom of the menu opens **My profile and theme**, where you ch
 
 Home shows a board for each of your sites: the project, the place and who runs it. A yellow line says what a site still needs,
 such as a timekeeper. Click a board to open the site. Pages that are not ready yet are under **Still being built**.
+A timekeeper starts on **Daily Attendance** instead.
 
 ## Finding things
 
@@ -190,6 +191,37 @@ Open **Setup → Which Rule Applies?**, or choose **Rules** on a person's page. 
 - **Only what differs from the company** leaves out the rest.
 - A rule that is read once for each pay period shows the day it was read on.
 
+## Daily attendance
+
+**Attendance & Leave**, **Daily Attendance** is the register of one site on one day. Timekeepers see it as soon as they sign in. It works best
+on a phone and can be read in English or **اردو**: press the language at the top.
+
+1. Pick **Labor** or **Staff**, and the day. Today is already chosen. If you have more than one site, pick the site too.
+2. Press **All present**. Then change only those who were not: **Half day**, **Absent**, or **Other** for leave and the rest.
+3. The normal hours are filled in. For overtime press **+** or **−**, or type the hours. The pencil adds a note.
+4. Press **Submit** when everybody is marked. **Save draft** keeps it for later.
+
+Good to know:
+
+- The list shows who worked at that site **on that day**, also after a transfer. One person has one mark a day.
+- On a weekly or public holiday the page says so. Press **All holiday**, then mark who worked as present.
+- If there is no signal, the marks stay on the page. Press the button again when it is back. Do not close the browser before that.
+- Marks you did not save stay while you look at another day, under **Not saved yet**.
+- If someone else changed the same sheet first, press **Load it again**.
+- The page says until when you can submit. After that the sheet is marked **Late**, waits for HR, or only HR can enter it: your company's rules decide.
+- After submitting, the sheet is **Locked** at once, after some hours, or when HR approves it, also by the rules.
+
+**For HR** (the right **Approve attendance**):
+
+- **Open again** gives a submitted sheet back to the timekeeper. Write the reason. The log keeps it.
+- A sheet that waits for you has the button **Approve**.
+- Overtime shows **waits for HR** when the rules want it approved. The page to approve it comes later in this phase.
+- Print, PDF, Excel and Email are at the top on a computer.
+- The daily wage shows only if the rule **Wage shown on the register** allows it and you have the right to see wages.
+
+The rules are under **HR and Payroll Rules**, **Attendance and hours**. A transfer or a last day that would cut off attendance already entered
+is refused: pick another date.
+
 ## Public holidays
 
 Under **Setup**, **Public Holidays** is the calendar of days off. Pick the year at the top.
@@ -213,6 +245,7 @@ A holiday for the whole company needs the right **Change HR rules** at every sit
 - **Meaning** decides about pay, together with the pay rules. "On training" with the meaning *Present* is paid like a day of work.
   The meaning cannot be changed later: switch the status off and add a new one.
 - Each meaning needs one active status for labor and one for staff, so the last one cannot be switched off.
+- A status that is used on a register cannot be deleted. Switch it off instead.
 
 ## Setting up the company
 

@@ -34,7 +34,7 @@ describe('Create menu', () => {
     expect(keys).not.toContain('company');    // platform only
     const clerk: Me = { ...owner, role: 'user', sites: [{ id: 'b', code: 'B', name: 'B', permissions: ['attendance.edit'] }] };
     expect(allowedActions(clerk).map((a) => a.key)).not.toContain('user');
-    expect(createColumns(owner, []).map((c) => c.label)).toEqual(['Workforce', 'Setup']);
+    expect(createColumns(owner, []).map((c) => c.label)).toEqual(['Workforce', 'Attendance & Leave', 'Setup']);
     // A saved choice that no longer applies falls back to everything.
     expect(createColumns(owner, ['company']).flatMap((c) => c.actions.map((a) => a.key))).toEqual(keys);
   });

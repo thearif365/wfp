@@ -251,8 +251,8 @@
   [data-view="modern"] .page .settings-page .form-section-head h3 { font-size: 1.1rem; }
   .settings-page .form-section .form-actions { padding-top: 14px; }
   /* The page has room at its end; the bar stands in it, so nothing shows below the button. */
-  .settings-page > .form-actions.sticky { bottom: -64px; margin-bottom: -64px; }
-  [data-view="modern"] .settings-page > .form-actions.sticky { border-top: 1px solid var(--line); padding-top: 14px; }
+  :is(.settings-page, .register-page) > .form-actions.sticky { bottom: -64px; margin-bottom: -64px; }
+  [data-view="modern"] :is(.settings-page, .register-page) > .form-actions.sticky { border-top: 1px solid var(--line); padding-top: 14px; }
   [data-view="modern"] .theme-card { border-color: var(--line); }
   [data-view="modern"] .theme-card.active { border-color: var(--accent); background: var(--tint); font-weight: 600; }
 
@@ -329,7 +329,7 @@
   .dialog.parts .dialog-body > :is(.toggle, p) { margin-inline-start: 0; }
   .page-header.wide-title > div:first-child { flex-basis: 100%; }
   .settings-page .form-section { grid-template-columns: minmax(0, 1fr); }
-  .settings-page > .form-actions.sticky { bottom: -48px; margin-bottom: -48px; }
+  :is(.settings-page, .register-page) > .form-actions.sticky { bottom: -48px; margin-bottom: -48px; }
   .settings-page .form-section > *, .settings-page .form-section > .form-section-head, .settings-page .form-section:has(> :nth-child(3)) > .form-section-head { grid-column: 1; grid-row: auto; }
   .bar-dates { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bar-dates label { flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }

@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', present: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -123,6 +123,18 @@ Object.assign(SITE, {
   // "moved" was at the hidden site in January: the day says "Another site" and no value.
   'get /rules/person/:id': [{ path: () => `/rules/person/${w.worker}?date=2026-06-01`, status: 404 }, { path: () => `/rules/person/${w.moved}?date=2026-01-15`, status: 200 }, { path: () => `/rules/person/${w.moved}?date=2026-03-02`, status: 200 }],
   'delete /rules/:id': [{ path: () => `/rules/${w.rule}`, status: 404 }, { path: () => `/rules/${w.personRule}`, status: 404 }],
+  'get /attendance/sites': [{ path: () => '/attendance/sites', status: 200 }],
+  // "moved" was at the hidden site in January: my sheet of that day must not say where they were.
+  'get /attendance/register': [
+    { path: () => `/attendance/register?siteId=${w.hidden}&date=2026-06-01&category=labor`, status: 404 },
+    { path: () => `/attendance/register?siteId=${w.mine}&date=2026-01-15&category=labor`, status: 200 }, { path: () => `/attendance/register?siteId=${w.mine}&date=2026-03-02&category=labor`, status: 200 },
+  ],
+  'put /attendance/register': [0, 1].map((i) => ({ // the hidden sheet, and the hidden worker on my own sheet
+    path: () => '/attendance/register', status: i ? 400 : 404,
+    body: () => ({ siteId: i ? w.mine : w.hidden, date: '2026-06-02', category: 'labor', version: 0, entries: [{ employeeId: w.worker, statusId: w.present }] }),
+  })),
+  'post /attendance/register/:id/approve': [{ path: () => `/attendance/register/${w.sheet}/approve`, body: () => ({ version: 1 }), status: 404 }],
+  'post /attendance/register/:id/reopen': [{ path: () => `/attendance/register/${w.sheet}/reopen`, body: () => ({ reason: 'x' }), status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
     path: () => '/holidays', body: () => ({ holidays: [off({ scope, scopeId: scope === 'site' ? w.hidden : scope === 'project' ? w.hiddenProject : null })] }), status: status as number,
@@ -148,6 +160,7 @@ const hiddenNow = async () => ({
   people: await admin.sitePerson.findMany({ where: { siteId: w.hidden } }), rights: await admin.userSite.findMany({ where: { siteId: w.hidden } }),
   worker: await admin.employee.findUnique({ where: { id: w.worker }, include: { pay: true, assignments: true, files: true, transfers: true } }), work: await admin.assignment.count({ where: { siteId: w.hidden } }),
   rules: await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), holidays: await admin.publicHoliday.findMany({ where: { tenantId } }),
+  sheets: await admin.attendanceDay.findMany({ where: { tenantId }, include: { entries: true } }),
   asks: await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
 });
 
@@ -193,6 +206,11 @@ beforeAll(async () => {
   w.ask = (await admin.ruleRequest.create({ data: { ...asked, siteId: w.hidden } })).id;
   w.personAsk = (await admin.ruleRequest.create({ data: { ...asked, employeeId: w.worker } })).id;
   w.holiday = (await admin.publicHoliday.create({ data: { tenantId, name: MARK, siteId: w.hidden, fromDate: new Date('2027-06-01'), toDate: new Date('2027-06-01') } })).id;
+  w.present = (await admin.attendanceStatus.findFirstOrThrow({ where: { tenantId, code: 'P' } })).id;
+  w.sheet = (await admin.attendanceDay.create({ data: {
+    tenantId, siteId: w.hidden, date: new Date('2026-06-01'), category: 'labor', status: 'submitted', submittedBy: MARK, submittedById: ID, submittedAt: new Date(), approval: 'waiting',
+  } })).id;
+  await admin.attendanceEntry.create({ data: { tenantId, dayId: w.sheet, date: new Date('2026-06-01'), employeeId: w.worker, statusId: w.present, hours: 8, remarks: MARK } });
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
     const u = await makeUser(id, PW, 'user', tenantId);
@@ -269,7 +287,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 
