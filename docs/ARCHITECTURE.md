@@ -1,7 +1,7 @@
 # Architecture
 
 How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
-[PHASES.md](PHASES.md). Tables and rules marked P4 to P9 are the design for that phase and do not exist yet. A phase may refine
+[PHASES.md](PHASES.md). Tables and rules marked P5 to P9 are the design for that phase and do not exist yet. A phase may refine
 its part, and then updates this file.
 
 1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·
@@ -162,7 +162,7 @@ one history with two meanings would be easy to misread.
 | `attendance_statuses` | mark, name, Urdu name, meaning (never changes), for labor, staff or both, order, active |
 | `public_holidays` | name, Urdu name, first and last day, project or site (none = the whole company), labor and staff each `rule`, `paid`, `unpaid` or `none` (a working day), expected |
 
-### Attendance and leave (P4 to P6)
+### Attendance (P4) and leave (P6)
 
 | Table | Main fields | Notes |
 |---|---|---|

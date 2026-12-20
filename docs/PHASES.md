@@ -11,7 +11,7 @@ updated, and the owner has tried it and said "commit".
 | 1 (done) | Foundation, projects and sites | Sign in, companies, users, sites; each user sees only their own | |
 | 2 (done) | Employees | Full employee records with dated pay | |
 | 3 (done) | Rules engine | HR sets every policy on screen | |
-| 4 | Attendance | Sites submit, HR corrects | 1, 2, 3 |
+| 4 (done) | Attendance | Sites submit, HR corrects | 1, 2, 3 |
 | 5 | Offline and Urdu | Attendance without internet | |
 | 6 | Leave and medical leave | Requests, balances, approvals | |
 | 7 | Labor payroll | First complete payroll | 6, 7, 9 |

@@ -509,4 +509,18 @@ describe('what is entered holds', () => {
     await withContext(ctx, (tx) => restoreCompany(tx, ctx, tenantId, file), { timeout: 60_000 });
     expect(await all()).toEqual(before);
   });
+
+  it('a backup from before attendance existed comes back without attendance, and nobody has notices switched off', async () => {
+    await person();
+    const ctx = { tenantId, userId: ownerId };
+    const file = JSON.parse(JSON.stringify(await withContext(ctx, (tx) => exportCompany(tx, tenantId, 'manual'))));
+    for (const t of ['attendance_days', 'attendance_entries', 'attendance_corrections']) { delete file.tables[t]; delete file.columns[t]; }
+    for (const u of file.users) delete u.notificationsOff;
+    await admin.attendanceDay.create({ data: { tenantId, siteId: A, date: new Date(day(0)), category: 'labor' } });
+    await admin.user.updateMany({ where: { tenantId, loginId: 't_att_keeper' }, data: { notificationsOff: ['attendance.accepted'] } });
+    await withContext(ctx, (tx) => restoreCompany(tx, ctx, tenantId, file), { timeout: 60_000 });
+    expect(await admin.attendanceDay.count({ where: { tenantId } })).toBe(0);
+    expect((await admin.user.findFirstOrThrow({ where: { tenantId, loginId: 't_att_keeper' } })).notificationsOff).toEqual([]);
+    expect(await admin.employee.count({ where: { tenantId } })).toBe(1);
+  });
 });

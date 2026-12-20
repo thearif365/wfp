@@ -48,11 +48,11 @@ export const MODULES = [
   {
     key: 'attendance', name: 'Attendance', phase: 4, group: 'time', icon: 'CalendarCheck',
     pages: [
-      { path: '/attendance/daily', label: 'Daily Attendance', icon: 'CalendarCheck', need: 'edit', keywords: 'register present absent overtime mark', built: true },
-      { path: '/attendance/history', label: 'Attendance History', icon: 'History', need: 'view', keywords: 'register past days frozen locked month sheet', built: true },
-      { path: '/attendance/pending', label: 'Pending Submissions', icon: 'Clock', need: 'view', keywords: 'missing late not submitted overdue', built: true },
-      { path: '/attendance/corrections', label: 'Corrections', icon: 'ClipboardPen', need: 'view', keywords: 'correct change locked frozen request wrong', built: true },
-      { path: '/attendance/overtime', label: 'Overtime Approval', icon: 'ClockPlus', need: 'view', right: 'attendance.approve', keywords: 'overtime extra hours approve refuse', built: true },
+      { path: '/attendance/daily', label: 'Daily Attendance', icon: 'CalendarCheck', need: 'edit', keywords: 'register present absent overtime mark' },
+      { path: '/attendance/history', label: 'Attendance History', icon: 'History', need: 'view', keywords: 'register past days frozen locked month sheet' },
+      { path: '/attendance/pending', label: 'Pending Submissions', icon: 'Clock', need: 'view', keywords: 'missing late not submitted overdue' },
+      { path: '/attendance/corrections', label: 'Corrections', icon: 'ClipboardPen', need: 'view', keywords: 'correct change locked frozen request wrong' },
+      { path: '/attendance/overtime', label: 'Overtime Approval', icon: 'ClockPlus', need: 'view', right: 'attendance.approve', keywords: 'overtime extra hours approve refuse' },
     ],
   },
   {
@@ -80,7 +80,7 @@ export const MODULES = [
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 3;
+export const BUILT_PHASE: number = 4;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
