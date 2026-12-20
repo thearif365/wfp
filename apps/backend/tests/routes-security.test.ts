@@ -59,8 +59,8 @@ describe('every API route', () => {
   });
 
   it('a user with no permissions cannot change anything', async () => {
-    // Their own profile (theme, favourites, menu, password) and signing out are theirs to change.
-    const own = /^\/api\/v1\/auth\/(logout|me\/)/;
+    // Their own profile (theme, favourites, menu, password), their own notifications and signing out are theirs to change.
+    const own = /^\/api\/v1\/(auth\/(logout|me\/)|notifications\/)/;
     const changed: string[] = [];
     for (const r of all.filter((x) => x.method !== 'get' && !PUBLIC.has(key(x)) && !own.test(x.path))) {
       const res = await send(r, user);

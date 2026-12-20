@@ -29,6 +29,28 @@ export async function loadAccess(tx: Tx, ctx: AuthCtx, opts: { switchedOff?: boo
   return { role: ctx.role as UserRole, enabledModules, sites };
 }
 
+export interface Member { id: string; name: string; role: UserRole; notificationsOff: string[]; access: AccessInfo }
+/**
+ * Every active user of the company with what they may do, worked out as loadAccess does it, in three queries.
+ * For choosing who gets a notification. Only active sites count, as for the user.
+ */
+export async function everyonesAccess(tx: Tx, tenantId: string): Promise<Member[]> {
+  const company = await tx.company.findUnique({ where: { id: tenantId } });
+  if (!company) return [];
+  const enabledModules = withCoreModules(company.enabledModules), allowed = permissionsFor(enabledModules) as string[];
+  const sites = await tx.site.findMany({ where: { tenantId, isActive: true }, orderBy: { code: 'asc' } });
+  const users = await tx.user.findMany({ where: { tenantId, isActive: true, role: { in: ['company_owner', 'user'] } } });
+  const access = await tx.userSite.findMany({ where: { tenantId } });
+  return users.map((u) => {
+    const own = u.role === 'company_owner';
+    const list = sites.flatMap((b) => {
+      const a = own ? null : access.find((x) => x.userId === u.id && x.siteId === b.id);
+      return own || a ? [{ id: b.id, code: b.code, name: b.name, permissions: own ? allowed : a!.permissions.filter((p) => allowed.includes(p)) }] : [];
+    });
+    return { id: u.id, name: u.name, role: u.role as UserRole, notificationsOff: u.notificationsOff, access: { role: u.role as UserRole, enabledModules, sites: list } };
+  });
+}
+
 /** Ids of the sites where the user may do `action` in `module`. */
 export const sitesWith = (a: AccessInfo, module: ModuleKey, action: PermissionAction) =>
   a.sites.filter((b) => can(a, module, action, b.id)).map((b) => b.id);

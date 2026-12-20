@@ -276,6 +276,29 @@ For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Ap
 The rule **Which days need an attendance sheet?** decides what counts as missing. At the start: every day, except when everybody has a holiday.
 If a site does not use the register yet, set **No day** for that site.
 
+## Notifications
+
+The bell at the top right shows how many notifications you have not read. Press it to see the latest; press one to open what it is about. It is
+then marked read. **See all notifications** opens the whole list, where you can mark them read or unread, filter, print and export them.
+
+| Notification | Who gets it |
+|---|---|
+| Attendance sheet overdue | The site's timekeepers, and the people who approve attendance there. Once per day, when the deadline has passed; it is marked read for everybody once the sheet is submitted |
+| Attendance sheet submitted | The people who approve attendance at that site: only sheets that came in late or wait for approval, unless the company chooses otherwise |
+| Late sheet accepted | Whoever submitted the sheet |
+| Day opened again | Whoever submitted it, and the site's timekeepers |
+| Correction asked | The people who approve attendance at that site |
+| Correction decided | Whoever asked for it |
+
+- Nobody is told about what they did themselves, and nobody sees another person's notifications.
+- **Timekeepers** are the people named as timekeeper on the site. If nobody is named, everybody who may enter its attendance and does not approve it.
+- The words follow the language picked on the register, English or Urdu. The Notifications page has the same switch.
+- On **My profile**, under **Notifications**, switch off kinds you do not need. Only kinds your rights can bring are listed.
+- If you lose access to a site, its notifications are hidden from you (they come back if the site does).
+- The Super Administrator decides under **Company profile**, **Business rules**, **Notifications**: which submitted sheets HR hears about,
+  who hears about overdue sheets (timekeepers and HR, only one of them, or nobody), and how many days notifications are kept (90 at the start).
+- Notifications are not in backups: restoring a backup clears them.
+
 ## Public holidays
 
 Under **Setup**, **Public Holidays** is the calendar of days off. Pick the year at the top.

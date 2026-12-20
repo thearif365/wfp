@@ -70,7 +70,9 @@ model Company {
   attendance   AttendanceEntry[]
   holidays     PublicHoliday[]
 
-  corrections AttendanceCorrection[]
+  corrections   AttendanceCorrection[]
+  notifications Notification[]
+  deliveries    NotificationDelivery[]
 
   @@map("companies")
 }
@@ -180,47 +182,50 @@ model SitePerson {
 
 /// Everyone who signs in. Platform owners have no company (tenant_id is null).
 model User {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String?   @map("tenant_id") @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String?   @map("tenant_id") @db.Uuid
   /// The "User ID" typed at sign-in. Lower-case, unique across the whole platform.
-  loginId       String    @unique @map("login_id")
-  name          String
+  loginId          String    @unique @map("login_id")
+  name             String
   /// argon2 hash. Password rules: packages/shared/src/auth.ts and the company's settings.
-  passwordHash  String    @map("password_hash")
+  passwordHash     String    @map("password_hash")
   /// platform_owner | company_owner | user
-  role          String
+  role             String
   /// Key of the chosen theme (themes.key); null = the company's default theme.
-  themeKey      String?   @map("theme_key")
+  themeKey         String?   @map("theme_key")
   /// Screen size the user picked: normal | compact | large (SCREEN_SIZES in packages/shared).
-  screenSize    String    @default("normal") @map("screen_size")
-  isActive      Boolean   @default(true) @map("is_active")
+  screenSize       String    @default("normal") @map("screen_size")
+  isActive         Boolean   @default(true) @map("is_active")
   /// Menu pages the user starred, in order (paths such as /attendance/daily). Shown under Favourites.
-  navFavorites  String[]  @default([]) @map("nav_favorites")
+  navFavorites     String[]  @default([]) @map("nav_favorites")
   /// Actions picked for the Create menu (keys from the web app's CREATE_ACTIONS); empty = all the user may use.
-  createMenu    String[]  @default([]) @map("create_menu")
+  createMenu       String[]  @default([]) @map("create_menu")
   /// Sites added later: give this user the rights they have in all their sites.
-  newSites      Boolean   @default(false) @map("new_sites")
+  newSites         Boolean   @default(false) @map("new_sites")
   /// Raised on logout / password change: older sign-in tokens stop working.
-  tokenVersion  Int       @default(0) @map("token_version")
-  failedLogins  Int       @default(0) @map("failed_logins")
-  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz(3)
-  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
+  tokenVersion     Int       @default(0) @map("token_version")
+  failedLogins     Int       @default(0) @map("failed_logins")
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(3)
   /// Phone code at sign-in (authenticator app). Secrets are encrypted (services/phone-code.ts); never sent to a screen or a backup file.
-  totpSecret    String?   @map("totp_secret")
+  totpSecret       String?   @map("totp_secret")
   /// A secret shown as a QR code but not yet confirmed with a code.
-  totpPending   String?   @map("totp_pending")
+  totpPending      String?   @map("totp_pending")
   /// Set = the phone code is on.
-  totpEnabledAt DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  totpEnabledAt    DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
   /// Time step of the last code used: a code works once.
-  totpLastStep  Int       @default(0) @map("totp_last_step")
+  totpLastStep     Int       @default(0) @map("totp_last_step")
   /// SHA-256 hashes of the unused recovery codes.
-  recoveryCodes String[]  @default([]) @map("recovery_codes")
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  recoveryCodes    String[]  @default([]) @map("recovery_codes")
+  /// Kinds of notifications this person switched off (NOTIFICATION_KINDS in packages/shared).
+  notificationsOff String[]  @default([]) @map("notifications_off")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company    Company?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  siteAccess UserSite[]
-  sitePeople SitePerson[]
+  company       Company?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  siteAccess    UserSite[]
+  sitePeople    SitePerson[]
+  notifications Notification[]
 
   @@unique([tenantId, id])
   @@index([tenantId])
@@ -694,6 +699,58 @@ model AttendanceCorrection {
   @@index([tenantId, siteId, date])
   @@index([tenantId, employeeId, date])
   @@map("attendance_corrections")
+}
+
+/// Something one person should know, shown in the app. The words are made from `data` (packages/shared/src/notifications.ts).
+/// Not kept in backups: a restore empties them, as they point at records the restore replaces.
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// attendance.overdue, correction.asked, ...
+  kind      String
+  /// Site, date, names and the like, copied when it was made.
+  data      Json
+  /// The page it opens, e.g. /attendance/daily?site=...
+  link      String?
+  /// The site it is about: hidden from a person who no longer sees that site. No foreign key, so a site can still be removed.
+  siteId    String?   @map("site_id") @db.Uuid
+  /// Set for something that is sent once only, e.g. "attendance.overdue <site> <date> <category>".
+  key       String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+
+  company    Company                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User                   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@unique([tenantId, userId, key])
+  @@unique([tenantId, id])
+  @@index([tenantId, userId, createdAt])
+  @@index([tenantId, key])
+  @@map("notifications")
+}
+
+/// A notification sent through another channel (WhatsApp, SMS, email). In the app needs none.
+model NotificationDelivery {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  notificationId String    @map("notification_id") @db.Uuid
+  /// The channel's key, e.g. sms
+  channel        String
+  /// waiting | sent | failed
+  status         String    @default("waiting")
+  attempts       Int       @default(0)
+  error          String?
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company      Company      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notification Notification @relation(fields: [tenantId, notificationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, notificationId, channel])
+  @@index([tenantId, status])
+  @@map("notification_deliveries")
 }
 
 /// A public holiday, for the whole company (no project, no site), one project or one site.

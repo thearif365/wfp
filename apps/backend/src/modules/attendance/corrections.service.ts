@@ -7,6 +7,7 @@ import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { context, iso, toDate, type Context } from '../employees/employees.service';
+import { correctionAsked, correctionDecided } from './notices';
 import { approves, checkMark, enters, lockSheet, open, sees, UNDECIDED, type EntryInput, type SheetKey } from './register.service';
 
 /**
@@ -25,6 +26,8 @@ type Values = { hours: unknown; overtime: unknown; remarks: string | null };
 export const shown = (s: AttendanceStatus, v: Values): MarkShown => ({ code: s.code, name: s.name, hours: Number(v.hours), overtime: Number(v.overtime), remarks: v.remarks });
 /** A mark in one line, for the log. */
 const words = (m: MarkShown | null) => (m ? [m.code, m.hours ? `${m.hours} h` : '', m.overtime ? `overtime ${m.overtime} h` : '', m.remarks ?? ''].filter(Boolean).join(', ') : 'not marked');
+/** What a notice about it needs. */
+const noticeOf = (t: Full) => ({ id: t.id, siteId: t.siteId, date: iso(t.date), category: t.category as EmployeeCategory, site: t.site.name, employee: t.employee, requestedById: t.requestedById });
 const oldOf = (t: Full) => (t.oldStatus ? shown(t.oldStatus, { hours: t.oldHours, overtime: t.oldOvertime, remarks: t.oldRemarks }) : null);
 const newOf = (t: Full) => shown(t.newStatus, { hours: t.newHours, overtime: t.newOvertime, remarks: t.newRemarks });
 
@@ -113,6 +116,7 @@ export async function askCorrection(tx: Tx, ctx: AuthCtx, i: NewCorrection): Pro
     action: now ? 'approve' : 'create', entity: 'correction', recordId: t.id, siteId: k.siteId, before: { mark: words(oldOf(t)) },
     after: { ...forLog(t), mark: words(newOf(t)), ...(!now ? {} : needs ? { ownRequest: true } : { approval: 'not needed' }) },
   });
+  if (!now) await correctionAsked(tx, ctx, noticeOf(t));
   return row(t, c, ctx);
 }
 
@@ -158,6 +162,7 @@ export async function decideCorrections(tx: Tx, ctx: AuthCtx, i: { ids: string[]
       action: i.approve ? 'approve' : 'refuse', entity: 'correction', recordId: id, siteId: t.siteId, before: { mark: words(oldOf(t)) },
       after: { ...forLog(t), mark: words(newOf(t)), note: saved.note, ...(own && i.approve ? { ownRequest: true } : {}) },
     });
+    await correctionDecided(tx, ctx, noticeOf(saved), i.approve, saved.note);
     out.push(row(saved, c, ctx));
   }
   return out;

@@ -11,6 +11,7 @@ import { loadRules } from '../../services/rules';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
+import { sheetAccepted, sheetReopened, sheetSubmitted } from './notices';
 
 /**
  * The daily register: one sheet per site, date, and labor or staff.
@@ -223,6 +224,7 @@ export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sh
       action: first ? 'submit' : 'update', entity: 'attendance', recordId: day.id, siteId: k.siteId, ...(first ? {} : { before: { ...forLog(o), marks: marks(o.people, d!.entries) } }),
       after: { ...forLog(o), ...(first ? { late, approval: day.approval, ...(approved ? { ownRequest: true } : {}) } : {}), marks: marks(after.people, after.day!.entries) },
     });
+    if (first) await sheetSubmitted(tx, ctx, k, o.site.name, { late, waiting: day.approval === 'waiting', how: o.c.settings.notifySubmitted });
   }
   return show(tx, after);
 }
@@ -250,6 +252,8 @@ export async function approveSheet(tx: Tx, ctx: AuthCtx, id: string, version: nu
   if (own && !o.ownAllowed) throw forbidden('You submitted this sheet yourself. Someone else must approve it.');
   await tx.attendanceDay.update({ where: { id }, data: { approval: 'approved', approvedBy: ctx.name, approvedById: ctx.userId, approvedAt: o.now, lockedAt: lockTime(o.rules.lock, day.submittedAt!, o.now), version: { increment: 1 } } });
   await audit(tx, ctx, { action: 'approve', entity: 'attendance', recordId: id, siteId: k.siteId, after: { ...forLog(o), submittedBy: day.submittedBy, late: day.late, ...(own ? { ownRequest: true } : {}) } });
+  // Only a late sheet is news for the timekeeper: a sheet that waits because every sheet must be approved is the usual way.
+  if (day.late) await sheetAccepted(tx, ctx, k, o.site.name, day.submittedById);
   return getSheet(tx, ctx, k);
 }
 
@@ -265,6 +269,7 @@ export async function reopenSheet(tx: Tx, ctx: AuthCtx, id: string, reason: stri
   const dropped = await tx.attendanceCorrection.findMany({ where: asked, include: { employee: true } });
   await tx.attendanceCorrection.updateMany({ where: asked, data: { status: 'cancelled', decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: o.now, note: 'The sheet was opened again' } });
   await audit(tx, ctx, { action: 'reopen', entity: 'attendance', recordId: id, siteId: k.siteId, before: { ...forLog(o), submittedBy: day.submittedBy, marks: marks(o.people, day.entries) }, after: { ...forLog(o), reason, ...(dropped.length ? { requestsClosed: dropped.map((x) => `${x.employee.number}, ${x.employee.name}`) } : {}) } });
+  await sheetReopened(tx, ctx, k, o.site.name, day.submittedById, reason, o.c.today);
   return getSheet(tx, ctx, k);
 }
 

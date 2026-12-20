@@ -11,6 +11,10 @@ import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
 import { addDays, DEFAULT_THEMES, holidaySuggestions, MODULE_KEYS, PLATFORM_ASSIGNED_SETTINGS, normalizeLoginId, passwordProblem, rolePermissions, ruleDef, todayIn, type RuleValue } from '@wfp/shared';
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
+import { withContext } from './prisma';
+import { correctionsLink } from '../modules/attendance/notices';
+import { sweepCompany } from '../modules/notifications/notifications.service';
+import { approversAt, members, notify } from '../services/notify';
 import { provisionCompany } from '../services/company-setup';
 import { saveFile } from '../services/files';
 import { nextDocNumber } from '../services/sequence';
@@ -160,6 +164,7 @@ async function demo() {
   await demoHolidays(tenantId, sites);
   await demoAttendance(tenantId, sites);
   await demoCorrections(tenantId, sites);
+  await demoNotifications(tenantId);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -366,6 +371,24 @@ async function demoCorrections(tenantId: string, sites: Record<string, string>) 
       after: { employee: e.employee.number, name: e.employee.name, date: e.date.toISOString().slice(0, 10), mark: 'HD, 4 h', reason, requestedBy: keeper.name },
     } });
   }
+}
+
+/**
+ * The bell: one round of the check the server makes every five minutes (overdue days), and the two demo corrections as notices.
+ * Through the application's own connection, inside the company, as the server does it. Only while there are none.
+ */
+async function demoNotifications(tenantId: string) {
+  if (await db.notification.count({ where: { tenantId } })) return;
+  await withContext({ userId: '00000000-0000-0000-0000-000000000000', tenantId }, async (tx) => {
+    await sweepCompany(tx, tenantId);
+    const all = await members(tx, tenantId);
+    for (const t of await tx.attendanceCorrection.findMany({ include: { site: true, employee: true }, orderBy: { requestedAt: 'asc' } })) {
+      const about = { site: t.site.name, date: t.date.toISOString().slice(0, 10), category: t.category as 'labor' | 'staff', employee: t.employee.name };
+      const n = { id: t.id, siteId: t.siteId, date: about.date, category: about.category, site: about.site, employee: t.employee, requestedById: t.requestedById };
+      if (t.status === 'pending') await notify(tx, tenantId, approversAt(all, t.siteId), { kind: 'correction.asked', siteId: t.siteId, link: correctionsLink(n, 'pending'), data: { ...about, by: t.requestedBy } }, t.requestedById);
+      else await notify(tx, tenantId, all.filter((m) => m.id === t.requestedById), { kind: 'correction.decided', siteId: t.siteId, link: correctionsLink(n, t.status), data: { ...about, by: t.decidedBy ?? '', approved: t.status === 'approved', note: t.note } });
+    }
+  });
 }
 
 /** A one-page PDF that says what it is. */

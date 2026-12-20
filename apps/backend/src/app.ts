@@ -10,6 +10,7 @@ import { corsOrigins, env } from './config/env';
 import { prisma } from './db/prisma';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { attendanceRouter } from './modules/attendance/attendance.routes';
+import { notificationsRouter } from './modules/notifications/notifications.routes';
 import { calendarRouter } from './modules/calendar/calendar.routes';
 import { listsRouter } from './modules/lists/lists.routes';
 import { rulesRouter } from './modules/rules/rules.routes';
@@ -84,6 +85,7 @@ export function createApp() {
   app.use('/api/v1', rulesRouter);
   app.use('/api/v1', calendarRouter);
   app.use('/api/v1', attendanceRouter);
+  app.use('/api/v1', notificationsRouter);
   app.use('/api/v1', settingsRouter);
   app.use('/api/v1', backupsRouter);
   app.use('/api/v1', searchRouter);

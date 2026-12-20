@@ -172,7 +172,8 @@ one history with two meanings would be easy to misread.
 | `leave_types`, `leave_requests` | type, dates, days, status, decided by | |
 | `leave_ledger` | employee, type, date, days in or out, source | The balance is the sum, never stored |
 | `medical_leaves` | employee, dates, notified by, status, certificate file, HR comment | Own process |
-| `notifications` | user, kind, record, read at; `notification_deliveries` per channel | In-app now; other channels add deliveries |
+| `notifications` | user, kind, data (site, date, names, copied), link, site, key, made, read at | One row per person. `key` makes it once only (unique per person). No foreign key to the site. Not in backups; a restore empties them |
+| `notification_deliveries` | notification, channel, status (`waiting`, `sent`, `failed`), tries, error, sent at | Only for channels other than the app; one per notification and channel |
 
 ### Payroll (P7, P8)
 
@@ -385,6 +386,15 @@ stateDiagram-v2
 - **A missing sheet is not stored.** Pending Submissions works it out from the assignments, the calendar and the rules of each date, for at most 93 days.
   Counting starts on the day of the company's first sheet, so the time before the program is not missing; a site that starts later gets the rule
   `attendance.expected` = none. A sheet that was begun, waits for approval, or has somebody without a mark is listed whatever that rule says.
+- **Notifications** (`services/notify.ts`, `modules/attendance/notices.ts`). Made inside the change that causes them, so a refused change makes none.
+  Who gets one is worked out with the same `can()` and `hasRight()` as the API (`everyonesAccess`), so nobody is told about a site they cannot open.
+  Whoever did it, and whoever switched that kind off, are left out. The words are not stored: `notificationText` (shared) makes them from `data` in
+  English or Urdu, the same for every channel. Overdue days come from a check every five minutes in the API (`startNotificationScheduler`, one
+  transaction per company, inside its row-level security), using the same function as Pending Submissions, for the last 7 days; the key
+  `attendance.overdue <site> <date> <category>` makes it once per person, and submitting the sheet marks it read for everybody. The same round removes
+  notifications older than the company's `notifyKeepDays` and sends waiting deliveries.
+- **Other channels** (WhatsApp, SMS, email) are added with `addChannel({ key, wants, send })`: `wants` picks people and kinds, each notification it wants
+  gets a delivery row in the same transaction, and the round sends it, at most 5 tries. Nothing in the attendance code changes for a new channel.
 - The correction steps belong to one person's entry, so
   correcting one worker does not reopen the whole site.
 - People on a sheet are those **assigned to that site on that date**, not those assigned today.

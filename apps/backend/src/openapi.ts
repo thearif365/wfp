@@ -74,6 +74,12 @@ export const openapi = {
     '/api/v1/attendance/days': { get: { ...secured, summary: 'Sheets already entered, newest first (?state=draft|submitted|frozen|late|waiting&siteId=&category=&q=&from=&to=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') } },
     '/api/v1/attendance/month': { get: { ...secured, summary: "A month by person, one value per day (?month=YYYY-MM&siteId=&category=&employeeId=&q=&page=&pageSize=); only days at the reader's sites", responses: ok('month, today, sites, page, pageSize, total, rows') } },
     '/api/v1/attendance/pending': { get: { ...secured, summary: 'Days without a finished sheet, at most 93 days at once (?due=overdue|open|hr&siteId=&category=&q=&from=&to=&page=&pageSize=); without dates: the last 31 days', responses: ok('from, to, counts, page, pageSize, total, rows') } },
+    '/api/v1/notifications': { get: { ...secured, summary: 'My notifications, newest first, with the number unread (?unread=1&page=&pageSize=). Only my own; those about a site I no longer see are hidden', responses: ok('unread, total, page, pageSize, rows') } },
+    '/api/v1/notifications/read': { post: { ...secured, summary: 'Mark my notifications read ({ ids } or { all: true }; read: false marks them unread again). Returns the number unread', responses: ok('unread') } },
+    '/api/v1/notifications/preferences': {
+      get: { ...secured, summary: 'The kinds of notifications I could get, each with on or off', responses: ok('key, name, about, on') },
+      put: { ...secured, summary: 'Switch kinds off ({ off: [kind] }); the others are on', responses: ok('key, name, about, on') },
+    },
     '/api/v1/attendance/corrections': {
       get: { ...secured, summary: 'Corrections of locked sheets, page by page (?status=&siteId=&q=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
       post: { ...secured, summary: "Ask to correct one person's line on a locked sheet ({ siteId, date, category, employeeId, statusId, hours?, overtime?, remarks?, reason }). Counts at once where the rules and rights allow", responses: { 201: { description: 'correction' } } },

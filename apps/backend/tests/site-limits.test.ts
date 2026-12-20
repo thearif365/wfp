@@ -17,7 +17,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -37,6 +37,7 @@ const NO_SITE: Record<string, string> = {
   'post /attendance-statuses': 'the same for every site; needs the right at all of them (calendar.test.ts)', 'put /attendance-statuses/:id': 'as above', 'delete /attendance-statuses/:id': 'as above',
   'get /attendance-statuses': 'the same for every site',
   'get /sites/people-options': 'names of the company\'s users, to choose from',
+  'get /notifications/preferences': 'own account', 'put /notifications/preferences': 'own account',
 };
 interface Probe { path: () => string; body?: () => object | Buffer; status: number }
 const project = () => ({ code: 'P9', name: 'Taken over', statusId: w.status });
@@ -123,6 +124,9 @@ Object.assign(SITE, {
   // "moved" was at the hidden site in January: the day says "Another site" and no value.
   'get /rules/person/:id': [{ path: () => `/rules/person/${w.worker}?date=2026-06-01`, status: 404 }, { path: () => `/rules/person/${w.moved}?date=2026-01-15`, status: 200 }, { path: () => `/rules/person/${w.moved}?date=2026-03-02`, status: 200 }],
   'delete /rules/:id': [{ path: () => `/rules/${w.rule}`, status: 404 }, { path: () => `/rules/${w.personRule}`, status: 404 }],
+  // A notice of the person tested about the hidden site (seeing it went later): not shown, and not marked read.
+  'get /notifications': [{ path: () => '/notifications', status: 200 }, { path: () => '/notifications?unread=1', status: 200 }],
+  'post /notifications/read': [{ path: () => '/notifications/read', body: () => ({ ids: [w.notice] }), status: 200 }, { path: () => '/notifications/read', body: () => ({ all: true }), status: 200 }],
   'get /attendance/sites': [{ path: () => '/attendance/sites', status: 200 }, { path: () => '/attendance/sites?all=1', status: 200 }],
   'get /attendance/days': ['', `?q=${MARK}`, '?state=waiting'].map((q) => ({ path: () => `/attendance/days${q}`, status: 200 })).concat([{ path: () => `/attendance/days?siteId=${w.hidden}`, status: 200 }]),
   // "moved" was at the hidden site in January, at their own in March.
@@ -235,6 +239,7 @@ beforeAll(async () => {
     return u.id;
   };
   oneId = await user('t_lim_one', [[w.mine, every]]);
+  w.notice = (await admin.notification.create({ data: { tenantId, userId: oneId, kind: 'correction.asked', siteId: w.hidden, data: { site: MARK, employee: MARK, by: MARK }, link: `/attendance/corrections?q=${MARK}` } })).id;
   await user('t_lim_both', [[w.mine, every], [w.hidden, rolePermissions('management', MODULE_KEYS)]]);
   await user('t_lim_none', []);
   [one, both, none] = await Promise.all(['one', 'both', 'none'].map((u) => signIn(app, `t_lim_${u}`, PW)));

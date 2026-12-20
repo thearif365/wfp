@@ -1287,3 +1287,41 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
   .report-page .month-grid .cell-sub { font-size: 5.5pt; }
   .month-grid .day.draft { opacity: 1; font-style: italic; }
 }
+
+/* ---------- Notifications: the bell in the top bar, its panel, the page, the switches on the profile ---------- */
+.bell { position: relative; flex-shrink: 0; }
+.bell-button { position: relative; }
+.bell-button.active { background: var(--hover); color: var(--text); }
+.bell-count { position: absolute; top: 2px; right: 1px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--signal); color: color-mix(in srgb, var(--signal) 22%, #000);
+  font: 700 .68rem/17px var(--font-sign, inherit); text-align: center; box-shadow: 0 0 0 2px var(--bg); }
+.bell-panel { width: min(380px, calc(100vw - 24px)); padding: 6px 0 0; }
+.bell-panel .popover-head { align-items: center; padding: 6px 14px 8px; }
+.bell-list { list-style: none; margin: 0; padding: 0; max-height: min(420px, 60vh); overflow-y: auto; }
+.bell-item { display: grid; gap: 2px; width: 100%; padding: 10px 14px 10px 22px; border: 0; background: none; font: inherit; color: var(--text); text-align: start; cursor: pointer; position: relative; }
+.bell-item:hover, .bell-item:focus-visible { background: var(--hover); }
+.bell-item.unread::before { content: ''; position: absolute; inset-inline-start: 9px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); }
+.bell-title { font-weight: 600; font-size: .9rem; }
+.bell-item:not(.unread) .bell-title { font-weight: 500; color: var(--muted); }
+.bell-body { font-size: .85rem; color: var(--muted); line-height: 1.35; }
+.bell-when { font-size: .75rem; color: var(--muted); justify-self: start; }
+[dir="rtl"] .bell-when { justify-self: end; }
+.bell-empty { margin: 0; padding: 18px 14px; color: var(--muted); font-size: .9rem; }
+.bell-all { display: block; padding: 10px 14px; border-top: 1px solid var(--border); text-align: center; font-size: .85rem; color: var(--accent); text-decoration: none; }
+.bell-all:hover { background: var(--hover); }
+.notice-table tr.unread .cell-main { font-weight: 700; }
+.notice-table tr:not(.unread) .cell-main { font-weight: 500; }
+.notice-body { color: var(--muted); font-size: .88rem; margin-top: 2px; max-width: 70ch; }
+.notice-table .row-acts { text-align: end; }
+.notice-table .row-acts .btn + .btn { margin-inline-start: 6px; }
+.notice-prefs { display: grid; gap: 14px; }
+.notice-pref { display: grid; gap: 2px; }
+.notice-pref > .muted { padding-inline-start: 52px; }
+@media (max-width: 720px) {
+  .notice-pref > .muted { padding-inline-start: 0; }
+  .topbar .bell { margin-inline-start: auto; }
+}
+@media print { .bell { display: none; } }
+@media (max-width: 720px) {
+  .phone-cards.notice-table td.row-acts { display: flex; gap: 8px; grid-column: 1 / -1; }
+  .phone-cards.notice-table td.row-acts .btn { flex: 1; margin: 0; }
+}

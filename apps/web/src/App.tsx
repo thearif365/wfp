@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { NotReadyPage } from './pages/NotReadyPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { HelpPage } from './pages/HelpPage';
 import { EmployeePage } from './pages/employees/EmployeePage';
 import { EmployeesPage } from './pages/employees/EmployeesPage';
@@ -72,6 +73,7 @@ export function App() {
       <Route element={<Shell />}>
         <Route index element={me && isTimekeeper(me) ? <RegisterPage /> : <HomePage />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="notifications" element={me?.company && me.role !== 'platform_owner' ? <NotificationsPage /> : <Navigate to="/" replace />} />
         <Route path="help" element={<HelpPage />} />
         <Route path="platform/companies" element={<Only roles={['platform_owner']}><CompaniesPage /></Only>} />
         <Route path="platform/settings" element={<Only roles={['platform_owner']}><PlatformSettingsPage /></Only>} />

@@ -89,6 +89,14 @@ export const SETTINGS: SettingDef[] = [
     help: 'A CNIC that is typed in is always checked, and cannot belong to two people who are working.' },
   { key: 'documentWarnDays', label: 'Warn how many days before a document expires?', type: 'number', scope: 'company', group: 'rules', section: 'Employees', default: 30, min: 0, max: 365,
     help: 'For documents with a "Valid until" date, such as a CNIC. 0 = only when it has expired.' },
+  { key: 'notifySubmitted', label: 'Which submitted attendance sheets should HR hear about?', type: 'select', scope: 'company', group: 'rules', section: 'Notifications', default: 'hr',
+    options: [{ value: 'hr', label: 'Only those that came in late or wait for approval' }, { value: 'all', label: 'Every submitted sheet' }, { value: 'none', label: 'None' }],
+    help: 'Sent to the people who may approve attendance at that site.' },
+  { key: 'notifyOverdue', label: 'Who hears about an attendance sheet that is overdue?', type: 'select', scope: 'company', group: 'rules', section: 'Notifications', default: 'both',
+    options: [{ value: 'both', label: 'The site\'s timekeepers and HR' }, { value: 'keeper', label: 'Only the timekeepers' }, { value: 'hr', label: 'Only HR' }, { value: 'none', label: 'Nobody' }],
+    help: 'Once per day and site, when its deadline has passed. Timekeepers are those named on the site, or else whoever may enter its attendance.' },
+  { key: 'notifyKeepDays', label: 'Keep notifications for how many days?', type: 'number', scope: 'company', group: 'rules', section: 'Notifications', default: 90, min: 7, max: 3650,
+    help: 'Older notifications are removed, read or not.' },
 ];
 
 export const settingDef = (key: string) => SETTINGS.find((s) => s.key === key);

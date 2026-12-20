@@ -23,8 +23,11 @@ export const BACKUP_VERSION = 1;
 export type BackupKind = 'manual' | 'auto' | 'safety';
 export const BACKUP_KINDS: BackupKind[] = ['manual', 'auto', 'safety'];
 
-/** Tables with tenant_id that are not copied: audit_logs is append-only; users are merged, not replaced. */
-const NOT_REPLACED = new Set(['audit_logs', 'users']);
+/**
+ * Tables with tenant_id that are not copied: audit_logs is append-only; users are merged, not replaced. Notifications point at
+ * records a restore replaces: a restore empties them instead.
+ */
+const NOT_REPLACED = new Set(['audit_logs', 'users', 'notifications', 'notification_deliveries']);
 /** Company profile fields restored from the file. Status and modules stay as the platform owner set them. */
 const PROFILE = ['name', 'address', 'phone', 'email'] as const;
 
@@ -151,7 +154,7 @@ export async function exportCompany(tx: Tx, companyId: string, kind: BackupKind)
     out.tables[t.name] = row.rows;
   }
   out.users = (await tx.user.findMany({ where: { tenantId: companyId } })).map((u) => ({
-    id: u.id, loginId: u.loginId, name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey, screenSize: u.screenSize, isActive: u.isActive, newSites: u.newSites,
+    id: u.id, loginId: u.loginId, name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey, screenSize: u.screenSize, isActive: u.isActive, newSites: u.newSites, notificationsOff: u.notificationsOff,
   }));
   return out;
 }
@@ -225,6 +228,7 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
   if (!before) throw notFound('Company');
 
   // 1. Empty the company's tables, children first.
+  await tx.notification.deleteMany({ where: { tenantId: companyId } });
   for (const t of [...tables].reverse()) await tx.$executeRawUnsafe(`DELETE FROM ${q(t.name)} WHERE tenant_id = $1::uuid`, companyId);
 
   // 2. Users: merged by id. The person restoring is left exactly as they are.
@@ -233,11 +237,11 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
   const fileIds = new Set<string>();
   let usersRestored = 0;
   const usersSkipped: string[] = [];
-  for (const u of f.users as { id: string; loginId: string; name: string; passwordHash: string; role: string; themeKey: string | null; screenSize?: string; isActive: boolean; newSites?: boolean }[]) {
+  for (const u of f.users as { id: string; loginId: string; name: string; passwordHash: string; role: string; themeKey: string | null; screenSize?: string; isActive: boolean; newSites?: boolean; notificationsOff?: string[] }[]) {
     fileIds.add(u.id);
     if (u.id === ctx.userId) continue;
     if (!['company_owner', 'user'].includes(u.role)) continue;
-    const data = { name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey ?? null, screenSize: toScreenSize(u.screenSize), isActive: !!u.isActive, newSites: !!u.newSites, failedLogins: 0, lockedUntil: null };
+    const data = { name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey ?? null, screenSize: toScreenSize(u.screenSize), isActive: !!u.isActive, newSites: !!u.newSites, notificationsOff: Array.isArray(u.notificationsOff) ? u.notificationsOff.map(String) : [], failedLogins: 0, lockedUntil: null };
     // Is the User ID now held by someone else (any company)? Checked first: a failed statement would end the transaction.
     const holder = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM auth_find_user(${u.loginId})`;
     const taken = holder.length > 0 && holder[0].id !== u.id;

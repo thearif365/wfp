@@ -109,24 +109,36 @@ export async function listPending(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & Dat
   const to = q.to && q.to < c.today ? q.to : c.today, from = q.from ?? addDays(to, 1 - 31);
   checkDate(from, 'the list'); checkDate(to, 'the list');
   if (daysFrom(from, to) >= MOST_DAYS) throw badRequest('Pick at most three months.');
+  const all = await findPending(tx, { siteIds: sitesOf(c, sees, q.siteId), from, to, today: c.today, timezone: String(c.settings.timezone), category: q.category, q: q.q, phone: (id) => approves(c, id) });
+  const counts = { overdue: 0, open: 0, hr: 0 };
+  for (const r of all) counts[r.due] += 1;
+  // The newest day first; within a day the order of the sites stays.
+  const rows = all.filter((r) => !q.due || q.due === 'all' || r.due === q.due).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const page = q.page ?? 1, pageSize = q.pageSize ?? PAGE_SIZE;
+  return { from, to, counts, page, pageSize, total: rows.length, rows: rows.slice((page - 1) * pageSize, page * pageSize) };
+}
+
+/** Every day from `from` to `to` at these (switched-on) sites that has no finished sheet. Also used without a signed-in person, to send notices. */
+export async function findPending(tx: Tx, o: { siteIds: string[]; from: string; to: string; today: string; timezone: string; category?: EmployeeCategory; q?: string; phone: (siteId: string) => boolean }): Promise<PendingRow[]> {
+  const { from, to, q } = o;
   const begun = await tx.attendanceDay.findFirst({ orderBy: { date: 'asc' }, select: { date: true } });
-  const start = [from, begun ? iso(begun.date) : c.today].sort()[1]!;
+  const start = [from, begun ? iso(begun.date) : o.today].sort()[1]!;
 
   const range = { gte: toDate(start), lte: toDate(to) };
   const sites = await tx.site.findMany({
-    where: { isActive: true, id: { in: sitesOf(c, sees, q.siteId) }, ...(q.q ? { OR: [{ name: has(q.q) }, { project: { name: has(q.q) } }, { people: { some: { role: 'timekeeper', toDate: null, name: has(q.q) } } }] } : {}) },
-    include: { project: true, people: { where: { role: 'timekeeper', OR: [{ toDate: null }, { toDate: { gte: toDate(c.today) } }] } } }, orderBy: { code: 'asc' },
+    where: { isActive: true, id: { in: o.siteIds }, ...(q ? { OR: [{ name: has(q) }, { project: { name: has(q) } }, { people: { some: { role: 'timekeeper', toDate: null, name: has(q) } } }] } : {}) },
+    include: { project: true, people: { where: { role: 'timekeeper', OR: [{ toDate: null }, { toDate: { gte: toDate(o.today) } }] } } }, orderBy: { code: 'asc' },
   });
   const siteId = { in: sites.map((s) => s.id) };
   const stays = await tx.assignment.findMany({ where: { siteId, ...during(range.gte, range.lte) }, include: { employee: { select: { category: true } } } });
   const sheets = new Map((await tx.attendanceDay.findMany({ where: { siteId, date: range }, include: { _count: { select: { entries: true } } } })).map((d) => [`${d.siteId} ${iso(d.date)} ${d.category}`, d]));
-  const rules = await loadRules(tx), holidays = await loadHolidays(tx), now = nowIn(String(c.settings.timezone));
+  const rules = await loadRules(tx), holidays = await loadHolidays(tx), now = nowIn(o.timezone);
 
   const all: PendingRow[] = [];
-  for (const s of sites) for (const category of q.category ? [q.category] : CATEGORIES) {
+  for (const s of sites) for (const category of o.category ? [o.category] : CATEGORIES) {
     const here: RuleWho = { category, siteId: s.id, projectId: s.projectId };
     const team = stays.filter((a) => a.siteId === s.id && a.employee.category === category).map((a) => ({ id: a.employeeId, from: iso(a.fromDate), to: a.toDate && iso(a.toDate) }));
-    const keepers = s.people.map((p) => ({ name: p.name, phone: approves(c, s.id) ? p.phone : null }));
+    const keepers = s.people.map((p) => ({ name: p.name, phone: o.phone(s.id) ? p.phone : null }));
     for (let date = start; date <= to; date = addDays(date, 1)) {
       const id = `${s.id} ${date} ${category}`, d = sheets.get(id);
       const people = team.filter((p) => p.from <= date && (!p.to || p.to >= date));
@@ -147,10 +159,5 @@ export async function listPending(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & Dat
       });
     }
   }
-  const counts = { overdue: 0, open: 0, hr: 0 };
-  for (const r of all) counts[r.due] += 1;
-  // The newest day first; within a day the order of the sites stays.
-  const rows = all.filter((r) => !q.due || q.due === 'all' || r.due === q.due).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const page = q.page ?? 1, pageSize = q.pageSize ?? PAGE_SIZE;
-  return { from, to, counts, page, pageSize, total: rows.length, rows: rows.slice((page - 1) * pageSize, page * pageSize) };
+  return all;
 }

@@ -60,11 +60,11 @@ export function Field({ label, hint, error, span, needed, children }: { label: s
   );
 }
 
-/** On/off switch. `text` sits next to the switch (same height as an input). */
-export function Toggle({ checked, onChange, text, disabled }: { checked: boolean; onChange: (v: boolean) => void; text?: string; disabled?: boolean }) {
+/** On/off switch. `text` sits next to the switch (same height as an input). `label`: its name for screen readers, when no field label names it. */
+export function Toggle({ checked, onChange, text, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; text?: string; disabled?: boolean; label?: string }) {
   return (
     <span className={`toggle${disabled ? ' disabled' : ''}`}>
-      <button type="button" role="switch" aria-checked={checked} disabled={disabled} className={`switch${checked ? ' on' : ''}`}
+      <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className={`switch${checked ? ' on' : ''}`}
         onClick={() => onChange(!checked)}><span /></button>
       {text && <span className="toggle-text" onClick={() => !disabled && onChange(!checked)}>{text}</span>}
     </span>

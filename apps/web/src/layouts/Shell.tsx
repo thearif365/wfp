@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SitePicker } from '@/components/SitePicker';
 import { TodayTag } from '@/components/TodayTag';
+import { NotificationBell } from '@/components/NotificationBell';
 import { CreateMenu } from '@/components/CreateMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { TopNav } from '@/components/TopNav';
@@ -88,6 +89,7 @@ export function Shell() {
         <span className="small">{me.user.loginId}</span>
       </div>
       <button type="button" className="popover-item" onClick={() => navigate('/profile')}><Icon name="UserRound" size={16} />My profile and theme</button>
+      {me.company && me.role !== 'platform_owner' && <button type="button" className="popover-item" onClick={() => navigate('/notifications')}><Icon name="Bell" size={16} />Notifications</button>}
       <button type="button" className="popover-item" onClick={() => navigate('/help')}><Icon name="CircleHelp" size={16} />User manual</button>
       <button type="button" className="popover-item" onClick={logout}><Icon name="LogOut" size={16} />Sign out</button>
     </div>
@@ -172,6 +174,7 @@ export function Shell() {
           <GlobalSearch />
           <TodayTag />
           <SitePicker />
+          <NotificationBell />
         </header>
         <main className="page">
           <Outlet />

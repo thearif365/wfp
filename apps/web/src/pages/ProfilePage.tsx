@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PASSWORD_MAX, passwordMin, ROLE_LABELS, SCREEN_SIZES, toScreenSize, type ScreenSize } from '@wfp/shared';
 import { useState, type FormEvent } from 'react';
+import { NotificationChoices } from '@/components/NotificationChoices';
 import { PhoneCodeSection } from '@/components/PhoneCode';
 import { ErrorText, Field, FormGrid, FormSection, OkText, PageHeader, Segmented } from '@/components/ui';
 import { get, put } from '@/lib/api';
@@ -8,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { applyTheme, rememberTheme, type ThemeRow } from '@/lib/theme';
 import { applySize } from '@/lib/view';
 
-/** My profile: theme and screen size (saved to my account), phone code and password. */
+/** My profile: theme and screen size (saved to my account), notifications, phone code and password. */
 export function ProfilePage() {
   const { me, refresh, replaceToken } = useAuth();
   const themes = useQuery({ queryKey: ['themes'], queryFn: () => get<ThemeRow[]>('/api/v1/themes') });
@@ -67,6 +68,8 @@ export function ProfilePage() {
         </FormGrid>
         <ErrorText error={resize.error} />
       </FormSection>
+
+      <NotificationChoices />
 
       <PhoneCodeSection />
 
