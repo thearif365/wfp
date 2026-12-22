@@ -11,6 +11,7 @@ import { toDecide, useRules } from '@/lib/rules';
 import { buildNav, navIn, splitByReady } from '@/lib/nav';
 import { Speaks, useLanguage } from '@/lib/language';
 import { HOME_WORDS, type HomeWords } from '@/lib/words';
+import { HrDashboard } from './home/HrDashboard';
 
 interface Project { id: string; name: string }
 interface Person { id: string; role: SitePersonRole; name: string; toDate: string | null; needsRights: boolean }
@@ -25,7 +26,7 @@ export function siteNeeds(s: Pick<BoardSite, 'kind' | 'people'>): string | null 
 
 /**
  * Home: a signboard for every site the person works with (who runs it, what it still needs), then the pages they can open.
- * Pages of later phases are folded away. The HR and management dashboards come in Phase 9.
+ * Pages of later phases are folded away. HR sees its dashboard (pages/home/HrDashboard.tsx) in place of the site boards.
  */
 export function HomePage() {
   const { me } = useAuth();
@@ -33,6 +34,8 @@ export function HomePage() {
   if (!me) return null;
   const { ready, later } = splitByReady(navIn(lang, buildNav(me)).groups);
   const maySee = me.role !== 'platform_owner' && can(me, 'projects');
+  // HR (Reports "View" and approves attendance) gets the dashboard in place of the site boards; it has a row per site.
+  const hr = me.role !== 'platform_owner' && can(me, 'reports') && hasRight(me, 'attendance.approve');
 
   return (
     <Speaks lang={me.role === 'platform_owner' ? 'en' : lang} className="home">
@@ -44,7 +47,8 @@ export function HomePage() {
       {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers w={w} />}
       {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules w={w} />}
       {me.role !== 'platform_owner' && hasRight(me, 'attendance.approve') && <MissingSheets w={w} />}
-      {maySee && <SiteBoards />}
+      {hr && <Speaks lang="en"><HrDashboard /></Speaks>}
+      {maySee && <SiteBoards onlyNeeds={hr} />}
       {me.role === 'user' && !maySee && me.sites.length > 0 && (
         <section>
           <h2>{me.sites.length === 1 ? w.yourSite : w.yourSites}</h2>
@@ -97,18 +101,20 @@ function WaitingRules({ w }: { w: HomeWords }) {
 
 const rank = (x: { s: BoardSite; needs: string | null }) => (x.needs ? 0 : x.s.kind === 'site' ? 1 : 2);
 
-function SiteBoards() {
+/** The site boards; with onlyNeeds (HR, who has the dashboard) only the sites that still need setting up, nothing when none do. */
+function SiteBoards({ onlyNeeds = false }: { onlyNeeds?: boolean }) {
   const projects = useQuery({ queryKey: ['projects'], queryFn: () => get<Project[]>('/api/v1/projects') });
   const sites = useQuery({ queryKey: ['sites', ''], queryFn: () => get<BoardSite[]>('/api/v1/sites?q=') });
   if (projects.error || sites.error) return <ErrorText error={projects.error ?? sites.error} />;
-  if (!projects.data || !sites.data) return <p className="muted">Loading…</p>;
+  if (!projects.data || !sites.data) return onlyNeeds ? null : <p className="muted">Loading…</p>;
   // Sites that need something come first, the Head Office last.
-  const list = sites.data.filter((s) => s.isActive).map((s) => ({ s, needs: siteNeeds(s) })).sort((a, b) => rank(a) - rank(b));
+  const list = sites.data.filter((s) => s.isActive).map((s) => ({ s, needs: siteNeeds(s) })).filter((x) => !onlyNeeds || x.needs).sort((a, b) => rank(a) - rank(b));
+  if (onlyNeeds && !list.length) return null;
   const waiting = list.filter((x) => x.needs).length;
   return (
     <section>
       <div className="home-row">
-        <h2>Sites</h2>
+        <h2>{onlyNeeds ? 'Sites to set up' : 'Sites'}</h2>
         {waiting > 0 && <span className="signal-note"><Icon name="CircleAlert" size={16} />{waiting === 1 ? '1 site needs' : `${waiting} sites need`} attention</span>}
       </div>
       <div className="boards">

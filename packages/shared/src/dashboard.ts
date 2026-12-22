@@ -1,0 +1,38 @@
+import type { PendingState } from './attendance';
+
+/**
+ * The HR dashboard on Home (Phase 9, docs/REQUIREMENTS.md section 14): one day at the sites the reader may see in Reports.
+ * Today's cost is an ESTIMATE (see cost.ts); payroll figures come only from payroll runs, never from estimates.
+ */
+export interface DashboardSheet {
+  /** done = submitted; none = nobody to mark or not expected that day; else what is missing (see PendingRow). */
+  state: 'done' | 'none' | PendingState;
+  overdue: boolean;
+}
+export interface DashboardSite {
+  id: string; code: string; name: string; kind: 'head_office' | 'site';
+  project: { id: string; name: string } | null;
+  timekeepers: string[];
+  manpower: { labor: number; staff: number };
+  present: { labor: number; staff: number };
+  absent: number; leave: number;
+  sheets: { labor: DashboardSheet; staff: DashboardSheet };
+  /** Estimated cost of the day. */
+  cost: number;
+  /** What waits: corrections, overtime and medical leave to decide, and days of the last week whose sheet is overdue. */
+  issues: { corrections: number; overtime: number; medical: number; overdue: number };
+}
+/** A payroll of one pay period, summed over the runs the reader may see (reversed runs left out). */
+export interface DashboardPayroll { from: string; to: string; runs: number; done: number; people: number; net: number }
+export interface HrDashboard {
+  date: string;
+  counts: {
+    projects: number; sites: number; labor: number; staff: number; present: number; absent: number; leave: number;
+    sheetsDue: number; sheetsOverdue: number; corrections: number; overtime: number; medical: number; payrollWaiting: number;
+  };
+  /** The estimate for the day, and for the month up to it. */
+  cost: { labor: number; staff: number; overtime: number; total: number; monthOvertime: number; monthTotal: number };
+  /** Null without Payroll "View" at any site. */
+  payroll: { labor: DashboardPayroll | null; staff: DashboardPayroll | null; payable: number; paidThisMonth: number } | null;
+  sites: DashboardSite[];
+}

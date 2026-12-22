@@ -59,7 +59,7 @@ describe('projects and sites in a browser', () => {
 
   it('the home page shows a board for each site, and what it needs', async () => {
     await boss.goto(app.url);
-    const board = boss.getByRole('link', { name: /Canal Road Site/ });
+    const board = boss.locator('a.board', { hasText: 'Canal Road Site' });
     await board.getByText('Timekeeper needs rights').waitFor();
     await app.shot(boss, '9-home');
     await board.click();

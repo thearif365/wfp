@@ -40,6 +40,21 @@ Home shows a board for each of your sites: the project, the place and who runs i
 such as a timekeeper. Click a board to open the site. Pages that are not ready yet are under **Still being built**.
 A timekeeper starts on **Daily Attendance** instead.
 
+**HR sees its dashboard on Home** (anyone who may see Reports and approve attendance). The boards then show only the sites that
+still need setting up, under **Sites to set up**, and none once nothing is missing.
+
+- **Today at your sites**: projects, sites, labor and staff, how many are present, absent and on leave, and how many attendance
+  sheets are not sent yet (and how many of those are late). Pick another **Day** to look back; a later day cannot be picked.
+- **What waits**: corrections, overtime to approve, medical leave reports and payrolls waiting for approval. Click a line to open the list.
+- **Cost of the day**: labor, staff and overtime for the day, and the month so far. It is an **estimate** from the attendance entered,
+  worked out as in **Daily cost** below; it is not payroll.
+- **Payroll**: the last labor pay period and the last salary month, how much they pay and whether they are finalized; what is finalized
+  but not yet paid; and what was paid this month. These come from payroll only.
+- **Sites**: a row for each site you may see, with its project, timekeeper, people, labor and staff present, absent, whether each
+  attendance sheet is sent, the estimated cost and what waits there. Click a row to open that site's attendance of the day.
+
+You see only the sites you are allowed to see. Timekeepers keep the simple Home.
+
 ## Finding things
 
 Press **Ctrl K**, or use the box at the top, and type a name or a page. The star next to a menu item puts it under

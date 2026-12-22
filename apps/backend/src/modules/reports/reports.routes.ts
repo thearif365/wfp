@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
 import { dailyCost } from './cost.service';
+import { hrDashboard } from './dashboard.service';
 
 /** Reports (Phase 9). Each one checks Reports "View" per site inside its service. */
 export const reportsRouter = Router();
@@ -14,4 +15,9 @@ const given = (q: object) => Object.fromEntries(Object.entries(q).filter(([, v])
 reportsRouter.get('/reports/daily-cost', h(async (req, res) => {
   const q = z.object({ from: day, to: day, siteId: uuid.optional(), projectId: uuid.optional() }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => dailyCost(tx, req.ctx!, q)) });
+}));
+
+reportsRouter.get('/reports/dashboard', h(async (req, res) => {
+  const q = z.object({ date: day.optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => hrDashboard(tx, req.ctx!, q)) });
 }));

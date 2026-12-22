@@ -603,6 +603,14 @@ stateDiagram-v2
   *cost.days* = payroll (what payroll would pay: present, paid leave, paid holidays, paid medical) or present (days at work only);
   *cost.overtime* = approved, or waiting (overtime waiting for approval counts as approved; refused never). At most 92 days at a time;
   Reports "View" per site. Totals for payable and paid come only from finalized runs.
+- **HR dashboard on Home** (P9, `GET /reports/dashboard?date=`, `modules/reports/dashboard.service.ts`, `pages/home/HrDashboard.tsx`):
+  one day at the active sites the reader may see in Reports, never a later day. Manpower comes from assignments on that day, present and
+  absent from the entries, sheets from the same check as Pending Submissions (`findPending`, last 7 days for "late"), and what waits
+  (corrections, overtime, medical leave, payrolls waiting for approval) grouped by site. The cost calls `dailyCost` for the day and the
+  month so far, so it is the same estimate as the Daily Cost report. Payroll figures come only from runs: the previous labor period and the
+  previous salary month (`periodOf(...).previous`), finalized but unpaid (`paidOn` empty), and paid this month, each summed over the items
+  at sites the reader may see in Payroll; without Payroll "View" the part is left out. Shown to people with Reports "View" and
+  *attendance.approve*; the site boards below it then show only sites that still need setting up. The Management dashboard and the timekeeper's Home are separate.
 
 ## 9. Rights
 

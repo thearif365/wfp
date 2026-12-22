@@ -608,7 +608,7 @@ a.tp-tile:hover, .tp-hero:hover { box-shadow: var(--shadow); }
 .dayend-table td, .dayend-table th, .dayend-lines td { padding: 7px 12px; }
 .dayend-lines { margin-top: 4px; max-width: 100%; }
 .dayend-lines td { border-bottom: 1px solid var(--border); }
-.dayend-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+.dayend-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; align-items: start; }
 @media print {
   .dayend { gap: 14px; max-width: none; }
   .dayend-section { break-inside: avoid; }
@@ -1060,6 +1060,19 @@ fieldset:disabled .code-input button { display: none; }
 .person-tabs { margin: 14px 0 18px; }
 .alert.moving { align-items: center; justify-content: flex-start; flex-wrap: nowrap; margin: 0 0 14px; }
 .home .home-note { display: flex; align-items: center; justify-content: flex-start; margin: 0 0 20px; color: var(--text); font-weight: 600; }
+/* Home for HR (Phase 9): figures, what waits, cost and payroll side by side, then a row per site */
+.hr-board { display: flex; flex-direction: column; gap: 16px; }
+.hr-board > .month-sums { margin: 0; }
+.board-date { display: inline-flex; align-items: center; gap: 8px; }
+.board-date input { width: auto; }
+.board-waiting { display: flex; flex-direction: column; gap: 8px; }
+.home .board-waiting .home-note, .home .hr-board > .home-note { margin: 0 !important; }
+.board-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.board-panels .panel > .month-sums { padding: 14px 16px 0; margin: 0; }
+.board-panels .panel > p { padding: 10px 16px 14px; margin: 0; }
+.board-panels .panel > h2 { gap: 8px; }
+.sheet-states { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.month-sums dd.note { font-family: inherit; font-size: .8rem; font-weight: 400; color: var(--muted); }
 
 /* Adding people from Excel */
 .import-page .form-section { max-width: none; }
