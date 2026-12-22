@@ -38,6 +38,11 @@ beforeAll(async () => {
       assignments: { create: [{ siteId: canal, fromDate: new Date('2026-01-01') }] }, pay: { create: [{ fromDate: new Date('2026-01-01'), amount: 1500, setBy: 'Test' }] },
     } })).id;
   }
+  const clerk = await admin.listItem.findFirst({ where: { tenantId, kind: 'designation' }, orderBy: { code: 'asc' } });
+  await admin.employee.create({ data: {
+    tenantId, number: 'S-0001', category: 'staff', name: 'Zahid Iqbal', designationId: clerk!.id, joiningDate: new Date('2026-01-01'),
+    assignments: { create: [{ siteId: canal, fromDate: new Date('2026-01-01') }] }, pay: { create: [{ fromDate: new Date('2026-01-01'), amount: 60000, setBy: 'Test' }] },
+  } });
   for (const [id, role] of [['keeper', 'timekeeper'], ['hr', 'hr-manager']] as const) {
     const u = await makeUser(`t_e2of_${id}`, PW, 'user', tenantId);
     await admin.userSite.create({ data: { tenantId, userId: u.id, siteId: canal, permissions: rolePermissions(role, MODULE_KEYS) } });
@@ -110,5 +115,38 @@ describe('attendance without internet', () => {
     await hr.goto(`${app.url}/attendance/corrections`);
     await hr.getByText(/from a phone without internet/).waitFor();
     await app.shot(hr, 'of5-hr-correction');
+  });
+
+  it('signing out with marks not sent: asked first; they wait, and go after the same person signs in again', async () => {
+    await offline(keeper, true);
+    await keeper.goto(`${app.url}/attendance/daily?site=${canal}&date=${today}&category=staff`);
+    await keeper.getByText(/No internet\. This is the attendance the phone kept at/).waitFor();
+    await line(keeper, 'Zahid Iqbal').getByRole('button', { name: 'Present' }).click();
+    await keeper.getByRole('button', { name: 'Save draft' }).click();
+    await keeper.getByText('Saved on this phone. It is sent when there is a signal.').waitFor();
+    await keeper.getByRole('button', { name: 'Open menu' }).click();
+    await keeper.getByRole('button', { name: /t_e2of_keeper/ }).click();
+    await keeper.getByRole('button', { name: 'Sign out' }).click();
+    const ask = keeper.getByRole('alertdialog').or(keeper.getByRole('dialog'));
+    await ask.getByText(/1 sheet is not sent yet\. If you sign out now, the marks stay on this phone/).waitFor();
+    await app.shot(keeper, 'of6-phone-sign-out');
+    await ask.getByRole('button', { name: 'Sign out' }).click();
+    await keeper.getByLabel('User ID').waitFor();
+    await keeper.getByText('Marks not sent yet wait on this phone for Test t_e2of_keeper. Sign in as them, where there is a signal, to send them.').waitFor();
+    await app.shot(keeper, 'of7-phone-sign-in-waits');
+    // Nothing of the person is left on the phone but the marks.
+    const kept = await keeper.evaluate(() => new Promise<string[]>((resolve) => {
+      const r = indexedDB.open('wfp-offline', 1);
+      r.onsuccess = () => { const k = r.result.transaction('kv').objectStore('kv').getAllKeys(); k.onsuccess = () => resolve((k.result as string[]).map((x) => x.split(':')[0]!)); };
+    }));
+    expect([...new Set(kept)]).toEqual(['out']);
+
+    app.problems.length = 0;
+    await offline(keeper, false);
+    await keeper.getByPlaceholder(/User ID/).fill('t_e2of_keeper');
+    await keeper.getByPlaceholder(/Password/).fill(PW);
+    await keeper.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect.poll(() => admin.attendanceEntry.count({ where: { tenantId, employee: { name: 'Zahid Iqbal' } } }), { timeout: 15_000 }).toBe(1);
+    expect(await keeper.getByText(/wait on this phone/).count()).toBe(0);
   });
 });

@@ -110,6 +110,8 @@ export function useUnsaved(user: string) {
 
 export type Language = 'en' | 'ur';
 const LANGUAGE = 'wfp.register.language';
+/** The language last picked on this device, outside a page (sign-in, sign-out). */
+export const deviceLanguage = (): Language => { try { return localStorage.getItem(LANGUAGE) === 'ur' ? 'ur' : 'en'; } catch { return 'en'; } };
 /** The language of the register on this device. */
 export function useLanguage(): [Language, (l: Language) => void] {
   const [lang, setLang] = useState<Language>(() => { try { return localStorage.getItem(LANGUAGE) === 'ur' ? 'ur' : 'en'; } catch { return 'en'; } });
@@ -147,6 +149,10 @@ const en = {
   droppedWhy: { notHere: 'not at this site on that day', wrong: 'the mark is not allowed', clash: 'someone else had changed it', locked: 'the sheet was locked', waits: 'a correction for this person already waits for HR' },
   notSubmittedNote: (n: number) => `Not submitted: ${people(n)} not marked yet. Mark them, then submit again.`, lateNote: 'It arrived after the time to submit, so it is marked late.',
   problemNote: (what: string) => `Could not be entered: ${what}.`, ok: 'OK',
+  signInFirst: 'Your sign-in has ended. Sign in again when there is a signal. Marks you already made still wait on this phone.',
+  othersWait: (names: string) => `Marks of ${names} also wait on this phone. Only they can send them, after they sign in.`,
+  signOutAsk: (n: number) => `${n === 1 ? '1 sheet is' : `${n} sheets are`} not sent yet. If you sign out now, the marks stay on this phone and are sent after you sign in again. Sign out?`,
+  signOutYes: 'Sign out', stay: 'Stay signed in', loginWaits: (names: string) => `Marks not sent yet wait on this phone for ${names}. Sign in as them, where there is a signal, to send them.`,
   problem: {
     notNumber: () => 'Enter a number, like 8 or 1.5.', noHalf: () => 'A half day is not allowed here.', notAtWork: () => 'No hours for someone who was not at work.', noHours: () => 'Enter the hours worked.',
     tooManyHours: (l: EntryLimits) => `A full day is ${l.standard} hours. Enter the rest as overtime.`, noOvertime: () => 'Overtime is not paid here.', tooMuchOvertime: (l: EntryLimits) => `At most ${l.overtime} hours of overtime.`, longDay: () => 'A day has only 24 hours.',
@@ -183,6 +189,10 @@ const ur: Words = {
   droppedWhy: { notHere: 'اس دن اس سائٹ پر نہیں تھا', wrong: 'یہ حاضری نہیں لگ سکتی', clash: 'کسی اور نے اسے بدل دیا تھا', locked: 'حاضری بند ہو چکی تھی', waits: 'اس فرد کی ایک درستگی پہلے ہی ایچ آر کے پاس ہے' },
   notSubmittedNote: (n) => `جمع نہیں ہوئی: ${n} افراد کی حاضری باقی ہے۔ ان کی حاضری لگا کر دوبارہ جمع کرائیں۔`, lateNote: 'یہ وقت گزرنے کے بعد پہنچی، اس لیے اس پر "دیر سے" لکھا گیا۔',
   problemNote: (what) => `درج نہیں ہو سکی: ${what}۔`, ok: 'ٹھیک ہے',
+  signInFirst: 'آپ کا لاگ اِن ختم ہو گیا ہے۔ سگنل آنے پر دوبارہ لاگ اِن کریں۔ جو حاضری آپ لگا چکے ہیں وہ فون میں محفوظ ہے۔',
+  othersWait: (names) => `${names} کی لگائی ہوئی حاضری بھی اس فون میں بھیجنا باقی ہے۔ صرف وہی لاگ اِن کر کے اسے بھیج سکتے ہیں۔`,
+  signOutAsk: (n) => `${n} حاضری شیٹ ابھی نہیں بھیجی گئی۔ اگر آپ ابھی لاگ آؤٹ کریں تو یہ فون میں رہے گی اور دوبارہ لاگ اِن کرنے پر بھیج دی جائے گی۔ لاگ آؤٹ کریں؟`,
+  signOutYes: 'لاگ آؤٹ کریں', stay: 'لاگ اِن رہیں', loginWaits: (names) => `اس فون میں ${names} کی حاضری بھیجنا باقی ہے۔ سگنل والی جگہ پر انہی کے نام سے لاگ اِن کریں تاکہ یہ بھیج دی جائے۔`,
   problem: {
     notNumber: () => 'نمبر لکھیں، جیسے 8 یا 1.5', noHalf: () => 'یہاں آدھا دن نہیں لگ سکتا۔', notAtWork: () => 'جو کام پر نہیں تھا اس کے گھنٹے نہیں ہوتے۔', noHours: () => 'کام کے گھنٹے لکھیں۔',
     tooManyHours: (l) => `پورا دن ${l.standard} گھنٹے کا ہے۔ باقی اوور ٹائم میں لکھیں۔`, noOvertime: () => 'یہاں اوور ٹائم نہیں ملتا۔', tooMuchOvertime: (l) => `اوور ٹائم زیادہ سے زیادہ ${l.overtime} گھنٹے۔`, longDay: () => 'دن میں صرف 24 گھنٹے ہیں۔',

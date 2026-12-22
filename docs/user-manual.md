@@ -248,9 +248,13 @@ What you see afterwards:
 Good to know:
 
 - The phone keeps the names, numbers and jobs of the people at your sites, nothing else. Wages are not kept.
-- **Sign out** removes all of it from the phone, except marks that are not sent yet. Those are sent after you sign in again, and only you can send them.
+- **Sign out** removes all of it from the phone, except marks that are not sent yet. With a signal they are sent first. If some are still
+  waiting, the phone asks before signing out; they are sent after you sign in again, and only you can send them.
+- The sign-in page says when marks of someone wait on the phone, with their name. The register says so too when another person is signed in.
 - Marks are sent once, however often the phone tries. Everything is checked again when it arrives: your rights, the site, who worked there, the rules.
 - Your sign-in lasts 12 hours. If it ends while you have no signal, you can go on entering; the marks are sent after you sign in again.
+  If the company chose **sign in again first**, the register says so and asks you to sign in where there is a signal.
+- If the program signs you out by itself, the phone forgets your days as with **Sign out**; marks that wait stay.
 - The phone must reach the program over **https** (as it will once it is on the internet). On the office network without https, the marks still
   wait on an open page, but the program does not open without a signal.
 

@@ -74,7 +74,7 @@ export const noConnection = (e: unknown) => !(e instanceof ApiError) || e.status
 
 export interface WaitingLine { statusId: string | null; hours?: number; overtime?: number; remarks?: string | null; /** What it was before these marks. */ was: LineValues | null }
 export interface Waiting {
-  id: string; user: string; siteId: string; siteName: string; date: string; category: EmployeeCategory;
+  id: string; user: string; /** Their name, to say whose marks wait. */ userName?: string; siteId: string; siteName: string; date: string; category: EmployeeCategory;
   madeAt: string; submit: boolean; entries: Record<string, WaitingLine>; names: Record<string, string>;
   /** waiting: not sent yet; sending: on its way; sent: the server answered; problem: refused, see `problem`. */
   state: 'waiting' | 'sending' | 'sent' | 'problem'; tries: number;
@@ -116,6 +116,23 @@ export function useOutbox(user: string | undefined) {
 export const outboxOf = (user: string) => items.filter((w) => w.user === user);
 /** Somebody's marks wait on this phone (also people other than the one signed in). */
 export const othersWaiting = (user: string) => items.some((w) => w.user !== user && (w.state === 'waiting' || w.state === 'sending'));
+/** The people whose marks wait on this phone, each once. */
+export function waitingPeople(except?: string) {
+  const seen = new Map<string, string>();
+  for (const w of items) if (w.user !== except && (w.state === 'waiting' || w.state === 'sending')) seen.set(w.user, w.userName || seen.get(w.user) || '');
+  return [...seen].map(([user, name]) => ({ user, name }));
+}
+/** How many sheets of this person are not sent yet. */
+export const unsentCount = (user: string) => items.filter((w) => w.user === user && (w.state === 'waiting' || w.state === 'sending')).length;
+/**
+ * May the person go on entering on the kept copy? Not when the company says to sign in again first (offlineSignIn = no) and the sign-in
+ * has ended. With a connection the server decides anyway.
+ */
+export function mayEnterOffline(pack: Pick<OfflinePack, 'afterSignIn'> | undefined, token: string | null, now = Date.now()) {
+  if (!pack || pack.afterSignIn) return true;
+  const t = tokenInfo(token);
+  return !!t && t.ends > now;
+}
 
 // ---- The kept sheets ----
 
@@ -166,7 +183,7 @@ export function withWaiting(user: string, s: Sheet): { sheet: Sheet; waiting: Se
  * Keeps marks on the phone, to be sent later. `sheet` is the server's or the kept sheet, without marks of the phone on it.
  * Lines already waiting keep what they were before; a sheet already sent once gets a new item.
  */
-export async function keepMarks(user: string, sheet: Sheet, entries: PhoneSend['entries'] extends (infer E)[] ? Omit<E, 'was'>[] : never, submit: boolean) {
+export async function keepMarks(user: string, sheet: Sheet, entries: PhoneSend['entries'] extends (infer E)[] ? Omit<E, 'was'>[] : never, submit: boolean, userName = '') {
   await ready();
   const k = { siteId: sheet.site.id, date: sheet.date, category: sheet.category };
   const earlier = waitingFor(user, k).sort((a, b) => a.madeAt.localeCompare(b.madeAt));
@@ -184,6 +201,7 @@ export async function keepMarks(user: string, sheet: Sheet, entries: PhoneSend['
     w.names[e.employeeId] = sheet.people.find((p) => p.id === e.employeeId)?.name ?? '';
   }
   w.submit ||= submit;
+  if (userName) w.userName = userName;
   w.madeAt = new Date().toISOString();
   await save(w);
   return w;

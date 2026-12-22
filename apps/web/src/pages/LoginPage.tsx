@@ -6,6 +6,8 @@ import { CodeBox } from '@/components/PhoneCode';
 import { ErrorText, Field } from '@/components/ui';
 import { useBrand } from '@/lib/brand';
 import { useAuth } from '@/lib/auth';
+import { ready, waitingPeople } from '@/lib/offline';
+import { deviceLanguage, WORDS } from '@/lib/register';
 import { applyRememberedTheme } from '@/lib/theme';
 
 /**
@@ -22,6 +24,10 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   useEffect(applyRememberedTheme, []);
+  // Marks made without internet that wait for somebody to sign in and send them.
+  const [waits, setWaits] = useState<string[]>([]);
+  useEffect(() => { void ready().then(() => setWaits(waitingPeople().map((p) => p.name || 'someone'))); }, []);
+  const lang = deviceLanguage();
 
   const go = (s: typeof step) => { setStep(s); setCode(''); setError(null); };
   const submit = async (e: FormEvent) => {
@@ -51,6 +57,7 @@ export function LoginPage() {
             <Field label={step === 'phone' ? 'Code from your phone' : 'Recovery code'}><CodeBox key={step} autoFocus recovery={step === 'recovery'} value={code} onChange={setCode} /></Field>
           </>
         )}
+        {waits.length > 0 && <p className="alert warn login-waits" role="status" dir={lang === 'ur' ? 'rtl' : undefined} lang={lang}>{WORDS[lang].loginWaits(waits.join(', '))}</p>}
         <ErrorText error={error} />
         <button className="btn primary block" disabled={busy || !loginId || !password || (step !== 'password' && !code.trim())}>{busy ? 'Signing in…' : 'Sign in'}</button>
         {step !== 'password' && (

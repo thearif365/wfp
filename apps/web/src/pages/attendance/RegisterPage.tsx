@@ -5,12 +5,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ErrorText, Field, FormDialog, PageHeader, Segmented, TableState } from '@/components/ui';
-import { ApiError, get, post, put } from '@/lib/api';
+import { ApiError, get, getToken, post, put } from '@/lib/api';
 import { PENDING, type PendingPage } from '@/lib/attendance';
 import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
-import { keepMarks, noConnection, refreshKept, sendWaiting, useOutbox, waitingFor, withWaiting } from '@/lib/offline';
+import { keepMarks, mayEnterOffline, noConnection, packOf, refreshKept, sendWaiting, useOutbox, waitingFor, withWaiting } from '@/lib/offline';
 import {
   changed, keepUnsaved, lineProblem, marksOf, readUnsaved, REGISTER, sheetKey, toSend, totals, useLanguage, useRegisterSites, useSheet, useUnsaved, withStatus, WORDS,
   type Language, type Mark, type Marks, type ShownSheet, type Words,
@@ -69,7 +69,8 @@ export function RegisterPage() {
       <PhoneNotes user={user} w={w} kept={s ? s.kept : sites.data?.kept} />
       {site?.mayEnter && !sites.data?.kept && <StillToSend siteId={siteId} date={date} category={category} w={w} onPick={(d, c) => go({ date: d, category: c })} />}
       {(sites.error || sheet.error) ? <Failed error={sites.error ?? sheet.error} w={w} notKept /> : !s ? <p className="table-note loading">{w.loading}</p>
-        : <Register key={`${s.site.id}${s.date}${s.category}`} sheet={s} user={user} w={w} lang={lang} />}
+        : s.kept && !mayEnterOffline(packOf(user), getToken()) ? <p className="alert warn" role="alert">{w.signInFirst}</p>
+        : <Register key={`${s.site.id}${s.date}${s.category}`} sheet={s} user={user} userName={me!.user.name} w={w} lang={lang} />}
     </div>
   );
 }
@@ -102,7 +103,7 @@ function States({ s, w, here }: { s: Sheet; w: Words; here?: boolean }) {
 /** The first status of a meaning stands for it on the big buttons; every other one is under "Other". */
 const MAIN: StatusMeaning[] = ['present', 'half', 'absent'];
 
-function Register({ sheet: server, user, w, lang }: { sheet: ShownSheet; user: string; w: Words; lang: Language }) {
+function Register({ sheet: server, user, userName, w, lang }: { sheet: ShownSheet; user: string; userName: string; w: Words; lang: Language }) {
   const fmt = useFormat();
   const qc = useQueryClient();
   useOutbox(user); // shown again when marks wait or are sent
@@ -137,7 +138,7 @@ function Register({ sheet: server, user, w, lang }: { sheet: ShownSheet; user: s
   const took = (s: Sheet) => { qc.setQueryData(sheetKey(here.siteId, here.date, here.category), s); void refreshKept(user, s); for (const k of ['pending', 'days', 'month']) void qc.invalidateQueries({ queryKey: ['attendance', k] }); forget(); setOnly('all'); };
 
   const onPhone = async (submit: boolean) => {
-    await keepMarks(user, server, toSend(edited, marks), submit);
+    await keepMarks(user, server, toSend(edited, marks), submit, userName);
     if (navigator.onLine && !server.kept) void sendWaiting(user);
     return null;
   };

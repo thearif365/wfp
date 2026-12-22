@@ -404,7 +404,11 @@ stateDiagram-v2
     without a connection. It never keeps API answers. Browsers allow a service worker only over https (or on the same computer).
   - The app keeps, in IndexedDB and per person, `GET /attendance/offline`: the sheets of the open days (company setting `offlineDays`) at the sites
     where the person may enter attendance, without wages; and their own details, so it opens signed in. It is refreshed every 15 minutes and
-    whenever the server sends a sheet. Sign-out removes all of it except marks that wait.
+    whenever the server sends a sheet. Sign-out removes all of it except marks that wait, and so does a 401 from the server (the person was
+    signed out elsewhere). Before signing out the app tries to send; if marks still wait it asks first. Waiting items carry the person's name,
+    so the sign-in page can say whose marks wait; only that person can send them, since the server checks the sender.
+  - `offlineSignIn`: with "yes" an ended sign-in does not stop entering on the kept copy; with "no" the register asks to sign in first. The pack
+    carries the rule (`afterSignIn`) so the phone knows it without a connection.
   - Marks made without a connection, or while marks of that sheet still wait, go into an outbox: one item per sheet with its own id (made on the
     phone with `getRandomValues`; `randomUUID` needs https). Each line carries what the phone had for it (`was`). An item that was sent once is
     never changed; later marks make a new item whose `was` is what the earlier one wanted, so the phone never clashes with itself.

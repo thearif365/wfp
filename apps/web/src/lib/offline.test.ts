@@ -1,6 +1,6 @@
 import type { OfflinePack, PhoneSend, SendResult, Sheet, SheetPerson } from '@wfp/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetPerson, keepMarks, keepMe, keepPack, keptMe, keptSheet, newId, outboxOf, refreshKept, reloadForTests, sendWaiting, tokenInfo, waitingFor, withWaiting } from './offline';
+import { forgetPerson, keepMarks, keepMe, keepPack, keptMe, keptSheet, mayEnterOffline, newId, outboxOf, refreshKept, reloadForTests, sendWaiting, tokenInfo, unsentCount, waitingFor, waitingPeople, withWaiting } from './offline';
 
 const U = 'user-1';
 const person = (id: string, entry: SheetPerson['entry'] = null): SheetPerson => ({ id, number: id, name: `Name ${id}`, designation: 'Mason', day: { kind: 'work' }, limits: { standard: 8, half: true, overtime: 4 }, entry });
@@ -104,6 +104,30 @@ describe('the kept sheets and the person', () => {
     expect(keptSheet(U, 'S', '2026-12-22', 'labor')).toBeUndefined();
     expect(await keptMe(U)).toBeUndefined();
     expect(outboxOf(U)).toHaveLength(1);
+  });
+
+  it('says whose marks wait, and how many sheets, by person', async () => {
+    await keepMarks(U, sheet([person('a')]), [{ employeeId: 'a', statusId: 'P', hours: 8, overtime: 0, remarks: null }], false, 'Ali Raza');
+    await keepMarks(U, sheet([person('a')], { date: '2026-12-21' }), [{ employeeId: 'a', statusId: 'P', hours: 8, overtime: 0, remarks: null }], false, 'Ali Raza');
+    await keepMarks('user-2', sheet([person('a')]), [{ employeeId: 'a', statusId: 'A', hours: 0, overtime: 0, remarks: null }], false, 'Bilal Khan');
+    expect(unsentCount(U)).toBe(2);
+    expect(waitingPeople()).toEqual([{ user: U, name: 'Ali Raza' }, { user: 'user-2', name: 'Bilal Khan' }]);
+    expect(waitingPeople(U)).toEqual([{ user: 'user-2', name: 'Bilal Khan' }]);
+    for (const w of outboxOf('user-2')) Object.assign(w, { state: 'sent' });
+    expect(waitingPeople(U)).toEqual([]);
+    for (const w of outboxOf(U)) Object.assign(w, { state: 'sent' });
+    expect(unsentCount(U)).toBe(0);
+  });
+
+  it('entering without a signal after the sign-in ended follows the company rule', () => {
+    const now = 1_800_000_000_000;
+    const token = (exp: number) => `x.${btoa(JSON.stringify({ sub: U, exp })).replace(/=+$/, '')}.y`;
+    const ended = token(now / 1000 - 60), valid = token(now / 1000 + 3600);
+    expect(mayEnterOffline({ afterSignIn: true }, ended, now)).toBe(true);
+    expect(mayEnterOffline({ afterSignIn: false }, valid, now)).toBe(true);
+    expect(mayEnterOffline({ afterSignIn: false }, ended, now)).toBe(false);
+    expect(mayEnterOffline({ afterSignIn: false }, null, now)).toBe(false);
+    expect(mayEnterOffline(undefined, null, now)).toBe(true);
   });
 
   it('reads the person and the end of a sign-in token', () => {

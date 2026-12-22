@@ -1,7 +1,7 @@
 import type { SheetClosed } from '@wfp/shared';
 import { useState } from 'react';
 import { useFormat } from '@/lib/format';
-import { markSeen, sendWaiting, useOutbox, type Waiting } from '@/lib/offline';
+import { markSeen, sendWaiting, useOutbox, waitingPeople, type Waiting } from '@/lib/offline';
 import type { Words } from '@/lib/register';
 
 /**
@@ -16,12 +16,14 @@ export function PhoneNotes({ user, w, kept }: { user: string; w: Words; kept?: s
   const answers = list.filter((x) => !x.seen && (x.state === 'problem' || x.state === 'sent'));
   const what = (x: Waiting) => `${x.siteName}, ${fmt.date(x.date)}, ${w[x.category]}`;
   const send = async () => { setBusy(true); try { await sendWaiting(user); } finally { setBusy(false); } };
-  if (!kept && !waiting.length && !answers.length) return null;
+  const others = waitingPeople(user).map((p) => p.name).filter(Boolean);
+  if (!kept && !waiting.length && !answers.length && !others.length) return null;
   return (
     <div className="phone-notes no-print">
       {kept && <p className="alert warn" role="status">{w.keptCopy(fmt.dateTime(kept))}</p>}
       {waiting.length > 0 && <div className="alert warn phone-waiting"><span>{w.waitingSheets(waiting.length)}</span>
         <button type="button" className="btn small" disabled={busy || !!kept} onClick={() => void send()}>{busy ? w.sendingNow : w.sendNow}</button></div>}
+      {others.length > 0 && <p className="alert warn" role="status">{w.othersWait(others.join(', '))}</p>}
       {answers.map((x) => <Answer key={x.id} x={x} what={what(x)} w={w} />)}
     </div>
   );

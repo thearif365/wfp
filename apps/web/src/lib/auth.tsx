@@ -2,7 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@wfp/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { PHONE_CODE_EVENT, SIGNED_OUT_EVENT, api, get, getToken, post, setToken } from './api';
-import { forgetPerson, keepMe, keptMe, noConnection, tokenInfo } from './offline';
+import { askConfirm } from './confirm';
+import { forgetPerson, keepMe, keptMe, noConnection, ready, sendWaiting, tokenInfo, unsentCount } from './offline';
+import { deviceLanguage, WORDS } from './register';
 import { applyTheme, rememberTheme } from './theme';
 import { applySize, applyView } from './view';
 import type { ThemeTokens } from '@wfp/shared';
@@ -51,12 +53,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (meQuery.data) applyView(String(meQuery.data.settings?.viewStyle ?? 'modern')); }, [meQuery.data?.settings?.viewStyle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const onOut = () => { setTok(null); qc.clear(); };
+    // Signed out by the server (the sign-in ended, or was ended): the phone keeps only the marks that wait, as at sign-out.
+    const onOut = () => { const who = tokenInfo(token); if (who) void forgetPerson(who.user); setTok(null); qc.clear(); };
     const onPhoneCode = () => void qc.invalidateQueries({ queryKey: ['me'] });
     window.addEventListener(SIGNED_OUT_EVENT, onOut);
     window.addEventListener(PHONE_CODE_EVENT, onPhoneCode);
     return () => { window.removeEventListener(SIGNED_OUT_EVENT, onOut); window.removeEventListener(PHONE_CODE_EVENT, onPhoneCode); };
-  }, [qc]);
+  }, [qc, token]);
 
   const login = useCallback(async (loginId: string, password: string, code?: string) => {
     const r = await post<{ token?: string; phoneCode?: boolean }>('/api/v1/auth/login', { loginId, password, code });
@@ -67,6 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     const who = tokenInfo(getToken());
+    // Marks that wait on the phone: send them first; whatever is left stays, if the person agrees.
+    if (who) {
+      await ready();
+      if (unsentCount(who.user) && navigator.onLine) await sendWaiting(who.user).catch(() => 0);
+      const left = unsentCount(who.user), lang = deviceLanguage(), w = WORDS[lang];
+      const text = <span dir={lang === 'ur' ? 'rtl' : undefined} lang={lang} style={{ display: 'block' }}>{w.signOutAsk(left)}</span>;
+      if (left && !(await askConfirm({ text, ok: w.signOutYes, cancel: w.stay }))) return;
+    }
     try { await api('/api/v1/auth/logout', { method: 'POST' }); } catch { /* already signed out */ }
     if (who) await forgetPerson(who.user);
     setToken(null); setTok(null); qc.clear();
