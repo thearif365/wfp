@@ -48,6 +48,11 @@ describe('days', () => {
     expect(line(out, 'leave')).toEqual([expect.objectContaining({ quantity: 1, amount: 1500 })]);
   });
 
+
+  it('paid leave above the allowance of its month pays nothing, and says so', () => {
+    const out = run([day(1, { entry: entry('paid_leave') }), day(2, { entry: entry('paid_leave', { leaveOver: true }) })]);
+    expect([line(out, 'leave').map((l) => l.quantity), out.days[1]!.note]).toEqual([[1], 'Paid leave above the allowance: not paid.']);
+  });
   it('medical leave pays only days the medical leave says are paid, the part of medical.pay', () => {
     const out = run([day(1, { entry: entry('medical', { medicalPaid: true }) }, { medicalPart: 0.5 }), day(2, { entry: entry('medical') })]);
     expect(line(out, 'medical')).toEqual([expect.objectContaining({ quantity: 0.5, amount: 750 })]);

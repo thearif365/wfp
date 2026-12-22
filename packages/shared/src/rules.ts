@@ -143,6 +143,10 @@ export const RULES: RuleDef[] = [
     fields: [{ key: 'weekly', label: 'Weekly holidays', type: 'yesno' }, { key: 'public', label: 'Public holidays', type: 'yesno' }],
     start: { weekly: true, public: true }, say: (v) => (v.weekly === v.public ? (v.weekly ? 'Yes' : 'No') : `Weekly: ${v.weekly ? 'yes' : 'no'}, public: ${v.public ? 'yes' : 'no'}`) },
   pickOne('staff.partMonth', 'Staff pay', 'How is part of a month worked out, for someone who joins or leaves?', [['calendar', 'Salary × days employed ÷ days in the month'], ['divisor', 'Days employed × the salary of one day']], 'calendar', { timing: 'period', category: 'staff', scopes: ALL }),
+  pickOne('staff.noSheet', 'Staff pay', 'A working day has nothing entered for a staff member: what does the payroll do?', [['wait', 'It waits until the day is entered'], ['present', 'It counts the day as present']], 'wait',
+    { category: 'staff', scopes: ALL, help: 'For Head Office staff whose attendance is not entered every day, pick "counts the day as present": only absences and leave are deducted.' }),
+  pickOne('staff.betweenAbsences', 'Staff pay', 'Is a holiday between two days of absence also deducted?', [['no', 'No, the holiday stays paid'], ['yes', 'Yes, it is deducted too']], 'no',
+    { category: 'staff', scopes: ALL, help: 'Absent on the working day before and the working day after a weekly or public holiday.' }),
 
   // ---- Leave ----
   { key: 'leave.monthly', section: 'Leave', question: 'How many days of paid leave a month?', timing: 'period', scopes: ALL,
@@ -184,7 +188,7 @@ export const RULES: RuleDef[] = [
     fields: [{ key: 'percent', label: 'At most', type: 'number', min: 0, max: 100, unit: '% of net pay' }], start: { percent: 50 }, say: (v) => `At most ${n(v.percent)}% of net pay` },
   pickOne('payroll.drafts', 'Payroll', 'A day is still a draft (not submitted): what does the payroll do?',
     [['wait', 'It waits until the day is submitted'], ['count', 'It counts the day as entered'], ['leave', 'It leaves the day out; it is paid later as an adjustment']], 'wait',
-    { help: 'A day with nothing entered always holds the payroll up.' }),
+    { help: 'A day with nothing entered holds a labor payroll up. For staff, see Staff pay.' }),
   pickOne('payroll.steps', 'Payroll','Which steps does a payroll go through?', [['review', 'HR reviews it, then it is approved'], ['approve', 'It is approved at once']], 'review', { timing: 'period', scopes: COMPANY }),
 
   // ---- Site transfers and rule changes ----

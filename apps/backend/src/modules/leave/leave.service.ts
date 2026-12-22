@@ -90,7 +90,7 @@ async function factsOf(tx: Tx, ids: string[], upTo: string): Promise<Map<string,
  * Someone's months, from the month the balance starts to `upTo`. It starts at the last opening balance HR set, else when there is
  * something to count (the first day of paid leave or adjustment), but never before the joining month.
  */
-function monthsOf(c: View, e: Person, f: Facts, upTo: string, less: Map<string, number> = new Map()): LeaveMonthIn[] {
+function monthsOf(c: Pick<View, 'rules'>, e: Person, f: Facts, upTo: string, less: Map<string, number> = new Map()): LeaveMonthIn[] {
   const opening = f.adjustments.filter((a) => a.kind === 'opening' && monthOf(iso(a.month)) <= upTo).at(-1);
   const seen = [...f.used.keys(), ...f.adjustments.map((a) => monthOf(iso(a.month))), upTo].sort();
   const joined = monthOf(iso(e.joiningDate));
@@ -111,6 +111,30 @@ function monthsOf(c: View, e: Person, f: Facts, upTo: string, less: Map<string, 
   return out;
 }
 
+
+/**
+ * For payroll: the days of paid leave on the register, from..to, that are above the balance of their month when leave.extra does not
+ * take them from next month. They are the last days of paid leave of that month. Keys are "employeeId date".
+ */
+export async function leaveAbove(tx: Tx, ids: string[], from: string, to: string, rules: DatedRule[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!ids.length) return out;
+  const people = await tx.employee.findMany({ where: { id: { in: ids } }, include: WITH_SITES }) as Person[];
+  const facts = await factsOf(tx, ids, monthOf(to));
+  const marks = await tx.attendanceEntry.findMany({
+    where: { employeeId: { in: ids }, date: { gte: toDate(`${monthOf(from)}-01`), lte: toDate(monthEnd(monthOf(to))) }, status: { meaning: 'paid_leave' } },
+    select: { employeeId: true, date: true }, orderBy: { date: 'asc' },
+  });
+  for (const e of people) {
+    for (let m = monthOf(from); m <= monthOf(to); m = nextMonth(m)) {
+      const months = monthsOf({ rules }, e, facts.get(e.id)!, m), last = leaveMonths(months).at(-1), here = months.at(-1);
+      if (!last || last.month !== m || last.left >= 0 || here?.extra === 'next') continue;
+      const dates = marks.filter((x) => x.employeeId === e.id && monthOf(iso(x.date)) === m).map((x) => iso(x.date));
+      for (const d of dates.slice(Math.max(0, dates.length - Math.ceil(-last.left - 1e-9)))) out.add(`${e.id} ${d}`);
+    }
+  }
+  return out;
+}
 // ---- Which days a leave has, and which of them are paid ----
 
 interface Planned {

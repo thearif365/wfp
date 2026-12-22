@@ -1,4 +1,4 @@
-import { can, formatDate, formatMoney, RUN_WORDS } from '@wfp/shared';
+import { can, formatDate, formatMoney, payrollLink, RUN_WORDS } from '@wfp/shared';
 import { loadAccess } from '../../services/access';
 import type { SearchProvider } from '../../services/search';
 import { getSettings } from '../../services/settings';
@@ -29,12 +29,13 @@ export const payrollSearch: SearchProvider[] = [{
     if (!q.text || !can(await loadAccess(tx, ctx, { switchedOff: true }), 'payroll')) return [];
     const s = await getSettings(tx, ctx.tenantId!);
     const format = String(s.dateFormat ?? 'DD/MM/YYYY');
-    const { rows } = await listRuns(tx, ctx, { category: 'labor', q: q.text, status: 'all', pageSize: limit });
+    const rows = [...(await listRuns(tx, ctx, { category: 'labor', q: q.text, status: 'all', pageSize: limit })).rows, ...(await listRuns(tx, ctx, { category: 'staff', q: q.text, status: 'all', pageSize: limit })).rows]
+      .sort((a, b) => (a.from < b.from ? 1 : -1)).slice(0, limit);
     return rows.map((r) => ({
-      type: 'payroll', typeLabel: 'Labor payroll', icon: 'Wallet', id: r.id, date: r.from,
+      type: 'payroll', typeLabel: r.category === 'staff' ? 'Staff payroll' : 'Labor payroll', icon: r.category === 'staff' ? 'Banknote' : 'Wallet', id: r.id, date: r.from,
       title: `Payroll ${r.number}: ${r.scope === 'company' ? 'whole company' : r.place?.name ?? ''}`,
       subtitle: [`${formatDate(r.from, format)} to ${formatDate(r.to, format)}`, `${r.people} people`, `net ${formatMoney(r.net)}`, RUN_WORDS[r.status].text].join(' · '),
-      link: `/payroll/labor/${r.id}`,
+      link: payrollLink(r.category, r.id),
     }));
   },
 }];

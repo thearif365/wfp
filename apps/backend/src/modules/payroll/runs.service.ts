@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import {
-  addDays, advanceDue, atWork, BLOCKING, can, dayKind, daysFrom, hasRight, laborPay, payPeriod, presentAround, readingDay, ruleDef, ruleFor,
-  type DatedRule, type DayRules, type EmployeeCategory, type Holiday, type LaborPayIn, type LaborPayOut, type MedicalDate, type OvertimeStatus, type PayDayIn,
+  addDays, advanceDue, atWork, BASIC_CODES, BLOCKING, can, dayKind, daysFrom, hasRight, laborPay, payPeriod, presentAround, readingDay, ruleDef, ruleFor, staffPay,
+  type DatedRule, type DayRules, type EmployeeCategory, type Holiday, type LaborPayIn, type LaborPayOut, type MedicalDate, type OvertimeStatus, type PayDayIn, type StaffDayIn, type StaffDayRules, type StaffPayIn,
   type PayrollDayRow, type PayrollItemDetail, type PayrollItemRow, type PayrollRunDetail, type PayrollRunPage, type PayrollRunRow,
   type RuleValue, type RuleWho, type RunProblem, type RunStep, type RunScope, type RunStatus, type StatusMeaning, type Stay,
 } from '@wfp/shared';
@@ -17,6 +17,7 @@ import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
 import { itemKind } from './pay-items.service';
 import { entryFor, followUpCorrections } from './follow-up';
+import { leaveAbove } from '../leave/leave.service';
 
 /**
  * Payroll runs (Phase 7, labor). A run is for one pay period (labor.schedule) and a site, a project or the whole company. It holds
@@ -97,7 +98,6 @@ export interface NewRun { category: EmployeeCategory; date: string; scope: RunSc
 export async function createRun(tx: Tx, ctx: AuthCtx, i: NewRun): Promise<PayrollRunDetail> {
   const c = await context(tx, ctx);
   assertCan(c.access, 'payroll', 'edit');
-  if (i.category !== 'labor') throw badRequest('Staff payroll comes with the next part of the program.');
   checkDate(i.date, 'the pay period');
   const siteId = i.scope === 'site' ? i.siteId ?? null : null, projectId = i.scope === 'project' ? i.projectId ?? null : null;
   if (i.scope === 'site' && !siteId) throw badRequest('Pick the site.');
@@ -109,14 +109,14 @@ export async function createRun(tx: Tx, ctx: AuthCtx, i: NewRun): Promise<Payrol
   if (i.scope === 'site' && !mayAt(c, sites, 'view')) throw notFound('Site');
   if (!mayAt(c, sites, 'edit')) throw forbidden(i.scope === 'company' ? 'A payroll for the whole company needs the right to make payroll at every site.' : i.scope === 'project' ? 'A payroll for a project needs the right to make payroll at every site of the project.' : 'You may not make payroll here.');
 
-  const rules = await loadRules(tx, ['labor.schedule']);
-  const { from, to } = payPeriod(ruleFor(rules, 'labor.schedule', { category: 'labor' }, i.date).value, i.date);
+  const rules = await loadRules(tx, [`${i.category}.schedule`]);
+  const { from, to } = payPeriod(ruleFor(rules, `${i.category}.schedule`, { category: i.category }, i.date).value, i.date);
   if (from > c.today) throw badRequest('This pay period has not started yet.');
   const same = await tx.payrollRun.findFirst({ where: { category: i.category, periodFrom: toDate(from), scope: i.scope, siteId, projectId, status: { not: 'reversed' } } });
   if (same) throw inUse(`There is already payroll ${same.number} for this ${i.scope === 'company' ? 'company' : i.scope} and period. Open it, or calculate it again.`);
 
   const place = site ? undefined : project ? { id: project.id, code: project.code } : { id: ctx.tenantId!, code: 'ALL' };
-  const number = await nextDocNumber(tx, ctx.tenantId!, 'LP', siteId, from, place);
+  const number = await nextDocNumber(tx, ctx.tenantId!, i.category === 'staff' ? 'SP' : 'LP', siteId, from, place);
   const now = new Date(), who = ctx.name;
   const run = await tx.payrollRun.create({ data: {
     tenantId: ctx.tenantId!, number, category: i.category, periodFrom: toDate(from), periodTo: toDate(to), scope: i.scope, siteId, projectId,
@@ -196,7 +196,7 @@ type ItemWithLines = Prisma.PayrollItemGetPayload<{ include: { lines: { select: 
 export const itemRow = (x: ItemWithLines): PayrollItemRow => ({
   id: x.id, employee: { id: x.employeeId, number: x.employeeNumber, name: x.employeeName }, designation: x.designation, site: x.siteName,
   daysPaid: Number(x.daysPaid), overtimeHours: Number(x.overtimeHours),
-  basic: sumCode(x.lines, ['days', 'holidays', 'leave', 'medical', 'holidayWork']), overtime: sumCode(x.lines, ['overtime']), allowances: sumCode(x.lines, ['allowance', 'adjustment']),
+  basic: sumCode(x.lines, BASIC_CODES), overtime: sumCode(x.lines, ['overtime']), allowances: sumCode(x.lines, ['allowance', 'adjustment']),
   gross: Number(x.gross), deductions: Number(x.deductions), advances: Number(x.advances), rounding: Number(x.rounding), net: Number(x.net), short: Number(x.short),
   problems: (x.problems as unknown as RunProblem[]).length, paidOn: x.paidOn && iso(x.paidOn), paidBy: x.paidBy, slipNumber: x.slipNumber,
 });
@@ -226,7 +226,7 @@ export async function getItem(tx: Tx, ctx: AuthCtx, runId: string, itemId: strin
   return {
     id: x.id, employee: { id: x.employeeId, number: x.employeeNumber, name: x.employeeName }, designation: x.designation, site: x.siteName,
     daysPaid: Number(x.daysPaid), overtimeHours: Number(x.overtimeHours),
-    basic: earning(['days', 'holidays', 'leave', 'medical', 'holidayWork']), overtime: earning(['overtime']), allowances: earning(['allowance', 'adjustment']),
+    basic: earning(BASIC_CODES), overtime: earning(['overtime']), allowances: earning(['allowance', 'adjustment']),
     gross: Number(x.gross), deductions: Number(x.deductions), advances: Number(x.advances), rounding: Number(x.rounding), net: Number(x.net), short: Number(x.short),
     problems: (x.problems as unknown as RunProblem[]).length, itemProblems: x.problems as unknown as RunProblem[], paidOn: x.paidOn && iso(x.paidOn), paidBy: x.paidBy, slipNumber: x.slipNumber,
     run: { id: run.id, number: run.number, from: iso(run.periodFrom), to: iso(run.periodTo) },
@@ -255,7 +255,8 @@ function reader(rules: DatedRule[]) {
   return { read, used };
 }
 
-function dayRules(read: (k: string, w: RuleWho, d: string) => RuleValue, who: RuleWho, date: string): DayRules {
+type Read = (k: string, w: RuleWho, d: string) => RuleValue;
+function commonRules(read: Read, who: RuleWho, date: string): Omit<DayRules, 'holidayWork'> {
   const half = read('attendance.halfDay', who, date), medical = read('medical.pay', who, date);
   return {
     standardHours: Number(read('hours.standard', who, date).hours),
@@ -265,14 +266,23 @@ function dayRules(read: (k: string, w: RuleWho, d: string) => RuleValue, who: Ru
     multiplier: read('overtime.multiplier', who, date),
     overtimeApproval: read('overtime.approval', who, date).yes === true,
     overtimeRounding: read('overtime.rounding', who, date),
-    holidayWork: read('labor.holidayWork', who, date),
     drafts: String(read('payroll.drafts', who, date).how),
     medicalPart: medical.how === 'part' ? Number(medical.part) / 100 : 1,
   };
 }
+const dayRules = (read: Read, who: RuleWho, date: string): DayRules => ({ ...commonRules(read, who, date), holidayWork: read('labor.holidayWork', who, date) });
+function staffRules(read: Read, who: RuleWho, date: string): StaffDayRules {
+  const holidays = read('staff.holidays', who, date);
+  return {
+    ...commonRules(read, who, date), weeklyPaid: holidays.weekly !== false, publicPaid: holidays.public !== false,
+    noSheet: String(read('staff.noSheet', who, date).how), betweenAbsences: read('staff.betweenAbsences', who, date).how === 'yes',
+  };
+}
 
-/** One person as the run pays them: who, where on their last day, and exactly what laborPay is given. */
-export interface Gathered { employee: { id: string; number: string; name: string; designation: string }; siteId: string; siteName: string; input: LaborPayIn }
+/** One person as the run pays them: who, where on their last day, and exactly what laborPay or staffPay is given. */
+export interface Gathered { employee: { id: string; number: string; name: string; designation: string }; siteId: string; siteName: string; input: LaborPayIn | StaffPayIn }
+/** The sums of one person: labor by the day, staff by the month. */
+export const sumsOf = (category: string, input: LaborPayIn | StaffPayIn): LaborPayOut => (category === 'staff' ? staffPay(input as StaffPayIn) : laborPay(input as LaborPayIn));
 
 /**
  * Today's facts for a run, read without writing anything: the people it pays, and for each the days with their rules, wage and
@@ -324,6 +334,8 @@ export async function gather(tx: Tx, runId: string) {
   const advances = await tx.advance.findMany({ where: { employeeId: { in: ids }, status: 'active', givenOn: { lte: run.periodTo }, startsOn: { lte: run.periodTo } }, include: { recoveries: true }, orderBy: [{ givenOn: 'asc' }, { number: 'asc' }] });
 
   const length = daysFrom(from, to) + 1;
+  const above = await leaveAbove(tx, ids, from, to, rules);
+  const staff = category === 'staff';
   const out: Gathered[] = paid.map((e) => {
     const list = stays(e), joined = iso(e.joiningDate), left = e.leavingDate && iso(e.leavingDate), home = payOf(e)!;
     const person = { category, employeeId: e.id, stays: list };
@@ -331,22 +343,30 @@ export async function gather(tx: Tx, runId: string) {
     const wageOn = (d: string) => { const p = e.pay.filter((x) => iso(x.fromDate) <= d).at(-1); return p ? Number(p.amount) : null; };
     const atWorkOn = (d: string) => { const x = entryOf.get(`${e.id} ${d}`); return x ? atWork(x.status.meaning as StatusMeaning) : null; };
     const isWorkDay = (d: string) => dayKind(rules, holidays, whoOn(d), d).kind === 'work';
-    const days: PayDayIn[] = Array.from({ length }, (_, n) => {
+    const entryOn = (date: string) => {
+      const x = entryFor(entryOf.get(`${e.id} ${date}`));
+      return x && x.meaning === 'paid_leave' && above.has(`${e.id} ${date}`) ? { ...x, leaveOver: true } : x;
+    };
+    const days: (PayDayIn | StaffDayIn)[] = Array.from({ length }, (_, n) => {
       const date = addDays(from, n), stay = stayOn(list, date), who = whoOn(date);
       const employed = !!stay && date >= joined && (!left || date <= left);
       const kind = dayKind(rules, holidays, who, date);
-      for (const k of ['week.holidays', 'week.both', 'labor.weeklyHoliday', 'labor.publicHoliday']) read(k, who, date);
+      for (const k of ['week.holidays', 'week.both', ...(staff ? [] : ['labor.weeklyHoliday', 'labor.publicHoliday'])]) read(k, who, date);
+      const at = { date, siteId: who.siteId, projectId: who.projectId ?? null, employed, kind, entry: entryOn(date) };
+      if (staff) return { ...at, salary: wageOn(date), rules: staffRules(read, who, date) };
       return {
-        date, siteId: who.siteId, projectId: who.projectId ?? null, employed, kind, wage: wageOn(date), entry: entryFor(entryOf.get(`${e.id} ${date}`)),
+        ...at, wage: wageOn(date),
         aroundOk: kind.kind !== 'work' && kind.paid === 'around' ? presentAround(date, isWorkDay, atWorkOn, addDays) : undefined,
         rules: dayRules(read, who, date),
       };
     });
     const reading = (key: string) => { const r = readingDay(rules, ruleDef(key)!, person, lastDay(e)) ?? { on: lastDay(e), who: whoOn(lastDay(e)) }; return read(key, r.who, r.on); };
+    // A salary month's divisor and part-month rule are read like the other period rules: for the person's last day in it.
+    const monthly = staff ? { divisor: reading('staff.divisor'), partMonth: String(reading('staff.partMonth').how) } : {};
     return {
       employee: { id: e.id, number: e.number, name: e.name, designation: e.designation.name }, siteId: home.siteId, siteName: siteOf.get(home.siteId)?.name ?? '',
       input: {
-        days,
+        days, ...monthly,
         components: components.filter((x) => x.employeeId === e.id).map((x) => ({ id: x.id, name: x.item.name, kind: itemKind(x.item), basis: x.basis as 'day', amount: Number(x.amount), from: iso(x.fromDate), to: x.toDate && iso(x.toDate) })),
         adjustments: adjustments.filter((x) => x.employeeId === e.id).map((x) => ({ id: x.id, label: x.item ? `${x.item.name}: ${x.reason}` : x.reason, kind: x.kind as 'earning', amount: Number(x.amount) })),
         advances: advances.filter((a) => a.employeeId === e.id).map((a) => ({
@@ -355,7 +375,7 @@ export async function gather(tx: Tx, runId: string) {
         })).filter((a) => a.due > 0),
         advancePercent: Number(reading('payroll.advances').percent),
         rounding: reading('payroll.rounding'),
-      },
+      } as LaborPayIn | StaffPayIn,
     };
   });
   const hash = createHash('sha256').update(JSON.stringify({ people: out.map((g) => [g.employee, g.siteId, g.input]), left: problems })).digest('hex');
@@ -391,7 +411,7 @@ async function calculate(tx: Tx, ctx: AuthCtx, runId: string) {
   const items: Prisma.PayrollItemCreateManyInput[] = [], lines: Prisma.PayrollLineCreateManyInput[] = [], days: Prisma.PayrollItemDayCreateManyInput[] = [];
   const totals = { people: 0, gross: 0, deductions: 0, advances: 0, net: 0 };
   for (const p of people) {
-    const out: LaborPayOut = laborPay(p.input);
+    const out: LaborPayOut = sumsOf(run.category, p.input);
     const itemId = randomUUID();
     const mineProblems: RunProblem[] = out.problems.map((x) => ({ ...x, employeeId: p.employee.id, name: p.employee.name }));
     problems.push(...mineProblems);

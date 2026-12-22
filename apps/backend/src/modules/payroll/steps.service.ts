@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { BLOCKING, can, formatDate, hasRight, type NotificationKind, type PayrollRunDetail, type RunProblem, type RunStatus, type RunStep, type RunStepKind } from '@wfp/shared';
+import { BLOCKING, can, formatDate, hasRight, payrollLink, type NotificationKind, type PayrollRunDetail, type RunProblem, type RunStatus, type RunStep, type RunStepKind } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import type { Member } from '../../services/access';
@@ -46,7 +46,7 @@ async function tell(tx: Tx, ctx: AuthCtx, x: Ctx, kind: NotificationKind, who: (
   const all = await members(tx, ctx.tenantId!);
   const to = all.filter((m) => x.sites.every((s) => can(m.access, 'payroll', 'view', s)) && who(m));
   await notify(tx, ctx.tenantId!, to, {
-    kind, link: `/payroll/labor/${x.run.id}`,
+    kind, link: payrollLink(x.run.category, x.run.id),
     data: { number: x.run.number, place: place(x.run), date: iso(x.run.periodFrom), to: iso(x.run.periodTo), category: x.run.category as 'labor', by: ctx.name, ...more },
   }, ctx.userId);
 }
@@ -125,7 +125,7 @@ export async function finalizeRun(tx: Tx, ctx: AuthCtx, id: string): Promise<Pay
   }
   // Wage slip numbers, in employee number order, from the series of each worker's site and the period's financial year.
   for (const i of [...items].sort((a, b) => a.employeeNumber.localeCompare(b.employeeNumber, undefined, { numeric: true }))) {
-    if (!i.slipNumber) await tx.payrollItem.update({ where: { id: i.id }, data: { slipNumber: await nextDocNumber(tx, ctx.tenantId!, 'WS', i.siteId, iso(x.run.periodTo)) } });
+    if (!i.slipNumber) await tx.payrollItem.update({ where: { id: i.id }, data: { slipNumber: await nextDocNumber(tx, ctx.tenantId!, x.run.category === 'staff' ? 'PS' : 'WS', i.siteId, iso(x.run.periodTo)) } });
   }
   await move(tx, ctx, x, 'finalized', 'finalize', { finalizedAt: new Date() });
   await tell(tx, ctx, x, 'payroll.finalized', payers(x));

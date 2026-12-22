@@ -1,4 +1,4 @@
-import { fromCents, hasRight, toCents, type EmployeeCategory, type PayrollLineRow, type PayrollPrint, type PayrollSiteSum, type PayrollSummary } from '@wfp/shared';
+import { BASIC_CODES, fromCents, hasRight, toCents, type EmployeeCategory, type PayrollLineRow, type PayrollPrint, type PayrollSiteSum, type PayrollSummary } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { assertCan } from '../../services/access';
@@ -38,7 +38,7 @@ export async function printRun(tx: Tx, ctx: AuthCtx, id: string): Promise<Payrol
   };
 }
 
-const BASIC = ['days', 'holidays', 'leave', 'medical', 'holidayWork'];
+const BASIC = BASIC_CODES;
 
 /**
  * Finalized and paid payrolls whose period ends between `from` and `to`, summed per site for the accountant. Each day's pay and

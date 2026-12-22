@@ -350,6 +350,8 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Salary divisor | P | 30 | Days in the month, working days, own number |
 | Weekly and public holidays | D | Paid | Unpaid |
 | Part month | P | Salary × days employed ÷ days in the month | Days employed × salary ÷ divisor |
+| A working day with nothing entered | D | Holds the payroll up | Counts as present (for Head Office staff without a daily sheet) |
+| A holiday between two absences | D | Stays paid | Deducted too |
 
 ### Leave and medical leave
 
@@ -541,6 +543,14 @@ stateDiagram-v2
   tests 6, 7 and 9 through the API as HR does them: a rule changed part-way, a switch from twice a month to weekly, and a finalized
   payroll that stays the same, prints included, after a raise and new rules (which are refused for days it paid).
 - Problems that hold a run up: a working day with nothing entered, a draft day under *payroll.drafts = wait*, no wage. The others are warnings.
+- **Staff (P8)** use the same runs, steps, locks and prints; the sum is `staffPay` in the same file. The run is for the salary month
+  (*staff.schedule*). The salary is paid for the month, less each day not paid at salary ÷ divisor (*staff.divisor*: 30, the days of
+  the month, its working days, or a number): absence, unpaid leave, the unpaid part of a half day or of medical leave, unpaid holidays
+  (*staff.holidays*), a holiday between two absences (*staff.betweenAbsences*), and paid leave above the balance of its month. Someone
+  who joins or leaves gets salary × days employed ÷ days in the month, or days employed × salary ÷ divisor (*staff.partMonth*). A salary
+  changed inside the month pays each salary for its own days. Numbers: SP for the payroll, PS for payslips.
+- **Paid leave above the balance** (labor and staff): the leave balance of Phase 6 is read for each month of the period; when more paid
+  leave is on the register than the month allows and *leave.extra* does not borrow from next month, the last such days are not paid.
 - **Numbers** come from the sequence service per place and financial year: the site code (LP-S01-…), the project code for a project run,
   ALL for the whole company. The counter keys on the place's id, so two places never share a counter.
 - Calculation writes nothing outside the run: advance recoveries and the link from a one-off amount to the item that took it are written at

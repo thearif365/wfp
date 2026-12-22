@@ -149,3 +149,8 @@ export interface PayrollSiteSum {
   basic: number; overtime: number; allowances: number; gross: number; deductions: number; advances: number; rounding: number; net: number;
 }
 export interface PayrollSummary { from: string; to: string; runs: number; rows: PayrollSiteSum[] }
+
+/** Earning line codes that make up basic pay: the days of labor, the salary of staff. */
+export const BASIC_CODES = ['days', 'holidays', 'leave', 'medical', 'holidayWork', 'salary'];
+/** The page of a payroll: Labor Payroll or Staff Payroll. */
+export const payrollLink = (category: string, id: string) => `/payroll/${category === 'staff' ? 'staff' : 'labor'}/${id}`;
