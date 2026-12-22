@@ -125,6 +125,17 @@ export const openapi = {
       post: { ...secured, summary: 'A one-off earning or deduction for the payroll of a date ({ employeeId, kind: earning | deduction, itemId?, amount, forDate, reason })', responses: { 201: { description: 'one-off amount' } } },
     },
     '/api/v1/pay-adjustments/{id}': { delete: { ...secured, summary: 'Remove one no payroll has taken (Change in Payroll)', responses: ok('id') } },
+    '/api/v1/payroll/period': { get: { ...secured, summary: 'The pay period that holds a date, from the pay schedule rule (?category=labor|staff&date=)', responses: ok('from, to, previous, today') } },
+    '/api/v1/payroll/runs': {
+      get: { ...secured, summary: 'Payrolls the reader may see: every site of the run in Payroll (?category=&status=open|all|calculated|…&q=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
+      post: { ...secured, summary: 'Make and calculate a payroll ({ category, date, scope: site | project | company, siteId?, projectId? }; Add in Payroll at every site of it). Numbered from the series LP', responses: { 201: { description: 'run with items and problems' } } },
+    },
+    '/api/v1/payroll/runs/{id}': {
+      get: { ...secured, summary: 'A payroll: totals, problems (missing, draft and noWage hold it up), one row per person', responses: ok('run') },
+      delete: { ...secured, summary: 'Delete a payroll before approval (Delete in Payroll)', responses: ok('id') },
+    },
+    '/api/v1/payroll/runs/{id}/calculate': { post: { ...secured, summary: 'Calculate again from today\'s attendance, wages and rules (before approval)', responses: ok('run') } },
+    '/api/v1/payroll/runs/{id}/items/{itemId}': { get: { ...secured, summary: 'One person in a payroll: the lines and every day with its site, mark, wage and pay', responses: ok('item') } },
     '/api/v1/medical-leave/register': { get: { ...secured, summary: 'Medical leave register: per person, approved days in a period of at most a year, paid and unpaid, days that used up ordinary leave, reports that wait and missing certificates (?from=&to=&siteId=&category=&q=)', responses: ok('from, to, rows, totals') } },
     '/api/v1/medical-leave/preview': { post: { ...secured, summary: 'What a medical leave would be ({ employeeId, from, to }): the days that count, paid days, days that use up ordinary leave, whether a certificate is needed, or the problem', responses: ok('days, counted, paid, usesLeave, certificateNeeded, replaces, problem') } },
     '/api/v1/medical-leave/decide': { post: { ...secured, summary: 'Approve or refuse medical leave, all or none ({ ids, approve, comment? }; medical.approve). A needed certificate must be there to approve', responses: ok('rows') } },

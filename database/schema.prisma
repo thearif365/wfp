@@ -78,6 +78,11 @@ model Company {
   advances      Advance[]
   recoveries    AdvanceRecovery[]
   payChanges    PayrollAdjustment[]
+  payrollRuns   PayrollRun[]
+  payrollItems  PayrollItem[]
+  payrollLines  PayrollLine[]
+  payrollDays   PayrollItemDay[]
+  payrollCopies PayrollSnapshot[]
   notifications Notification[]
   deliveries    NotificationDelivery[]
   offlineSends  OfflineSend[]
@@ -118,6 +123,7 @@ model Project {
   rules        Rule[]
   ruleRequests RuleRequest[]
   holidays     PublicHoliday[]
+  payrollRuns  PayrollRun[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -156,10 +162,12 @@ model Site {
   holidays      PublicHoliday[]
   sheets        AttendanceDay[]
 
-  corrections AttendanceCorrection[]
-  leaves      LeaveRequest[]
-  medicals    MedicalLeave[]
-  advances    Advance[]
+  corrections  AttendanceCorrection[]
+  leaves       LeaveRequest[]
+  medicals     MedicalLeave[]
+  advances     Advance[]
+  payrollRuns  PayrollRun[]
+  payrollItems PayrollItem[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -278,9 +286,9 @@ model ListItem {
   company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   projects        Project[]
-  designationOf   Employee[]     @relation("designation")
-  departmentOf    Employee[]     @relation("department")
-  paymentMethodOf Employee[]     @relation("paymentMethod")
+  designationOf   Employee[]          @relation("designation")
+  departmentOf    Employee[]          @relation("department")
+  paymentMethodOf Employee[]          @relation("paymentMethod")
   documentTypeOf  EmployeeFile[]
   payItemOf       PayComponent[]
   paidByOf        Advance[]
@@ -342,6 +350,7 @@ model Employee {
   payItems     PayComponent[]
   advances     Advance[]
   payChanges   PayrollAdjustment[]
+  payrollItems PayrollItem[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -951,7 +960,6 @@ model PublicHoliday {
   @@map("public_holidays")
 }
 
-
 /// An allowance or a deduction of one person, every pay period or for every day worked, from a date (to a date). The kinds are
 /// the list "pay_item" (each says allowance or deduction). Never changed: a new amount is a new row, the old one gets a last day.
 model PayComponent {
@@ -1066,4 +1074,159 @@ model PayrollAdjustment {
 
   @@index([tenantId, employeeId, forDate])
   @@map("payroll_adjustments")
+}
+
+/// One payroll: a category, a pay period, and a site, a project or the whole company. Steps in payroll.service (RUN_STEPS).
+/// Totals are copies of its items, so lists never add up thousands of lines.
+model PayrollRun {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  number         String
+  /// labor | staff
+  category       String
+  periodFrom     DateTime @map("period_from") @db.Date
+  periodTo       DateTime @map("period_to") @db.Date
+  /// site | project | company
+  scope          String
+  siteId         String?  @map("site_id") @db.Uuid
+  projectId      String?  @map("project_id") @db.Uuid
+  /// calculated | review | pending | approved | finalized | paid | reversed
+  status         String   @default("calculated")
+  people         Int      @default(0)
+  gross          Decimal  @default(0) @db.Decimal(19, 4)
+  deductions     Decimal  @default(0) @db.Decimal(19, 4)
+  advances       Decimal  @default(0) @db.Decimal(19, 4)
+  net            Decimal  @default(0) @db.Decimal(19, 4)
+  /// What stops it going on (days not entered …) and what to look at: [{ kind, employeeId?, date?, text }]
+  problems       Json     @default("[]")
+  calculatedAt   DateTime @map("calculated_at") @db.Timestamptz(3)
+  calculatedBy   String   @map("calculated_by")
+  calculatedById String   @map("calculated_by_id") @db.Uuid
+  createdBy      String   @map("created_by")
+  createdById    String   @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  site     Site?            @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  project  Project?         @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  items    PayrollItem[]
+  snapshot PayrollSnapshot?
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, category, periodFrom])
+  @@map("payroll_runs")
+}
+
+/// One person in a payroll, with copies of what the slip prints. The database refuses two active items of one person whose periods
+/// overlap (an exclusion constraint), so nobody is paid twice for a day. `active` turns false only when the run is reversed.
+model PayrollItem {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  runId          String   @map("run_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  /// Where they worked on their last day in the period: the run that pays them.
+  siteId         String   @map("site_id") @db.Uuid
+  periodFrom     DateTime @map("period_from") @db.Date
+  periodTo       DateTime @map("period_to") @db.Date
+  active         Boolean  @default(true)
+  employeeNumber String   @map("employee_number")
+  employeeName   String   @map("employee_name")
+  designation    String
+  siteName       String   @map("site_name")
+  daysPaid       Decimal  @default(0) @map("days_paid") @db.Decimal(6, 2)
+  overtimeHours  Decimal  @default(0) @map("overtime_hours") @db.Decimal(7, 2)
+  gross          Decimal  @default(0) @db.Decimal(19, 4)
+  deductions     Decimal  @default(0) @db.Decimal(19, 4)
+  advances       Decimal  @default(0) @db.Decimal(19, 4)
+  rounding       Decimal  @default(0) @db.Decimal(19, 4)
+  net            Decimal  @default(0) @db.Decimal(19, 4)
+  /// Deductions the pay could not cover (the net stops at zero).
+  short          Decimal  @default(0) @db.Decimal(19, 4)
+  problems       Json     @default("[]")
+
+  company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run      PayrollRun       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  employee Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  site     Site             @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  lines    PayrollLine[]
+  days     PayrollItemDay[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, runId])
+  @@index([tenantId, employeeId, periodFrom])
+  @@map("payroll_items")
+}
+
+/// One earning or deduction of an item, as the slip shows it: quantity × rate = amount.
+model PayrollLine {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String   @map("tenant_id") @db.Uuid
+  itemId   String   @map("item_id") @db.Uuid
+  sort     Int
+  /// earning | deduction | advance | rounding
+  kind     String
+  /// days | holidays | leave | medical | holidayWork | overtime | allowance | deduction | adjustment | advance | rounding
+  code     String
+  label    String
+  quantity Decimal? @db.Decimal(9, 2)
+  rate     Decimal? @db.Decimal(19, 4)
+  amount   Decimal  @db.Decimal(19, 4)
+  /// The pay component, one-off amount or advance it comes from.
+  refId    String?  @map("ref_id") @db.Uuid
+
+  company Company     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item    PayrollItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, itemId])
+  @@map("payroll_lines")
+}
+
+/// A copy of one day of an item: where it was worked, the mark, hours, the wage and what it paid. Site and project cost come from here.
+model PayrollItemDay {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  itemId      String   @map("item_id") @db.Uuid
+  date        DateTime @db.Date
+  siteId      String   @map("site_id") @db.Uuid
+  projectId   String?  @map("project_id") @db.Uuid
+  /// work | weekly | public
+  dayKind     String   @map("day_kind")
+  holiday     String?
+  /// submitted | draft | left (a draft left out) | missing | none (not employed that day)
+  state       String
+  statusCode  String?  @map("status_code")
+  meaning     String?
+  hours       Decimal  @default(0) @db.Decimal(5, 2)
+  overtime    Decimal  @default(0) @db.Decimal(5, 2)
+  wage        Decimal? @db.Decimal(19, 4)
+  /// The part of the day that is paid: 1, 0.5, 0 …
+  part        Decimal  @default(0) @db.Decimal(6, 4)
+  pay         Decimal  @default(0) @db.Decimal(19, 4)
+  overtimePay Decimal  @default(0) @map("overtime_pay") @db.Decimal(19, 4)
+  note        String?
+
+  company Company     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item    PayrollItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, itemId, date])
+  @@index([tenantId, siteId, date])
+  @@map("payroll_item_days")
+}
+
+/// Every rule value a run used, where it came from, and the holidays and statuses, as they were when it was calculated.
+model PayrollSnapshot {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  runId     String   @map("run_id") @db.Uuid
+  rules     Json
+  holidays  Json
+  statuses  Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run     PayrollRun @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, runId])
+  @@map("payroll_snapshots")
 }

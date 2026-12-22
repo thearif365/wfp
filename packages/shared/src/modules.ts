@@ -66,7 +66,7 @@ export const MODULES = [
   {
     key: 'payroll', name: 'Payroll', phase: 7, group: 'payroll', icon: 'Wallet',
     pages: [
-      { path: '/payroll/labor', label: 'Labor Payroll', icon: 'Wallet', need: 'view', keywords: 'wages wage register slip fortnight' },
+      { path: '/payroll/labor', label: 'Labor Payroll', icon: 'Wallet', need: 'view', keywords: 'wages wage register slip fortnight', built: true },
       { path: '/payroll/staff', label: 'Staff Payroll', icon: 'Banknote', need: 'view', keywords: 'salary sheet payslip monthly' },
       { path: '/payroll/approval', label: 'Payroll Approval', icon: 'ClipboardCheck', need: 'view', keywords: 'approve finalize pending' },
       { path: '/payroll/history', label: 'Payroll History', icon: 'History', need: 'view', keywords: 'past paid finalized payslips' },

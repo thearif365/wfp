@@ -360,7 +360,7 @@ leave (then the leave balance counts those days); whether it needs approval. Day
 
 ## Allowances, advances and one-off amounts
 
-These are what a payroll adds to the wage or takes from it. The payroll itself comes in the next part of Phase 7.
+These are what a payroll adds to the wage or takes from it (see Labor payroll below).
 
 **Allowances and deductions of a person.** On the person's page, panel **Allowances and deductions** (only for whoever may see wages).
 **Add**: pick what it is (food allowance, mess charges …), the amount, and **How often**: *For every day paid* (the amount times the days the payroll
@@ -382,6 +382,38 @@ A payroll never takes more than the payroll rules allow (*payroll.advances*, a s
 **One-off amounts.** **Payroll**, **Advances**, tab **One-off amounts**, or **Add amount** on the person's page (panel *Advances and one-off amounts*):
 an amount paid to them or taken from them once, for the payroll of the day you give, with a reason (a bonus, a lost helmet …). An item from the list
 is optional. Once a payroll has taken it, it cannot be removed: add an opposite amount instead.
+
+## Labor payroll
+
+**Payroll**, **Labor Payroll** lists the payrolls made, the newest period first: number, period, for which site, people, gross, net and status.
+A red line under the status says how many problems hold it up. Filter by status, or type a number or a site name. Print, PDF, Excel and Email as on every list.
+
+**New payroll**: give any day of the pay period (it starts at the last period that has ended, and shows the period it falls in, from the
+*labor.schedule* rule), then whom it is for: **One site**, **A project** (all its sites) or **Whole company**. A payroll for a project or the
+whole company needs the right to make payroll at every site in it. **Calculate** makes it and opens it. It has a number such as LP-S01-25-00001
+(site code, financial year, running number); a project payroll uses the project code, a whole-company one ALL.
+
+**Who is in it.** Each worker is paid once, in the payroll of the site they were at on their **last day** of the period (or their last day of
+work, if they left). A worker who moved on 9 March is paid in the new site's payroll, but each day still counts for the site worked. Somebody
+already in another payroll for those days is left out and named under *To look at*.
+
+**The payroll page** shows the totals, then:
+- **Holds the payroll up**: a working day with nothing entered for somebody, a day still a draft (see the rule below), or a worker with no wage.
+  Put it right (**Open the register** goes to that day), then press **Calculate again**. Until these are gone the payroll cannot go for approval.
+- **To look at**: overtime still waiting for approval (not paid until approved), a holiday mark on a working day, a worker whose deductions are more than
+  the pay (*not covered*), or somebody left out because they are in another payroll.
+- One row a worker: days paid, overtime hours, basic, overtime, allowances, gross, deductions, advances taken back, net. **Click the name** to see how it is
+  worked out: each line (days worked × wage, paid holidays, leave, overtime hours × rate, each allowance, deduction, one-off amount and advance, the rounding),
+  then each day with its site, mark, hours, wage and pay.
+
+Each day uses the wage and the rules of that day: a wage or an overtime multiplier that changes on 8 March pays the first week at the old figure and the rest at
+the new one. The payroll keeps its own copy of the days, the wages, the rules and the holidays it used.
+**Calculate again** works everything out anew from today's attendance, wages, allowances and rules, as long as the payroll is not approved.
+**Delete** removes a payroll that is not approved yet; you can make it again. A second payroll for the same site and period is refused: open the first one.
+Approval, payment, wage slips and the registers come in the next parts of Phase 7.
+
+**Rule** *payroll.drafts*, "A day is still a draft (not submitted)": **It waits until the day is submitted** (the starting value: the draft holds the payroll up),
+**It counts the day as entered**, or **It leaves the day out**; a day left out is shown so, unpaid, and paid later as an adjustment.
 
 ## Attendance history
 

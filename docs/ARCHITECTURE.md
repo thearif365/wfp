@@ -377,6 +377,7 @@ Starting values come from the brief; HR confirms them before the first real payr
 |---|---|---|---|
 | Final pay rounding | P | Nearest rupee | None, nearest 5 or 10, always down |
 | Most of net pay taken for advances | P | 50% | Any |
+| A day still a draft at payroll | D | The payroll waits until it is submitted | Count it as entered; leave it out and pay it later as an adjustment |
 | Approval steps | P | Review, then approve | Approve only |
 | Site transfers need approval | N | Always | Only to another project, never |
 | Changes of these rules need approval | N | No | Yes |
@@ -503,7 +504,7 @@ Example: 60,000 ÷ 30 = 2,000; 6 leave days, 4 paid, 2 × 2,000 = 4,000; net **5
 | Wage revised mid-period | Each day uses that date's wage |
 | Deductions exceed pay | Net stops at zero; advance recovery is reduced first and the rest stays owing |
 | Worked on an unpaid weekly holiday | Paid by the "work on a holiday" rule |
-| Attendance missing for a day | Payroll cannot be submitted until it is entered, or HR marks the day with a reason |
+| Attendance missing for a working day | The run shows it as a problem that holds it up; it cannot be submitted until the day is entered and the run calculated again |
 
 ## 8. Payroll runs
 
@@ -525,6 +526,21 @@ stateDiagram-v2
 - A run is for one category and period, and for a site, a project or the whole company.
 - **A worker who moved** is paid once, in the run of the site they were at on their last day in the period. The cost of each day
   still goes to the site worked.
+- Tables: `payroll_runs` (scope, status, totals, problems), `payroll_items` (one per person, with copies of number, name, designation and site),
+  `payroll_lines` (each sum: kind earning, deduction, advance or rounding, with quantity and rate), `payroll_item_days` (each day: site, day kind,
+  mark, hours, wage, paid part, pay) and `payroll_snapshots` (the rules, holidays and statuses used). A run is "Calculated" from the start;
+  there is no separate draft row.
+- **Nobody paid twice** is held by the database: an exclusion constraint on `payroll_items` refuses two active items of one person whose periods
+  overlap. The service also leaves such a person out with an "elsewhere" problem, so the run can still be made.
+- **The sum is one pure function**, `laborPay` in `packages/shared/src/payroll-calc.ts`: days, rules of each day, components, adjustments and
+  advances in; lines, days and problems out. Money in integer cents; quantity × rate in millionths, rounded half up. Tested without a database,
+  including the 22,312.50 example and a multiplier changed part-way (acceptance test 6).
+- Problems that hold a run up: a working day with nothing entered, a draft day under *payroll.drafts = wait*, no wage. The others are warnings.
+- **Numbers** come from the sequence service per place and financial year: the site code (LP-S01-…), the project code for a project run,
+  ALL for the whole company. The counter keys on the place's id, so two places never share a counter.
+- Calculation writes nothing outside the run: advance recoveries and the link from a one-off amount to the item that took it are written at
+  finalize. Until then a run can be calculated again or deleted freely.
+- Visibility: a run is seen by whoever may view payroll at every site of its scope, and changed by whoever may change payroll at all of them.
 - From *Approved*, nothing recalculates. A database trigger refuses changes to items, lines and days of an approved run;
   only the status may move on.
 - Before approval, a change to attendance, pay or rules marks the run "out of date", and it must be calculated again.
@@ -605,6 +621,8 @@ Corrections and Medical Leave, in English or Urdu.
 | Payroll keeps full copies | It can be printed the same in ten years, whatever changes since |
 | Leave balance worked out from the register, the rules and HR's adjustments | A stored balance drifts when something is corrected. A day of paid leave counts because it is on the register, however it got there |
 | What is left of an advance worked out from its recoveries | Cash and payroll recoveries, a reversal giving them back: one sum, never a balance to keep in step |
+| A worker is paid in the run of their last-day site | One payroll per person and period, wherever they moved; the cost of each day still goes to the site worked |
+| Nobody paid twice is a database constraint | Two people making payroll for overlapping places at once cannot both pay the same worker |
 | No ledger | The owner chose payroll only, with an Excel summary for the accountant |
 | Optional phone code uses an authenticator app | Works without SMS cost or an outside service |
 | Reports worked out on request; PDF through the browser's print | Nothing stored can go stale, and no PDF engine to look after on the server |

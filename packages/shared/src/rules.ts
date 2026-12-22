@@ -182,7 +182,10 @@ export const RULES: RuleDef[] = [
     start: { how: 'nearest', to: '1' }, say: (v) => (v.how === 'none' ? 'Not rounded' : `${v.how === 'down' ? 'Down' : 'To the nearest'} ${v.how === 'down' ? `to full ${String(v.to)}` : String(v.to)}`) },
   { key: 'payroll.advances', section: 'Payroll', question: 'How much of the pay may be taken to recover an advance?', timing: 'period', scopes: ALL,
     fields: [{ key: 'percent', label: 'At most', type: 'number', min: 0, max: 100, unit: '% of net pay' }], start: { percent: 50 }, say: (v) => `At most ${n(v.percent)}% of net pay` },
-  pickOne('payroll.steps', 'Payroll', 'Which steps does a payroll go through?', [['review', 'HR reviews it, then it is approved'], ['approve', 'It is approved at once']], 'review', { timing: 'period', scopes: COMPANY }),
+  pickOne('payroll.drafts', 'Payroll', 'A day is still a draft (not submitted): what does the payroll do?',
+    [['wait', 'It waits until the day is submitted'], ['count', 'It counts the day as entered'], ['leave', 'It leaves the day out; it is paid later as an adjustment']], 'wait',
+    { help: 'A day with nothing entered always holds the payroll up.' }),
+  pickOne('payroll.steps', 'Payroll','Which steps does a payroll go through?', [['review', 'HR reviews it, then it is approved'], ['approve', 'It is approved at once']], 'review', { timing: 'period', scopes: COMPANY }),
 
   // ---- Site transfers and rule changes ----
   pickOne('transfer.approval', 'Approvals', 'Does a site transfer need approval?', [['always', 'Yes, always'], ['project', 'Only to another project'], ['never', 'No, it counts at once']], 'always', { timing: 'now', scopes: COMPANY, help: 'Approving needs the right "Approve transfers" at both sites.' }),

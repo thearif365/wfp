@@ -75,3 +75,42 @@ export function shareAdvances(due: number[], net: number, percent: number): numb
   let room = Math.max(0, Math.floor(toCents(net) * percent / 100));
   return due.map((d) => { const take = Math.min(toCents(d), room); room -= take; return fromCents(take); });
 }
+
+// ---- Payroll runs ----
+
+export type RunScope = 'site' | 'project' | 'company';
+export const RUN_STATUSES = ['calculated', 'review', 'pending', 'approved', 'finalized', 'paid', 'reversed'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+export const RUN_WORDS: Record<RunStatus, { text: string; tone: 'ok' | 'warn' | 'neutral' | 'danger' }> = {
+  calculated: { text: 'Calculated', tone: 'neutral' }, review: { text: 'Under review', tone: 'warn' }, pending: { text: 'Waiting for approval', tone: 'warn' },
+  approved: { text: 'Approved', tone: 'ok' }, finalized: { text: 'Finalized', tone: 'ok' }, paid: { text: 'Paid', tone: 'ok' }, reversed: { text: 'Reversed', tone: 'danger' },
+};
+
+/** What a run shows to look at. `missing`, `draft` and `noWage` hold it up; `elsewhere` = the person is in another payroll for these days. */
+export interface RunProblem { kind: 'missing' | 'draft' | 'noWage' | 'overtime' | 'short' | 'holidayMark' | 'elsewhere'; employeeId?: string; name?: string; date?: string; text: string }
+
+export interface RunTotals { people: number; gross: number; deductions: number; advances: number; net: number }
+export interface PayrollRunRow extends RunTotals {
+  id: string; number: string; category: EmployeeCategory; from: string; to: string; scope: RunScope;
+  place: { id: string; name: string } | null; status: RunStatus;
+  /** Problems that hold it up. */ blocking: number;
+  calculatedAt: string; calculatedBy: string;
+}
+export interface PayrollRunPage { page: number; pageSize: number; total: number; rows: PayrollRunRow[] }
+
+export interface PayrollItemRow {
+  id: string; employee: { id: string; number: string; name: string }; designation: string; site: string;
+  daysPaid: number; overtimeHours: number; basic: number; overtime: number; allowances: number;
+  gross: number; deductions: number; advances: number; rounding: number; net: number; short: number; problems: number;
+}
+export interface PayrollRunDetail extends PayrollRunRow {
+  problems: RunProblem[]; items: PayrollItemRow[];
+  mayCalculate: boolean; mayDelete: boolean;
+}
+
+export interface PayrollLineRow { kind: 'earning' | 'deduction' | 'advance' | 'rounding'; code: string; label: string; quantity: number | null; rate: number | null; amount: number }
+export interface PayrollDayRow {
+  date: string; site: string; dayKind: 'work' | 'weekly' | 'public'; holiday: string | null; state: 'submitted' | 'draft' | 'left' | 'missing' | 'none';
+  code: string | null; hours: number; overtime: number; wage: number | null; part: number; pay: number; overtimePay: number; note: string | null;
+}
+export interface PayrollItemDetail extends PayrollItemRow { run: { id: string; number: string; from: string; to: string }; lines: PayrollLineRow[]; days: PayrollDayRow[]; itemProblems: RunProblem[] }

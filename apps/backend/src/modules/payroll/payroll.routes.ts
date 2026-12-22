@@ -1,17 +1,18 @@
-import { ADVANCE_STATES } from '@wfp/shared';
+import { ADVANCE_STATES, RUN_STATUSES } from '@wfp/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
 import * as adv from './advances.service';
 import * as items from './pay-items.service';
+import * as runs from './runs.service';
 
 /**
  * Payroll. A person's allowances and deductions follow the wage: "See wages" and "Change wages". Advances and one-off amounts:
  * "View" in Payroll to see, "Add" to give or add, "Change" to cancel or take back.
  */
 export const payrollRouter = Router();
-for (const p of ['/advances', '/pay-adjustments', '/employees/:id/pay-items']) payrollRouter.use(p, requireAuth, requireRole('company_owner', 'user'));
+for (const p of ['/advances', '/pay-adjustments', '/employees/:id/pay-items', '/payroll']) payrollRouter.use(p, requireAuth, requireRole('company_owner', 'user'));
 
 const uuid = z.string().uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
@@ -71,4 +72,33 @@ payrollRouter.post('/pay-adjustments', h(async (req, res) => {
 }));
 payrollRouter.delete('/pay-adjustments/:id', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => adv.removePayAdjustment(tx, req.ctx!, uuid.parse(req.params.id))) });
+}));
+
+const category = z.enum(['labor', 'staff']);
+payrollRouter.get('/payroll/period', h(async (req, res) => {
+  const q = z.object({ category, date: day }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => runs.periodOf(tx, req.ctx!, q.category, q.date)) });
+}));
+payrollRouter.get('/payroll/runs', h(async (req, res) => {
+  const q = z.object({
+    category, status: z.enum([...RUN_STATUSES, 'open', 'all']).optional(), q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().min(1).max(100000).optional(), pageSize: z.coerce.number().int().min(1).max(500).optional(),
+  }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => runs.listRuns(tx, req.ctx!, q)) });
+}));
+payrollRouter.post('/payroll/runs', h(async (req, res) => {
+  const body = z.object({ category, date: day, scope: z.enum(['site', 'project', 'company']), siteId: uuid.nullish(), projectId: uuid.nullish() }).parse(req.body);
+  res.status(201).json({ data: await inCtx(req, (tx) => runs.createRun(tx, req.ctx!, body)) });
+}));
+payrollRouter.get('/payroll/runs/:id', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => runs.getRun(tx, req.ctx!, uuid.parse(req.params.id))) });
+}));
+payrollRouter.post('/payroll/runs/:id/calculate', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => runs.recalculateRun(tx, req.ctx!, uuid.parse(req.params.id))) });
+}));
+payrollRouter.get('/payroll/runs/:id/items/:itemId', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => runs.getItem(tx, req.ctx!, uuid.parse(req.params.id), uuid.parse(req.params.itemId))) });
+}));
+payrollRouter.delete('/payroll/runs/:id', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => runs.deleteRun(tx, req.ctx!, uuid.parse(req.params.id))) });
 }));
