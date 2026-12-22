@@ -487,11 +487,13 @@ calculate again, the steps from calculated to paid, approval, reversal, correcti
 
 ## Payroll History
 
-**Payroll**, **Payroll History** lists the labor or staff payrolls (pick the tab) that were finalized, paid or reversed, for the dates picked (three months to start with) and,
+**Payroll**, **Payroll History** lists the labor or staff payrolls, or **All** of them (pick at the top), that were finalized, paid or reversed, for the dates picked (three months to start with) and,
 if you work at several sites, one site. A payroll is listed when its period touches those dates. The total at the foot leaves out reversed payrolls.
 
 **By site** sums finalized and paid payrolls whose period **ends** in those dates, one line per site, grouped by project, with a total: people,
-days, overtime hours, basic, overtime, allowances, gross, deductions, advances and net. This is the summary for the accountant: press **Excel**.
+days, overtime hours, basic, overtime, allowances, gross, deductions, advances, rounding (when there is some) and net. This is the summary for the
+accountant: pick **All** for labor and staff together (a line for each at a site), then press **Excel**. The file has a line for each site (and payroll,
+with All), each project's total, the labor and staff totals, and the grand total; its name says the dates.
 - Each day's pay and overtime count at the **site worked** that day. A worker who moved during the period costs each site its days.
 - Allowances, one-off amounts, deductions, advances and rounding count at the site that **paid** the worker.
 - The lines add up to the payrolls' totals. Reversed payrolls are not counted. You see only the sites you may see payroll for.

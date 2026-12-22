@@ -143,6 +143,6 @@ payrollRouter.get('/payroll/runs/:id/print', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => prints.printRun(tx, req.ctx!, uuid.parse(req.params.id))) });
 }));
 payrollRouter.get('/payroll/summary', h(async (req, res) => {
-  const q = z.object({ category, from: day, to: day }).parse(given(req.query));
+  const q = z.object({ category: category.optional(), from: day, to: day }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => prints.payrollSummary(tx, req.ctx!, q)) });
 }));

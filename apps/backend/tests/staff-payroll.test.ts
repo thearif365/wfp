@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, MODULE_KEYS, rolePermissions, type PayrollItemDetail, type PayrollRunDetail } from '@wfp/shared';
+import { addDays, MODULE_KEYS, rolePermissions, type PayrollItemDetail, type PayrollRunDetail, type PayrollSummary } from '@wfp/shared';
 import { createApp } from '../src/app';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
@@ -58,7 +58,7 @@ beforeAll(async () => {
 afterAll(async () => { await dropCompany('T_STPAY'); await admin.$disconnect(); });
 
 describe('a staff payroll', () => {
-  let run: PayrollRunDetail;
+  let run: PayrollRunDetail, labor: PayrollRunDetail;
   it('is for the salary month of staff.schedule, numbered SP', async () => {
     expect(data(await hr.get('/payroll/period?category=staff&date=2026-04-20'))).toMatchObject({ from: '2026-04-01', to: '2026-04-30' });
     run = data(await make('staff', '2026-04-20'));
@@ -77,7 +77,7 @@ describe('a staff payroll', () => {
   it('a labor payroll leaves staff out, and a staff payroll leaves workers out', async () => {
     const worker = await person('labor', 1500);
     await april(worker, 'labor');
-    const labor = data<PayrollRunDetail>(await make('labor', '2026-04-10'));
+    labor = data<PayrollRunDetail>(await make('labor', '2026-04-10'));
     expect(labor.items.map((i) => i.employee.id)).toEqual([worker]);
     const again = data<PayrollRunDetail>(await hr.post(`/payroll/runs/${run.id}/calculate`));
     expect(again.items.map((i) => i.employee.id)).toEqual([accountant]);
@@ -96,5 +96,21 @@ describe('a staff payroll', () => {
     data(await hr.post(`/payroll/runs/${r.id}/approve`));
     const done = data<PayrollRunDetail>(await hr.post(`/payroll/runs/${r.id}/finalize`));
     expect(done.items[0]!.slipNumber).toMatch(/^PS-B1-25-/);
+  });
+
+  it('the summary for the accountant: staff by site adds up to the payroll, and without a category labor and staff come as a row each', async () => {
+    const staff = data<PayrollSummary>(await hr.get('/payroll/summary?category=staff&from=2026-04-01&to=2026-04-30'));
+    expect(staff.rows).toHaveLength(1);
+    expect(staff.rows[0]).toMatchObject({ category: 'staff', site: { id: HO }, people: 1, basic: 60000, gross: 60000, deductions: 6000, net: 54000 }); // 2 days of extra leave and 1 absent, at 2,000
+    expect(staff.runs).toBe(1);
+    // The labor payroll is not finalized yet: only staff.
+    expect(data<PayrollSummary>(await hr.get('/payroll/summary?from=2026-04-01&to=2026-04-30')).rows.map((r) => r.category)).toEqual(['staff']);
+    for (const step of ['submit', 'approve', 'finalize']) data(await hr.post(`/payroll/runs/${labor.id}/${step}`));
+    const all = data<PayrollSummary>(await hr.get('/payroll/summary?from=2026-04-01&to=2026-04-30'));
+    expect(all.runs).toBe(2);
+    expect(all.rows.map((r) => [r.site.id, r.category])).toEqual([[HO, 'labor'], [HO, 'staff']]);
+    expect(all.rows[0]!.net).toBe(labor.net);
+    expect(all.rows[1]!.net).toBe(54000);
+    expect((await hr.get('/payroll/summary?category=everyone&from=2026-04-01&to=2026-04-30')).status).toBe(400);
   });
 });

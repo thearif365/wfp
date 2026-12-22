@@ -1,5 +1,6 @@
 import { MODULE_KEYS, rolePermissions } from '@wfp/shared';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import fs from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser } from '../tests/helpers';
@@ -103,6 +104,18 @@ describe('staff payroll', () => {
     await hr.getByRole('heading', { name: /^Salary register SP-/ }).waitFor();
     await hr.getByText('Total, 2 staff').waitFor();
     await app.shot(hr, 'sp3-salary-register');
+  });
+
+  it('By site, All: labor and staff for the accountant, and an Excel file with the total of each project', async () => {
+    await hr.goto(`${app.url}/payroll/history?tab=sites&category=all`);
+    await hr.getByLabel('From', { exact: true }).fill('2026-04-01');
+    await hr.getByText(/· Staff$/).first().waitFor();
+    await hr.getByRole('row', { name: /^Total/ }).last().getByText('146,000.00').waitFor();
+    const [file] = await Promise.all([hr.waitForEvent('download'), hr.getByRole('button', { name: 'Excel', exact: true }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^Payroll by site 2026-04-01 to .*\.xlsx$/);
+    const text = fs.readFileSync(await file.path(), 'utf8');
+    for (const t of ['Payroll', 'Staff', 'Rounding', 'Total, no project', 'Labor and staff']) expect(text).toContain(t);
+    await app.shot(hr, 'sp5-payroll-by-site-all');
   });
 
   it('on a phone the staff payroll reads as cards', async () => {

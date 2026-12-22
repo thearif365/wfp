@@ -145,6 +145,7 @@ export interface PayrollPrint {
 /** One site's share of finalized payroll in a time: days at the site worked, the rest at the site that paid the worker. */
 export interface PayrollSiteSum {
   /** Null for a site without a project (the head office). */ project: { id: string; code: string; name: string } | null; site: { id: string; code: string; name: string };
+  /** Labor or staff: with both asked for, a site has a row for each. */ category: EmployeeCategory;
   people: number; days: number; overtimeHours: number;
   basic: number; overtime: number; allowances: number; gross: number; deductions: number; advances: number; rounding: number; net: number;
 }
