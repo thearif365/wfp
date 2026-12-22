@@ -47,7 +47,7 @@ export const MENU_UR: Record<string, string> = {
   workforce: 'افرادی قوت', time: 'حاضری اور چھٹی', payroll: 'تنخواہیں', reports: 'رپورٹیں', setup: 'ترتیبات',
   '/attendance/daily': 'روزانہ حاضری', '/attendance/history': 'حاضری کا ریکارڈ', '/attendance/pending': 'باقی حاضری', '/attendance/corrections': 'درستگیاں',
   '/attendance/overtime': 'اوور ٹائم کی منظوری', '/employees/labor': 'مزدور', '/employees/staff': 'عملہ', '/employees/transfers': 'سائٹ تبادلے',
-  '/leave': 'چھٹی', '/medical-leave': 'بیماری کی چھٹی', '/projects': 'منصوبے اور سائٹیں', '/reports': 'رپورٹیں',
+  '/leave': 'چھٹی', '/medical-leave': 'بیماری کی چھٹی', '/projects': 'منصوبے اور سائٹیں', '/reports': 'رپورٹیں', '/reports/daily-cost': 'روزانہ لاگت',
   '/payroll/labor': 'مزدوروں کی اجرت', '/payroll/staff': 'عملے کی تنخواہ', '/payroll/approval': 'تنخواہ کی منظوری', '/payroll/history': 'تنخواہوں کا ریکارڈ', '/payroll/advances': 'ایڈوانس',
 };
 

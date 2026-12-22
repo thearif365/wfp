@@ -595,8 +595,14 @@ stateDiagram-v2
 - **Summary by site** (`GET /payroll/summary`, Payroll History → By site): active items of finalized and paid runs whose period ends in the dates.
   Day pay and overtime from `payroll_item_days` go to the day's site; the rest of the gross (allowances, one-off amounts, and any cent between the
   day sums and the lines) and the deductions, advances and rounding go to the item's site, so the rows add up to the runs. Only sites the reader may see.
-- **Daily cost is an estimate** worked out from attendance when asked for, never stored, and never added to payroll. Staff daily
-  cost = salary ÷ days in the month. Totals for payable and paid come only from finalized runs.
+- **Daily cost is an estimate** (P9, `GET /reports/daily-cost`, `modules/reports/cost.service.ts`) worked out from attendance when asked for,
+  never stored, and never added to payroll. It runs the payroll's own sums: `inputsFor` (shared with payroll runs, which call it from
+  `gather`) reads each person's days, rules, wage and entries, and `laborPay` / `staffPay` give each day its pay and overtime pay at the site
+  worked. Labor is worked out for the days asked; staff for each whole salary month that touches them, because the salary of one day depends on
+  the month (*staff.divisor*). Allowances, one-off amounts and advances are left out: they belong to a payroll, not a day.
+  *cost.days* = payroll (what payroll would pay: present, paid leave, paid holidays, paid medical) or present (days at work only);
+  *cost.overtime* = approved, or waiting (overtime waiting for approval counts as approved; refused never). At most 92 days at a time;
+  Reports "View" per site. Totals for payable and paid come only from finalized runs.
 
 ## 9. Rights
 

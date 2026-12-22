@@ -26,6 +26,7 @@ import { projectsRouter } from './modules/projects/projects.routes';
 import { metaRouter } from './modules/meta/meta.routes';
 import { platformRouter } from './modules/platform/platform.routes';
 import { searchRouter } from './modules/search/search.routes';
+import { reportsRouter } from './modules/reports/reports.routes';
 import { openapi } from './openapi';
 import { logger } from './utils/logger';
 
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/api/v1', settingsRouter);
   app.use('/api/v1', backupsRouter);
   app.use('/api/v1', searchRouter);
+  app.use('/api/v1', reportsRouter);
 
   // The web app itself (desktop and production installs): files from WEB_DIR, and index.html for its own routes.
   const web = process.env.WEB_DIR || env.WEB_DIR;

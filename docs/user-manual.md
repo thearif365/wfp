@@ -498,6 +498,23 @@ with All), each project's total, the labor and staff totals, and the grand total
 - Allowances, one-off amounts, deductions, advances and rounding count at the site that **paid** the worker.
 - The lines add up to the payrolls' totals. Reversed payrolls are not counted. You see only the sites you may see payroll for.
 
+## Daily cost
+
+**Reports**, **Daily Cost** shows what each day of attendance costs, per site and project. It is an **estimate**, and says so on screen and
+on paper: it is never added to payroll. What was really paid comes only from finalized payroll (**Payroll History**, **By site**).
+
+- Pick the dates (at most 92 days at a time), a site or a project, and **All**, **Labor** or **Staff**.
+- The figures at the top: people present (or days present, for more than one day), days absent, overtime hours, labor pay, overtime,
+  staff pay and the estimated cost.
+- **By site** has a line for each site and labor or staff, each project's total and the total. **By day** has a line for each day, with
+  labor and staff apart. **Excel** has a line for each day, site and labor or staff.
+- Each day costs what payroll would pay for it: the wage of that day, or the salary ÷ the staff divisor (*staff.divisor*), with
+  approved overtime, counted at the site worked that day. Allowances, one-off amounts and advances are not in it.
+- **Rule** *cost.days*: **What payroll would pay** (the starting value: present, paid leave, paid holidays and paid medical leave) or
+  **Only days at work** (present or half day).
+- **Rule** *cost.overtime*: **No, approved overtime only** (the starting value) or **Yes, waiting overtime counts too**. Refused overtime never counts.
+- You see only the sites where you may see Reports.
+
 ## Attendance history
 
 **Attendance & Leave**, **Attendance History** looks back at what was entered. You see only your own sites, also the ones that are switched off by now.

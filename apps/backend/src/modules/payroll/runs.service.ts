@@ -292,25 +292,12 @@ export async function gather(tx: Tx, runId: string) {
   const run = await tx.payrollRun.findUniqueOrThrow({ where: { id: runId } });
   const category = run.category as EmployeeCategory, from = iso(run.periodFrom), to = iso(run.periodTo);
   const places = new Set(await placeSites(tx, run.scope as RunScope, run.siteId, run.projectId));
-  const [rules, holidays, allSites] = [await loadRules(tx), await loadHolidays(tx) as Holiday[], await tx.site.findMany({ select: { id: true, name: true, projectId: true } })];
-  const siteOf = new Map(allSites.map((s) => [s.id, s]));
-  const { read, used } = reader(rules);
+  const facts = await factsFor(tx);
+  const { rules, holidays, siteOf, read, used } = facts;
 
   // Everybody of the category who worked here at some time in the period, and whose site on their last day in it is one of the run's.
-  const people = await tx.employee.findMany({
-    where: { category, joiningDate: { lte: run.periodTo }, OR: [{ leavingDate: null }, { leavingDate: { gte: run.periodFrom } }],
-      assignments: { some: { fromDate: { lte: run.periodTo }, OR: [{ toDate: null }, { toDate: { gte: run.periodFrom } }] } } },
-    include: { assignments: true, designation: true, pay: { orderBy: { fromDate: 'asc' } } }, orderBy: [{ number: 'asc' }, { id: 'asc' }],
-  });
-  const stays = (e: (typeof people)[number]): Stay[] => e.assignments.map((a) => ({ siteId: a.siteId, projectId: siteOf.get(a.siteId)?.projectId ?? null, from: iso(a.fromDate), to: a.toDate && iso(a.toDate) }))
-    .sort((a, b) => (a.from < b.from ? -1 : 1));
-  const stayOn = (list: Stay[], d: string) => list.find((s) => s.from <= d && (!s.to || s.to >= d));
-  const lastDay = (e: (typeof people)[number]) => (e.leavingDate && iso(e.leavingDate) < to ? iso(e.leavingDate) : to);
-  const payOf = (e: (typeof people)[number]) => {
-    const list = stays(e), last = lastDay(e);
-    return stayOn(list, last) ?? list.filter((s) => s.from <= last).at(-1);
-  };
-  const mine = people.filter((e) => { const s = payOf(e); return s && places.has(s.siteId); });
+  const people = await peopleIn(tx, category, from, to);
+  const mine = people.filter((e) => { const s = homeOf(e, siteOf, to); return s && places.has(s.siteId); });
 
   // Somebody already in another payroll for these days is left out here.
   const elsewhere = await tx.payrollItem.findMany({
@@ -321,7 +308,46 @@ export async function gather(tx: Tx, runId: string) {
   const problems: RunProblem[] = [];
   for (const e of mine) if (taken.has(e.id)) problems.push({ kind: 'elsewhere', employeeId: e.id, name: e.name, text: `Already in payroll ${taken.get(e.id)} for these days: left out here.` });
   const paid = mine.filter((e) => !taken.has(e.id));
+  const out = await inputsFor(tx, category, from, to, paid, facts);
+  const hash = createHash('sha256').update(JSON.stringify({ people: out.map((g) => [g.employee, g.siteId, g.input]), left: problems })).digest('hex');
+  return { run, people: out, problems, used, holidays: holidays.filter((h) => h.to >= from && h.from <= to), hash };
+}
+
+/** Everything the sums read that is the same for everybody: rules, holidays, sites, and a rule reader that remembers what it used. */
+export async function factsFor(tx: Tx) {
+  const [rules, holidays, allSites] = [await loadRules(tx), await loadHolidays(tx) as Holiday[], await tx.site.findMany({ select: { id: true, name: true, projectId: true } })];
+  return { rules, holidays, siteOf: new Map(allSites.map((s) => [s.id, s])) as SiteOf, ...reader(rules) };
+}
+export type Facts = Awaited<ReturnType<typeof factsFor>>;
+type SiteOf = Map<string, { id: string; name: string; projectId: string | null }>;
+type Person = Prisma.EmployeeGetPayload<{ include: { assignments: true; designation: true; pay: true } }>;
+
+/** Everybody of the category employed and assigned somewhere at some time from `from` to `to`. */
+export function peopleIn(tx: Tx, category: EmployeeCategory, from: string, to: string, ids?: string[]): Promise<Person[]> {
+  return tx.employee.findMany({
+    where: { category, ...(ids ? { id: { in: ids } } : {}), joiningDate: { lte: toDate(to) }, OR: [{ leavingDate: null }, { leavingDate: { gte: toDate(from) } }],
+      assignments: { some: { fromDate: { lte: toDate(to) }, OR: [{ toDate: null }, { toDate: { gte: toDate(from) } }] } } },
+    include: { assignments: true, designation: true, pay: { orderBy: { fromDate: 'asc' } } }, orderBy: [{ number: 'asc' }, { id: 'asc' }],
+  });
+}
+const staysOf = (e: Person, siteOf: SiteOf): Stay[] => e.assignments.map((a) => ({ siteId: a.siteId, projectId: siteOf.get(a.siteId)?.projectId ?? null, from: iso(a.fromDate), to: a.toDate && iso(a.toDate) }))
+  .sort((a, b) => (a.from < b.from ? -1 : 1));
+const stayOn = (list: Stay[], d: string) => list.find((s) => s.from <= d && (!s.to || s.to >= d));
+const lastDayOf = (e: Person, to: string) => (e.leavingDate && iso(e.leavingDate) < to ? iso(e.leavingDate) : to);
+/** The site a person is paid from: where they are on their last day up to `to`. */
+const homeOf = (e: Person, siteOf: SiteOf, to: string) => {
+  const list = staysOf(e, siteOf), last = lastDayOf(e, to);
+  return stayOn(list, last) ?? list.filter((s) => s.from <= last).at(-1);
+};
+
+/**
+ * What laborPay or staffPay is given for each of these people from `from` to `to`: every day with its site, rules, wage and entry,
+ * the allowances, the one-off amounts and the advances. Payroll runs and the daily cost estimate both use it.
+ */
+export async function inputsFor(tx: Tx, category: EmployeeCategory, from: string, to: string, paid: Person[], facts: Facts): Promise<Gathered[]> {
+  const { rules, holidays, siteOf, read } = facts;
   const ids = paid.map((e) => e.id);
+  const stays = (e: Person) => staysOf(e, siteOf), lastDay = (e: Person) => lastDayOf(e, to), payOf = (e: Person) => homeOf(e, siteOf, to);
 
   // Entries a little before and after, for "present the working day before and after".
   const entries = await tx.attendanceEntry.findMany({
@@ -329,9 +355,9 @@ export async function gather(tx: Tx, runId: string) {
     include: { status: true, day: { select: { status: true } }, medical: { select: { dates: true } } },
   });
   const entryOf = new Map(entries.map((x) => [`${x.employeeId} ${iso(x.date)}`, x]));
-  const components = await tx.payComponent.findMany({ where: { employeeId: { in: ids }, fromDate: { lte: run.periodTo }, OR: [{ toDate: null }, { toDate: { gte: run.periodFrom } }] }, include: { item: true }, orderBy: [{ fromDate: 'asc' }, { id: 'asc' }] });
+  const components = await tx.payComponent.findMany({ where: { employeeId: { in: ids }, fromDate: { lte: toDate(to) }, OR: [{ toDate: null }, { toDate: { gte: toDate(from) } }] }, include: { item: true }, orderBy: [{ fromDate: 'asc' }, { id: 'asc' }] });
   const adjustments = await waitingAdjustments(tx, ids, from, to);
-  const advances = await tx.advance.findMany({ where: { employeeId: { in: ids }, status: 'active', givenOn: { lte: run.periodTo }, startsOn: { lte: run.periodTo } }, include: { recoveries: true }, orderBy: [{ givenOn: 'asc' }, { number: 'asc' }] });
+  const advances = await tx.advance.findMany({ where: { employeeId: { in: ids }, status: 'active', givenOn: { lte: toDate(to) }, startsOn: { lte: toDate(to) } }, include: { recoveries: true }, orderBy: [{ givenOn: 'asc' }, { number: 'asc' }] });
 
   const length = daysFrom(from, to) + 1;
   const above = await leaveAbove(tx, ids, from, to, rules);
@@ -378,8 +404,7 @@ export async function gather(tx: Tx, runId: string) {
       } as LaborPayIn | StaffPayIn,
     };
   });
-  const hash = createHash('sha256').update(JSON.stringify({ people: out.map((g) => [g.employee, g.siteId, g.input]), left: problems })).digest('hex');
-  return { run, people: out, problems, used, holidays: holidays.filter((h) => h.to >= from && h.from <= to), hash };
+  return out;
 }
 
 

@@ -77,7 +77,10 @@ export const MODULES = [
   },
   {
     key: 'reports', name: 'Reports', phase: 9, group: 'reports', icon: 'ChartColumn',
-    pages: [{ path: '/reports', label: 'Reports', icon: 'ChartColumn', need: 'view', keywords: 'register cost summary export print' }],
+    pages: [
+      { path: '/reports', label: 'Reports', icon: 'ChartColumn', need: 'view', keywords: 'register cost summary export print' },
+      { path: '/reports/daily-cost', label: 'Daily Cost', icon: 'Coins', need: 'view', keywords: 'daily cost expense workforce manpower estimate', built: true },
+    ],
   },
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 

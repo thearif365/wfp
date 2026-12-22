@@ -213,6 +213,8 @@ Object.assign(SITE, {
   'post /payroll/runs/:id/reverse': [{ path: () => `/payroll/runs/${w.run}/reverse`, body: () => ({ reason: 'Wrong wages' }), status: 404 }],
   'get /payroll/runs/:id/print': [{ path: () => `/payroll/runs/${w.run}/print`, status: 404 }],
   'get /payroll/summary': ['?category=labor&from=2026-01-01&to=2026-12-31'].map((q) => ({ path: () => `/payroll/summary${q}`, status: 200 })),
+  'get /reports/daily-cost': [{ path: () => '/reports/daily-cost?from=2026-05-15&to=2026-06-15', status: 200 },
+    { path: () => `/reports/daily-cost?from=2026-05-15&to=2026-06-15&siteId=${w.hidden}`, status: 404 }, { path: () => `/reports/daily-cost?from=2026-05-15&to=2026-06-15&projectId=${w.hiddenProject}`, status: 404 }],
   'post /leave/adjustments': [{ path: () => '/leave/adjustments', body: () => ({ employeeId: w.worker, month: '2026-06', kind: 'change', days: 1, reason: 'x' }), status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({

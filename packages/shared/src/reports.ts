@@ -2,7 +2,7 @@
  * Reports. One registry used by the menu, the search box and the reports home page.
  * Every report filters by dates (or one date), project, site, category and employee, and prints and exports.
  * Seeing a report needs `reports.view` in the site; the numbers come from the same records as the screens.
- * Empty until the first report is built (Phase 9 in docs/PHASES.md): add each report here when its page works.
+ * Add each report here when its page works.
  */
 export interface ReportDef {
   key: string;
@@ -17,7 +17,11 @@ export interface ReportDef {
 }
 
 export type ReportKey = string;
-export const REPORTS: ReportDef[] = [];
+export const REPORTS: ReportDef[] = [
+  { key: 'daily-cost', path: '/reports/daily-cost', label: 'Daily Cost', icon: 'Coins', area: 'Management', range: true,
+    about: 'An estimate of what each day of attendance costs, per site and project. It is not payroll: finalized payroll is what was really paid.',
+    keywords: 'daily cost expense workforce manpower estimate labor staff overtime' },
+];
 export const reportDef = (key: string) => REPORTS.find((r) => r.key === key);
 
 /**

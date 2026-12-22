@@ -191,6 +191,13 @@ export const RULES: RuleDef[] = [
     { help: 'A day with nothing entered holds a labor payroll up. For staff, see Staff pay.' }),
   pickOne('payroll.steps', 'Payroll','Which steps does a payroll go through?', [['review', 'HR reviews it, then it is approved'], ['approve', 'It is approved at once']], 'review', { timing: 'period', scopes: COMPANY }),
 
+  // ---- Daily cost (an estimate for management; never added to payroll) ----
+  pickOne('cost.days', 'Daily cost', 'Which days does the daily cost estimate count?',
+    [['payroll', 'What payroll would pay: present, paid leave, paid holidays, paid medical leave'], ['present', 'Only days at work (present or half day)']], 'payroll',
+    { help: 'At the wage of the day, or the salary ÷ the staff divisor. The estimate is never added to payroll: finalized payroll is what was really paid.' }),
+  pickOne('cost.overtime', 'Daily cost', 'Does overtime waiting for approval count in the daily cost estimate?',
+    [['approved', 'No, approved overtime only'], ['waiting', 'Yes, waiting overtime counts too']], 'approved', { help: 'Refused overtime never counts.' }),
+
   // ---- Site transfers and rule changes ----
   pickOne('transfer.approval', 'Approvals', 'Does a site transfer need approval?', [['always', 'Yes, always'], ['project', 'Only to another project'], ['never', 'No, it counts at once']], 'always', { timing: 'now', scopes: COMPANY, help: 'Approving needs the right "Approve transfers" at both sites.' }),
   yesNo('rules.approval', 'Approvals', 'Does a change of these rules need approval?', false, { timing: 'now', scopes: COMPANY, everybody: true, help: 'Approving needs the right "Approve rule changes" at every site the rule counts for. A change that waits counts for nothing.' }),

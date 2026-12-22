@@ -1,25 +1,30 @@
 import { datePresets, reportDef, type ReportKey } from '@wfp/shared';
-import type { ReactNode } from 'react';
-import { ExportButtons } from './PrintPage';
-import { Field, FormGrid, PageHeader, TableState } from './ui';
+import { useState, type ReactNode } from 'react';
+import { ExportButtons, PrintHead } from './PrintPage';
+import { ListHeader, TableState } from './ui';
 import { useFormat } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { useReportFilters } from '@/lib/reports';
+import type { XlsxCell } from '@/lib/xlsx';
 
 /**
- * Frame of every report (Phase 8): title, Print · PDF · Excel · Email (ExportButtons; Excel uses the report's own rows), the filters (dates or one date, site, extras),
- * a heading that shows only on paper (company, report, period, site), then the report itself.
- * Printing hides the menu, the top bar and the filters.
+ * Frame of every report (Phase 9), in the Modern design: the title with Print · PDF · Excel · Email (Excel uses the report's own rows,
+ * a column for each detail), the filters on one line (period, dates or one date, site, the report's own), a heading that shows only
+ * on paper (company, report, period, site and filters), then the report. Printing hides the menu, the top bar and the filters.
  */
-export function ReportPage({ report, mode = 'range', filters, csv, loading, error, empty, emptyText, note, children, actions, printHead = true }: {
-  report: ReportKey; mode?: 'range' | 'date'; filters?: ReactNode; csv?: () => unknown[][];
-  loading?: boolean; error?: unknown; empty?: boolean; emptyText?: string; note?: ReactNode; children?: ReactNode; actions?: ReactNode;
-  /** false: the report prints its own heading (its own layout). */
-  printHead?: boolean;
+export function ReportPage({ report, mode = 'range', filters, details = [], rows, loading, error, empty, emptyText, note, children, search }: {
+  report: ReportKey; mode?: 'range' | 'date'; filters?: ReactNode;
+  /** More words for the paper heading: the report's own filters. */
+  details?: (string | null | undefined | false)[];
+  rows?: () => XlsxCell[][];
+  loading?: boolean; error?: unknown; empty?: boolean; emptyText?: string; note?: ReactNode; children?: ReactNode;
+  /** The filter box, when the report has one. */
+  search?: [string, (s: string) => void];
 }) {
   const f = useReportFilters();
   const fmt = useFormat();
   const { me } = useAuth();
+  const [own, setOwn] = useState('');
   const def = reportDef(report)!;
   const period = mode === 'date' ? `On ${fmt.date(f.date)}` : `${fmt.date(f.from)} to ${fmt.date(f.to)}`;
   const ready = !loading && !error && !empty;
@@ -27,46 +32,30 @@ export function ReportPage({ report, mode = 'range', filters, csv, loading, erro
   const presets = datePresets(fmt.today(), Number(me?.settings.fiscalYearStartMonth) || 1).filter((p) => mode === 'range' || ['today', 'yesterday', 'last-month', 'last-year'].includes(p.key));
   const current = presets.find((p) => (mode === 'range' ? p.from === f.from && p.to === f.to : p.to === f.date))?.key ?? '';
   const pick = (key: string) => { const p = presets.find((x) => x.key === key); if (p) f.set(mode === 'range' ? { from: p.from, to: p.to } : { date: p.to }); };
+  const [typed, setTyped] = search ?? [own, setOwn];
   return (
     <div className="report-page">
-      <div className="no-print">
-        <PageHeader title={def.label} subtitle={def.about} actions={<>
-          {actions}
-          <ExportButtons disabled={!ready} rows={csv as (() => (string | number | null)[][]) | undefined} name={`${def.label} - ${period} - ${f.siteName}`} />
-        </>} />
-        <FormGrid cols={4}>
-          <Field label="Period">
-            <select value={current} onChange={(e) => pick(e.target.value)} aria-label="Period">
-              {!current && <option value="">Your dates</option>}
-              {presets.map((p) => <option key={p.key} value={p.key}>{mode === 'date' && p.key === 'last-month' ? 'End of last month' : mode === 'date' && p.key === 'last-year' ? 'End of last financial year' : p.label}</option>)}
-            </select>
-          </Field>
-          {mode === 'range' ? (
-            <>
-              <Field label="From"><input type="date" value={f.from} onChange={(e) => f.set({ from: e.target.value })} /></Field>
-              <Field label="To"><input type="date" value={f.to} onChange={(e) => f.set({ to: e.target.value })} /></Field>
-            </>
-          ) : (
-            <Field label="On date"><input type="date" value={f.date} onChange={(e) => f.set({ date: e.target.value })} /></Field>
-          )}
+      <ListHeader title={def.label} subtitle={def.about} search={typed} onSearch={setTyped}
+        tools={<ExportButtons disabled={!ready} rows={rows} name={`${def.label} - ${period} - ${f.siteName}`} />}
+        filters={<>
+          <select value={current} onChange={(e) => pick(e.target.value)} aria-label="Period">
+            {!current && <option value="">Your dates</option>}
+            {presets.map((p) => <option key={p.key} value={p.key}>{mode === 'date' && p.key === 'last-month' ? 'End of last month' : mode === 'date' && p.key === 'last-year' ? 'End of last financial year' : p.label}</option>)}
+          </select>
+          {mode === 'range' ? <>
+            <label className="from-to">From<input type="date" value={f.from} max={f.to || undefined} onChange={(e) => f.set({ from: e.target.value })} /></label>
+            <label className="from-to">To<input type="date" value={f.to} min={f.from || undefined} onChange={(e) => f.set({ to: e.target.value })} /></label>
+          </> : <label className="from-to">On<input type="date" value={f.date} onChange={(e) => f.set({ date: e.target.value })} /></label>}
           {!f.siteFixed && f.sites.length > 1 && (
-            <Field label="Site">
-              <select value={f.siteId} onChange={(e) => f.set({ site: e.target.value || 'all' })}>
-                <option value="">All my sites</option>
-                {f.sites.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-            </Field>
+            <select aria-label="Site" value={f.siteId} onChange={(e) => f.set({ site: e.target.value || 'all' })}>
+              <option value="">All my sites</option>
+              {f.sites.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
           )}
           {filters}
-        </FormGrid>
-      </div>
-      {printHead && (
-        <div className="report-print-head print-head">
-          <div className="cell-main">{me?.company?.name}</div>
-          <div>{def.label} · {period} · {f.siteName}</div>
-        </div>
-      )}
-      {note && <p className="table-note no-print">{note}</p>}
+        </>} />
+      <PrintHead title={def.label} details={[period, f.siteName, ...details, typed.trim() && `Filter: ${typed.trim()}`]} />
+      {note && <div className="report-note">{note}</div>}
       <div className="report-body">
         {ready && children}
         <TableState loading={loading} error={error} empty={!loading && !error && empty} emptyText={emptyText ?? 'Nothing in these dates.'} />
