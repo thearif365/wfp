@@ -55,6 +55,10 @@ still need setting up, under **Sites to set up**, and none once nothing is missi
 
 You see only the sites you are allowed to see. Timekeepers keep the simple Home.
 
+**Management sees a read-only Home** (anyone who may see Reports but not approve attendance): the same day at the sites, the cost
+estimate, payroll figures and site rows as HR, without the lines that lead to decisions. Below them, **Payroll by site, last six months**
+shows what finalized payroll cost at each site, month by month. **Site Comparison** opens the full report.
+
 ## Finding things
 
 Press **Ctrl K**, or use the box at the top, and type a name or a page. The star next to a menu item puts it under
@@ -529,6 +533,18 @@ on paper: it is never added to payroll. What was really paid comes only from fin
   **Only days at work** (present or half day).
 - **Rule** *cost.overtime*: **No, approved overtime only** (the starting value) or **Yes, waiting overtime counts too**. Refused overtime never counts.
 - You see only the sites where you may see Reports.
+
+## Site comparison
+
+**Reports → Site Comparison** puts the sites side by side, a column for each month, from **finalized payroll** only (never an estimate).
+
+- Pick the dates: whole months are counted. It opens on the last six months; at most 24 months at a time.
+- Each month counts the payrolls whose pay period **ends** in it. The figure is pay less deductions; advances that were recovered still
+  count, because they were paid out before. Days worked at a site count there; allowances and the rest at the site that pays the person.
+  These are the same sums as **Payroll History → By site**.
+- **Show** picks the figure: Total, Labor, Staff or Overtime. **Rows** shows each site (grouped by project, with a line per project)
+  or one line per project.
+- Print, PDF, Excel and Email are at the top. Excel has a row for each site and month, with labor, staff, overtime and total.
 
 ## Attendance history
 

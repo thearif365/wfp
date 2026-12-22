@@ -611,6 +611,12 @@ stateDiagram-v2
   previous salary month (`periodOf(...).previous`), finalized but unpaid (`paidOn` empty), and paid this month, each summed over the items
   at sites the reader may see in Payroll; without Payroll "View" the part is left out. Shown to people with Reports "View" and
   *attendance.approve*; the site boards below it then show only sites that still need setting up. The Management dashboard and the timekeeper's Home are separate.
+- **Management dashboard and site comparison** (P9, `GET /reports/site-comparison?from=YYYY-MM&to=YYYY-MM`,
+  `modules/reports/comparison.service.ts`, `pages/home/ManagementDashboard.tsx`, `pages/reports/SiteComparisonPage.tsx`): Management
+  (Reports "View" without *attendance.approve*) gets the HR dashboard read only, then six months of finalized payroll per site. The
+  comparison calls `payrollSummary` (Payroll History → By site) once a month, so the two can never disagree: a run counts in the month its
+  period ends, days at the site worked, the rest at the paying site. Cost = gross less deductions. Needs Reports and Payroll "View";
+  only sites with both are counted. At most 24 months. Never estimates: daily cost stays apart.
 
 ## 9. Rights
 

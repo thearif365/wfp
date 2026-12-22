@@ -439,6 +439,8 @@ a.tp-tile:hover, .tp-hero:hover { box-shadow: var(--shadow); }
   .phone-cards td input, .phone-cards td select { height: 44px; font-size: 16px; border-color: var(--border) !important; background: var(--bg) !important; text-align: left; }
   .phone-cards tfoot tr { grid-template-columns: 1fr; background: var(--surface); }
   .phone-cards tfoot td:empty { display: none; }
+  .phone-cards.compare tfoot tr, .phone-cards.compare tr.subtotal { grid-template-columns: 1fr 1fr; }
+  .phone-cards.compare tfoot th, .phone-cards.compare tr.subtotal th { grid-column: 1 / -1; }
   .table-wrap.entry:has(.phone-cards) { overflow: visible; border: 0; }
   .form-actions.sticky { flex-wrap: wrap; }
   .form-actions.sticky .btn.primary { flex: 1; height: 48px; font-size: 1rem; }

@@ -12,6 +12,7 @@ import { buildNav, navIn, splitByReady } from '@/lib/nav';
 import { Speaks, useLanguage } from '@/lib/language';
 import { HOME_WORDS, type HomeWords } from '@/lib/words';
 import { HrDashboard } from './home/HrDashboard';
+import { ManagementDashboard } from './home/ManagementDashboard';
 
 interface Project { id: string; name: string }
 interface Person { id: string; role: SitePersonRole; name: string; toDate: string | null; needsRights: boolean }
@@ -36,6 +37,8 @@ export function HomePage() {
   const maySee = me.role !== 'platform_owner' && can(me, 'projects');
   // HR (Reports "View" and approves attendance) gets the dashboard in place of the site boards; it has a row per site.
   const hr = me.role !== 'platform_owner' && can(me, 'reports') && hasRight(me, 'attendance.approve');
+  // Management (Reports "View", no attendance approval): the same day read only, and payroll by site over the last months.
+  const boss = !hr && me.role !== 'platform_owner' && can(me, 'reports');
 
   return (
     <Speaks lang={me.role === 'platform_owner' ? 'en' : lang} className="home">
@@ -48,7 +51,8 @@ export function HomePage() {
       {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules w={w} />}
       {me.role !== 'platform_owner' && hasRight(me, 'attendance.approve') && <MissingSheets w={w} />}
       {hr && <Speaks lang="en"><HrDashboard /></Speaks>}
-      {maySee && <SiteBoards onlyNeeds={hr} />}
+      {boss && <Speaks lang="en"><ManagementDashboard /></Speaks>}
+      {maySee && !boss && <SiteBoards onlyNeeds={hr} />}
       {me.role === 'user' && !maySee && me.sites.length > 0 && (
         <section>
           <h2>{me.sites.length === 1 ? w.yourSite : w.yourSites}</h2>

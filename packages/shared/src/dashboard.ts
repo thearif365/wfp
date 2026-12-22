@@ -36,3 +36,27 @@ export interface HrDashboard {
   payroll: { labor: DashboardPayroll | null; staff: DashboardPayroll | null; payable: number; paidThisMonth: number } | null;
   sites: DashboardSite[];
 }
+
+/**
+ * Site comparison (Phase 9, Management): finalized payroll per site and month, by the month the pay period ends.
+ * labor and staff are what the payroll cost: gross pay less deductions (advances recovered still count: they were paid out before).
+ * overtime is part of them, shown on its own. Never an estimate.
+ */
+export interface MonthSum { labor: number; staff: number; overtime: number; cost: number }
+export interface ComparisonRow {
+  project: { id: string; code: string; name: string } | null;
+  site: { id: string; code: string; name: string; kind: 'head_office' | 'site' };
+  /** One per month of SiteComparison.months. */
+  months: MonthSum[];
+  total: MonthSum;
+}
+export interface SiteComparison { from: string; to: string; months: string[]; rows: ComparisonRow[]; totals: MonthSum[]; total: MonthSum }
+export const COMPARE_MAX_MONTHS = 24;
+/** The months from one YYYY-MM to another, both included. */
+export function monthsBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  let [y, m] = from.split('-').map(Number) as [number, number];
+  const [ty, tm] = to.split('-').map(Number) as [number, number];
+  while (y < ty || (y === ty && m <= tm)) { out.push(`${y}-${String(m).padStart(2, '0')}`); m += 1; if (m > 12) { m = 1; y += 1; } }
+  return out;
+}

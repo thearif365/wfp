@@ -21,6 +21,9 @@ export const REPORTS: ReportDef[] = [
   { key: 'daily-cost', path: '/reports/daily-cost', label: 'Daily Cost', icon: 'Coins', area: 'Management', range: true,
     about: 'An estimate of what each day of attendance costs, per site and project. It is not payroll: finalized payroll is what was really paid.',
     keywords: 'daily cost expense workforce manpower estimate labor staff overtime' },
+  { key: 'site-comparison', path: '/reports/site-comparison', label: 'Site Comparison', icon: 'ChartColumn', area: 'Management', range: true,
+    about: 'What finalized payroll cost at each site and project, month by month, side by side.',
+    keywords: 'site comparison project monthly expense workforce payroll cost compare' },
 ];
 export const reportDef = (key: string) => REPORTS.find((r) => r.key === key);
 

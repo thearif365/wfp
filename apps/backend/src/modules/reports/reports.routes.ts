@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
+import { siteComparison } from './comparison.service';
 import { dailyCost } from './cost.service';
 import { hrDashboard } from './dashboard.service';
 
@@ -20,4 +21,10 @@ reportsRouter.get('/reports/daily-cost', h(async (req, res) => {
 reportsRouter.get('/reports/dashboard', h(async (req, res) => {
   const q = z.object({ date: day.optional() }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => hrDashboard(tx, req.ctx!, q)) });
+}));
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+reportsRouter.get('/reports/site-comparison', h(async (req, res) => {
+  const q = z.object({ from: month, to: month, siteId: uuid.optional(), projectId: uuid.optional() }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => siteComparison(tx, req.ctx!, q)) });
 }));

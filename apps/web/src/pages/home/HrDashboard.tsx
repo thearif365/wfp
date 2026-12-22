@@ -32,8 +32,9 @@ export function issuesOf(s: Pick<DashboardSite, 'issues' | 'kind' | 'timekeepers
 /**
  * Home for HR: one day at the sites the reader may see. Counts, sheets still due, what waits for a decision, the cost of the day
  * (an ESTIMATE, like Reports → Daily Cost) and payroll from payroll runs. A site's row opens its attendance of that day.
+ * readOnly (Management): the same, without the lines that lead to decisions.
  */
-export function HrDashboard() {
+export function HrDashboard({ readOnly = false }: { readOnly?: boolean }) {
   const fmt = useFormat();
   const today = fmt.today();
   const [date, setDate] = useState(today);
@@ -62,7 +63,7 @@ export function HrDashboard() {
           <div><dt>Sheets not sent</dt><dd>{d.counts.sheetsDue}{d.counts.sheetsOverdue > 0 && <span className="signal-note small"> {d.counts.sheetsOverdue} late</span>}</dd></div>
         </dl>
 
-        <Waiting d={d} />
+        {!readOnly && <Waiting d={d} />}
 
         <div className="board-panels">
           <div className="panel">
