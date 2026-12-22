@@ -218,6 +218,15 @@ erDiagram
 - `payroll_items` has an exclusion constraint on employee and period for every run that is not reversed. The database itself
   refuses to pay anyone twice for the same days, even after the pay schedule changes.
 - `payroll_item_days` copies each day's site, project, status, hours, wage and cost. Site and project cost comes from these rows.
+- `pay_components` are dated like pay: a new amount for the same item ends the open row the day before; other overlaps are refused.
+  The item's kind (allowance or deduction) and who it is for (labor, staff, both) live on the list entry (`pay_item`), so the company
+  names its own. Seeing them needs `wages.view`, changing them `wages.change`, the same as the wage.
+- An advance keeps its plan (`how`: an amount each payroll, everything, or equal parts) and its recoveries; what is left is worked out,
+  never stored. `advanceDue` (what one payroll would take) and `shareAdvances` (the limit of *payroll.advances*, oldest advance first)
+  are pure functions in the shared package. Cash repayments are recoveries without a payroll item, so a payroll sees them at once.
+- An advance belongs to the site where it was given, but HR at the person's current site sees it too, so a transfer never stops recovery.
+- One-off amounts (`payroll_adjustments`, source `hr` or `correction`) are taken by the payroll whose period holds `for_date`. Once a
+  payroll item points at one it cannot be removed; an opposite amount corrects it.
 
 ## 4. Rules engine
 
@@ -595,6 +604,7 @@ Corrections and Medical Leave, in English or Urdu.
 | Pay calculated by pure functions | Hundreds of cases can be tested in seconds |
 | Payroll keeps full copies | It can be printed the same in ten years, whatever changes since |
 | Leave balance worked out from the register, the rules and HR's adjustments | A stored balance drifts when something is corrected. A day of paid leave counts because it is on the register, however it got there |
+| What is left of an advance worked out from its recoveries | Cash and payroll recoveries, a reversal giving them back: one sum, never a balance to keep in step |
 | No ledger | The owner chose payroll only, with an Excel summary for the accountant |
 | Optional phone code uses an authenticator app | Works without SMS cost or an outside service |
 | Reports worked out on request; PDF through the browser's print | Nothing stored can go stale, and no PDF engine to look after on the server |

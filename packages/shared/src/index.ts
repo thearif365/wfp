@@ -21,3 +21,4 @@ export * from './holidays';
 export * from './leave';
 export * from './medical';
 export * from './notifications';
+export * from './payroll';

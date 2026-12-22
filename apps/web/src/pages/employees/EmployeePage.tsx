@@ -15,6 +15,8 @@ import { PersonMonth } from '../attendance/PersonMonth';
 import { Documents } from './Documents';
 import { EmployeeForm } from './EmployeeForm';
 import { History } from './History';
+import { PayItems } from './PayItems';
+import { PersonAdvances } from './PersonAdvances';
 import { PersonLeave } from './PersonLeave';
 import { Photo, PhotoButtons } from './Photo';
 import { TransferForm } from './TransferForm';
@@ -128,6 +130,8 @@ export function EmployeePage() {
               {facts([['Paid by', e.paymentMethod?.name], ['Bank or wallet', e.bankName], ['Account title', e.accountTitle], ['Account number', e.accountNumber]])}
             </section>
           )}
+          {e.seesPay && <PayItems employee={e} />}
+          {me && can(me, 'payroll', 'view', e.site.id) && <PersonAdvances employee={e} />}
           <section className="panel">
             <h2>Sites</h2>
             <div className="table-wrap"><table className="grid">

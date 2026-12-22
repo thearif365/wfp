@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from './middleware/error';
 import { attendanceRouter } from './modules/attendance/attendance.routes';
 import { leaveRouter } from './modules/leave/leave.routes';
 import { medicalRouter } from './modules/medical/medical.routes';
+import { payrollRouter } from './modules/payroll/payroll.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
 import { calendarRouter } from './modules/calendar/calendar.routes';
 import { listsRouter } from './modules/lists/lists.routes';
@@ -89,6 +90,7 @@ export function createApp() {
   app.use('/api/v1', attendanceRouter);
   app.use('/api/v1', leaveRouter);
   app.use('/api/v1', medicalRouter);
+  app.use('/api/v1', payrollRouter);
   app.use('/api/v1', notificationsRouter);
   app.use('/api/v1', settingsRouter);
   app.use('/api/v1', backupsRouter);

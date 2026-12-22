@@ -59,6 +59,22 @@ export const LIST_KINDS: ListKind[] = [
     ],
   },
   {
+    key: 'pay_item', name: 'Allowances and deductions',
+    extraFields: [
+      { key: 'kind', label: 'Kind', type: 'select', options: [{ value: 'allowance', label: 'Allowance (paid)' }, { value: 'deduction', label: 'Deduction (taken)' }], help: 'An allowance adds to the pay, a deduction takes from it.' },
+      forCategory,
+    ],
+    defaults: [
+      { code: 'FOOD', name: 'Food allowance', extra: { kind: 'allowance', category: 'both' } },
+      { code: 'TRAVEL', name: 'Travel allowance', extra: { kind: 'allowance', category: 'both' } },
+      { code: 'HOUSING', name: 'Accommodation allowance', extra: { kind: 'allowance', category: 'staff' } },
+      { code: 'MOBILE', name: 'Mobile allowance', extra: { kind: 'allowance', category: 'staff' } },
+      { code: 'MESS', name: 'Mess charges', extra: { kind: 'deduction', category: 'both' } },
+      { code: 'CAMP', name: 'Camp accommodation charges', extra: { kind: 'deduction', category: 'labor' } },
+      { code: 'TOOLS', name: 'Tools and safety gear', extra: { kind: 'deduction', category: 'both' } },
+    ],
+  },
+  {
     key: 'payment_method', name: 'Payment methods',
     defaults: [{ code: 'CASH', name: 'Cash' }, { code: 'BANK', name: 'Bank transfer' }, { code: 'CHEQUE', name: 'Cheque' }, { code: 'WALLET', name: 'Mobile wallet' }],
   },

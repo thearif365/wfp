@@ -74,6 +74,10 @@ model Company {
   leaves        LeaveRequest[]
   leaveChanges  LeaveAdjustment[]
   medicals      MedicalLeave[]
+  payItems      PayComponent[]
+  advances      Advance[]
+  recoveries    AdvanceRecovery[]
+  payChanges    PayrollAdjustment[]
   notifications Notification[]
   deliveries    NotificationDelivery[]
   offlineSends  OfflineSend[]
@@ -155,6 +159,7 @@ model Site {
   corrections AttendanceCorrection[]
   leaves      LeaveRequest[]
   medicals    MedicalLeave[]
+  advances    Advance[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -277,6 +282,9 @@ model ListItem {
   departmentOf    Employee[]     @relation("department")
   paymentMethodOf Employee[]     @relation("paymentMethod")
   documentTypeOf  EmployeeFile[]
+  payItemOf       PayComponent[]
+  paidByOf        Advance[]
+  adjustmentOf    PayrollAdjustment[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, kind, code])
@@ -331,6 +339,9 @@ model Employee {
   leaves       LeaveRequest[]
   leaveChanges LeaveAdjustment[]
   medicals     MedicalLeave[]
+  payItems     PayComponent[]
+  advances     Advance[]
+  payChanges   PayrollAdjustment[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -938,4 +949,121 @@ model PublicHoliday {
 
   @@index([tenantId, fromDate])
   @@map("public_holidays")
+}
+
+
+/// An allowance or a deduction of one person, every pay period or for every day worked, from a date (to a date). The kinds are
+/// the list "pay_item" (each says allowance or deduction). Never changed: a new amount is a new row, the old one gets a last day.
+model PayComponent {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  itemId     String    @map("item_id") @db.Uuid
+  /// day = for every day paid | period = once a pay period
+  basis      String
+  amount     Decimal   @db.Decimal(19, 4)
+  fromDate   DateTime  @map("from_date") @db.Date
+  toDate     DateTime? @map("to_date") @db.Date
+  note       String?
+  setBy      String    @map("set_by")
+  setById    String    @map("set_by_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  item     ListItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, employeeId, fromDate])
+  @@map("pay_components")
+}
+
+/// Money given to a person ahead of pay. Payroll recovers it as the advance says (an amount each payroll, all at once, or in equal
+/// parts), never more than payroll.advances allows; it can also be paid back in cash.
+model Advance {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  number          String
+  employeeId      String    @map("employee_id") @db.Uuid
+  /// The person's site when it was given (numbering, rights).
+  siteId          String    @map("site_id") @db.Uuid
+  givenOn         DateTime  @map("given_on") @db.Date
+  amount          Decimal   @db.Decimal(19, 4)
+  /// amount = a fixed amount each payroll | all = at the next payroll | parts = in equal parts
+  how             String
+  perPayroll      Decimal?  @map("per_payroll") @db.Decimal(19, 4)
+  parts           Int?
+  /// Payrolls whose period ends before this day do not recover it.
+  startsOn        DateTime  @map("starts_on") @db.Date
+  reason          String
+  paymentMethodId String?   @map("payment_method_id") @db.Uuid
+  /// active | cancelled. Recovered in full is worked out from the recoveries.
+  status          String    @default("active")
+  givenBy         String    @map("given_by")
+  givenById       String    @map("given_by_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledBy     String?   @map("cancelled_by")
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason    String?   @map("cancel_reason")
+
+  company       Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee      Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  site          Site              @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  paymentMethod ListItem?         @relation(fields: [tenantId, paymentMethodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  recoveries    AdvanceRecovery[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, employeeId])
+  @@map("advances")
+}
+
+/// What came back of an advance: from a payroll (payroll_item_id) or paid back in cash.
+model AdvanceRecovery {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  advanceId     String   @map("advance_id") @db.Uuid
+  date          DateTime @db.Date
+  amount        Decimal  @db.Decimal(19, 4)
+  /// payroll | cash
+  kind          String
+  payrollItemId String?  @map("payroll_item_id") @db.Uuid
+  note          String?
+  madeBy        String   @map("made_by")
+  madeById      String   @map("made_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  advance Advance @relation(fields: [tenantId, advanceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, advanceId])
+  @@map("advance_recoveries")
+}
+
+/// A one-off amount for one person, paid or taken in the payroll whose period holds for_date (or the next one, if that is finalized).
+/// HR enters them; a correction of a day already in a finalized payroll makes one too (source correction).
+model PayrollAdjustment {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  /// An entry of the list pay_item, or none.
+  itemId        String?  @map("item_id") @db.Uuid
+  /// earning | deduction
+  kind          String
+  amount        Decimal  @db.Decimal(19, 4)
+  forDate       DateTime @map("for_date") @db.Date
+  reason        String
+  /// hr | correction
+  source        String   @default("hr")
+  /// The payroll that used it.
+  payrollItemId String?  @map("payroll_item_id") @db.Uuid
+  madeBy        String   @map("made_by")
+  madeById      String   @map("made_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  item     ListItem? @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, employeeId, forDate])
+  @@map("payroll_adjustments")
 }

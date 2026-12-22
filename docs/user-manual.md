@@ -358,6 +358,31 @@ The rules (**HR and payroll rules**, Medical leave): whether it is paid, in part
 year, the financial year, or a year from the joining date); when a certificate is needed; the longest medical leave; whether it uses up ordinary paid
 leave (then the leave balance counts those days); whether it needs approval. Days over the paid days of the year stay medical leave, but unpaid.
 
+## Allowances, advances and one-off amounts
+
+These are what a payroll adds to the wage or takes from it. The payroll itself comes in the next part of Phase 7.
+
+**Allowances and deductions of a person.** On the person's page, panel **Allowances and deductions** (only for whoever may see wages).
+**Add**: pick what it is (food allowance, mess charges …), the amount, and **How often**: *For every day paid* (the amount times the days the payroll
+pays) or *Once a pay period*. Give the first day, and a last day if it stops. A new amount for something already set ends the old one the day before,
+so the history stays. **End** gives a last day; the bin removes one entered by mistake. Only HR with the right to change wages may do this;
+the HR officer sees it, the timekeeper does not. The list of allowances and deductions is under **Lists** (*Allowances and deductions*): each says
+whether it is paid or taken, and whether it is for labor, staff or both.
+
+**Advances.** **Payroll**, **Advances**, **Give an advance**: pick the person, the day, the amount, how it was paid, the reason, and how payroll takes it
+back: *An amount each payroll*, *All at the next payroll*, or *In equal parts* (the last part takes what is left, so the parts add up exactly).
+**Start taking it back from** waits a while before the first payroll takes anything. Each advance gets a number (AD-…).
+A payroll never takes more than the payroll rules allow (*payroll.advances*, a share of the pay); what it cannot take stays owing, oldest advance first.
+- **Paid back** records money brought back in cash; payroll then takes only what is left. Open the advance number to see everything that came back;
+  a cash repayment entered by mistake can be taken back there.
+- **Cancel** is only for an advance nothing came back from yet.
+- The list shows what was given, what came back and what is still owing, with Print, PDF and Excel. HR at the site where the person works now also
+  sees advances given at an earlier site, to recover them.
+
+**One-off amounts.** **Payroll**, **Advances**, tab **One-off amounts**, or **Add amount** on the person's page (panel *Advances and one-off amounts*):
+an amount paid to them or taken from them once, for the payroll of the day you give, with a reason (a bonus, a lost helmet …). An item from the list
+is optional. Once a payroll has taken it, it cannot be removed: add an opposite amount instead.
+
 ## Attendance history
 
 **Attendance & Leave**, **Attendance History** looks back at what was entered. You see only your own sites, also the ones that are switched off by now.

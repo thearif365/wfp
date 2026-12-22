@@ -36,11 +36,11 @@ export type Context = Awaited<ReturnType<typeof context>>;
 const maySee = (a: AccessInfo, siteId: string) => can(a, MOD, 'view', siteId);
 const seesPay = (a: AccessInfo, siteId: string) => maySee(a, siteId) && hasRight(a, 'wages.view', siteId);
 
-function needRight(a: AccessInfo, key: ExtraPermission, siteId: string, message: string) {
+export function needRight(a: AccessInfo, key: ExtraPermission, siteId: string, message: string) {
   if (!hasRight(a, key, siteId)) throw forbidden(message);
 }
 /** Dates before today need the right "Back-dating" at the site. */
-function needBackdate(c: Context, date: string, siteId: string) {
+export function needBackdate(c: Context, date: string, siteId: string) {
   if (date < c.today) needRight(c.access, 'entry.backdate', siteId, 'You cannot enter a date before today. Ask your administrator to give you Back-dating.');
 }
 export function checkDate(date: string, what: string) {

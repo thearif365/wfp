@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { can, todayIn, type AdjustmentKind, type BalancePage, type BalanceRow } from '@wfp/shared';
 import { useEffect, useState } from 'react';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
+import { Box } from '@/components/PersonPicker';
 import { Field, FormDialog, ListHeader, Pager, Segmented, TableState } from '@/components/ui';
 import { get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -74,8 +75,8 @@ export function BalancesTab({ tabs, sites, scoped }: { tabs: React.ReactNode; si
       <FormDialog open={!!adjusting} onClose={() => setAdjusting(null)} title="Change the balance" doneText="Saved. The balance is changed." subtitle={adjusting && `${adjusting.row.employee.name}, ${monthLabel(month)}`} busy={adjust.isPending} error={adjust.error}
         onSubmit={() => adjusting && adjust.mutate(adjusting)}>
         {adjusting && <>
-          <Field label="What" span="full"><Segmented label="What" value={adjusting.kind} onChange={(kind) => setAdjusting({ ...adjusting, kind })}
-            options={[{ value: 'change', label: 'Add or take days' }, { value: 'opening', label: 'Set the balance at the start of the month' }]} /></Field>
+          <Box label="What" full><Segmented label="What" value={adjusting.kind} onChange={(kind) => setAdjusting({ ...adjusting, kind })}
+            options={[{ value: 'change', label: 'Add or take days' }, { value: 'opening', label: 'Set the balance at the start of the month' }]} /></Box>
           <Field label="Days" hint={adjusting.kind === 'change' ? 'Write -2 to take two days away.' : 'What came before this month no longer counts.'} needed>
             <input type="number" step="0.5" value={adjusting.days} onChange={(e) => setAdjusting({ ...adjusting, days: e.target.value })} /></Field>
           <Field label="Reason" needed span="full"><input dir="auto" value={adjusting.reason} maxLength={250} onChange={(e) => setAdjusting({ ...adjusting, reason: e.target.value })} /></Field>

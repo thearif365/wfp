@@ -18,7 +18,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '', paidLeave: '', leave: '', medical: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '', paidLeave: '', leave: '', medical: '', food: '', payItem: '', advance: '', repaid: '', payAdj: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -179,6 +179,20 @@ Object.assign(SITE, {
   'post /medical-leave/:id/cancel': [{ path: () => `/medical-leave/${w.medical}/cancel`, status: 404 }],
   'put /medical-leave/:id/certificate': [{ path: () => `/medical-leave/${w.medical}/certificate`, body: () => Buffer.from('x'), status: 404 }],
   'get /medical-leave/:id/certificate': [{ path: () => `/medical-leave/${w.medical}/certificate`, status: 404 }],
+  'get /employees/:id/pay-items': [{ path: () => `/employees/${w.worker}/pay-items`, status: 404 }],
+  'post /employees/:id/pay-items': [{ path: () => `/employees/${w.worker}/pay-items`, body: () => ({ itemId: w.food, basis: 'day', amount: 1, from: '2026-06-01' }), status: 404 }],
+  'post /employees/:id/pay-items/:rowId/end': [{ path: () => `/employees/${w.worker}/pay-items/${w.payItem}/end`, body: () => ({ lastDay: '2026-06-30' }), status: 404 }],
+  'delete /employees/:id/pay-items/:rowId': [{ path: () => `/employees/${w.worker}/pay-items/${w.payItem}`, status: 404 }],
+  'get /advances': ['', '?state=all', `?q=${MARK}`].map((q) => ({ path: () => `/advances${q}`, status: 200 }))
+    .concat([{ path: () => `/advances?siteId=${w.hidden}`, status: 200 }, { path: () => `/advances?employeeId=${w.worker}`, status: 200 }]),
+  'post /advances': [{ path: () => '/advances', body: () => ({ employeeId: w.worker, givenOn: '2026-06-01', amount: 100, how: 'all', reason: 'x' }), status: 404 }],
+  'post /advances/:id/repay': [{ path: () => `/advances/${w.advance}/repay`, body: () => ({ date: '2026-06-02', amount: 1 }), status: 404 }],
+  'delete /advances/:id/repayments/:recoveryId': [{ path: () => `/advances/${w.advance}/repayments/${w.repaid}`, status: 404 }],
+  'post /advances/:id/cancel': [{ path: () => `/advances/${w.advance}/cancel`, body: () => ({ reason: 'x' }), status: 404 }],
+  'get /pay-adjustments': ['', '?open=true'].map((q) => ({ path: () => `/pay-adjustments${q}`, status: 200 }))
+    .concat([{ path: () => `/pay-adjustments?siteId=${w.hidden}`, status: 200 }, { path: () => `/pay-adjustments?employeeId=${w.worker}`, status: 200 }]),
+  'post /pay-adjustments': [{ path: () => '/pay-adjustments', body: () => ({ employeeId: w.worker, kind: 'earning', amount: 1, forDate: '2026-06-01', reason: 'x' }), status: 404 }],
+  'delete /pay-adjustments/:id': [{ path: () => `/pay-adjustments/${w.payAdj}`, status: 404 }],
   'post /leave/adjustments': [{ path: () => '/leave/adjustments', body: () => ({ employeeId: w.worker, month: '2026-06', kind: 'change', days: 1, reason: 'x' }), status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
@@ -209,6 +223,8 @@ const hiddenNow = async () => ({
   asks: await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
   leaves: await admin.leaveRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), adjustments: await admin.leaveAdjustment.findMany({ where: { tenantId } }),
   medicals: await admin.medicalLeave.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
+  payItems: await admin.payComponent.findMany({ where: { tenantId } }), advances: await admin.advance.findMany({ where: { tenantId }, include: { recoveries: true } }),
+  payAdjustments: await admin.payrollAdjustment.findMany({ where: { tenantId } }),
 });
 
 beforeAll(async () => {
@@ -270,6 +286,13 @@ beforeAll(async () => {
   w.medical = (await admin.medicalLeave.create({ data: {
     tenantId, employeeId: w.worker, siteId: w.hidden, category: 'labor', fromDate: new Date('2026-06-05'), toDate: new Date('2026-06-05'), days: 1, note: MARK, status: 'pending', reportedBy: MARK, reportedById: ID, certificateId: certificate.id,
   } })).id;
+  w.food = (await admin.listItem.findFirstOrThrow({ where: { tenantId, kind: 'pay_item', code: 'FOOD' } })).id;
+  w.payItem = (await admin.payComponent.create({ data: { tenantId, employeeId: w.worker, itemId: w.food, basis: 'day', amount: 150, fromDate: new Date('2026-06-01'), note: MARK, setBy: MARK, setById: ID } })).id;
+  w.advance = (await admin.advance.create({ data: {
+    tenantId, number: `AD-${MARK}`, employeeId: w.worker, siteId: w.hidden, givenOn: new Date('2026-06-01'), amount: 5000, how: 'all', startsOn: new Date('2026-06-01'), reason: MARK, givenBy: MARK, givenById: ID,
+  } })).id;
+  w.repaid = (await admin.advanceRecovery.create({ data: { tenantId, advanceId: w.advance, date: new Date('2026-06-02'), amount: 100, kind: 'cash', note: MARK, madeBy: MARK, madeById: ID } })).id;
+  w.payAdj = (await admin.payrollAdjustment.create({ data: { tenantId, employeeId: w.worker, kind: 'earning', amount: 10, forDate: new Date('2026-06-01'), reason: MARK, madeBy: MARK, madeById: ID } })).id;
   await admin.attendanceDay.create({ data: { tenantId, siteId: w.mine, date: new Date('2026-03-02'), category: 'labor', status: 'submitted', submittedBy: 'Test', submittedById: ID, submittedAt: new Date(), lockedAt: new Date('2026-03-02T12:00:00Z') } });
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
@@ -348,7 +371,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06', '/leave/register?from=2026-06-01&to=2026-06-30', '/medical-leave', '/medical-leave/register?from=2026-06-01&to=2026-06-30']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06', '/leave/register?from=2026-06-01&to=2026-06-30', '/medical-leave', '/medical-leave/register?from=2026-06-01&to=2026-06-30', '/advances', '/pay-adjustments']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 
