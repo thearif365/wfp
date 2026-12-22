@@ -19,6 +19,10 @@ import { sweepCompany } from '../modules/notifications/notifications.service';
 import { approversAt, members, notify } from '../services/notify';
 import { provisionCompany } from '../services/company-setup';
 import { saveFile } from '../services/files';
+import { addPayAdjustment, giveAdvance } from '../modules/payroll/advances.service';
+import { addPayItem } from '../modules/payroll/pay-items.service';
+import { createRun, periodOf } from '../modules/payroll/runs.service';
+import { approveRun, finalizeRun, markPaid, submitRun } from '../modules/payroll/steps.service';
 import { nextDocNumber } from '../services/sequence';
 
 const db = new PrismaClient(); // uses DATABASE_URL_ADMIN from schema.prisma
@@ -171,6 +175,7 @@ async function demo() {
   await demoUnpaidLeave(tenantId, sites);
   await demoNotifications(tenantId);
   await demoMedical(tenantId, sites);
+  await demoPayroll(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -497,6 +502,74 @@ async function demoNotifications(tenantId: string) {
       else await notify(tx, tenantId, all.filter((m) => m.id === t.requestedById), { kind: 'correction.decided', siteId: t.siteId, link: correctionsLink(n, t.status), data: { ...about, by: t.decidedBy ?? '', approved: t.status === 'approved', note: t.note } });
     }
   });
+}
+
+type DemoTx = Parameters<Parameters<typeof withContext>[1]>[0];
+/**
+ * Phase 7: labor payroll. The register is filled back to the start of the period before last; a food allowance, an advance recovered
+ * over two payrolls and a one-off bonus; then both sites' payroll of the period before last finalized and paid (one worker at the second
+ * site not yet), the first site's last period sent for approval, and the second site's calculated, held up by the worker with no wage.
+ * Through the application, as HR would do it. Only while there is none.
+ */
+async function demoPayroll(tenantId: string, sites: Record<string, string>) {
+  if (await db.payrollRun.count({ where: { tenantId } })) return;
+  const users = new Map((await db.user.findMany({ where: { tenantId } })).map((u) => [u.loginId, u]));
+  const hr = users.get('demo.hr'), officer = users.get('demo.officer');
+  const status = Object.fromEntries((await db.attendanceStatus.findMany({ where: { tenantId } })).map((s) => [s.code, s.id]));
+  if (!hr || !officer || !status.P || !status.A || !status.H) return;
+  const ctx = (u: { id: string; name: string; loginId: string }) => ({ userId: u.id, tenantId, role: 'user' as const, loginId: u.loginId, name: u.name });
+  const as = <T>(u: { id: string; name: string; loginId: string }, f: (tx: DemoTx, c: ReturnType<typeof ctx>) => Promise<T>) => withContext(ctx(u), (tx) => f(tx, ctx(u)));
+  const skip = (e: unknown) => { console.warn(`demo payroll skipped: ${(e as Error).message}`); return null; };
+  const today = todayIn('Asia/Karachi');
+  const now = await as(hr, (tx, c) => periodOf(tx, c, 'labor', today));
+  const last = now.previous, before = await as(hr, (tx, c) => periodOf(tx, c, 'labor', addDays(last.from, -1)));
+
+  // The register, submitted, from the start of the period before last up to the days already entered.
+  for (const [code, login] of [['S01', 'demo.keeper1'], ['S02', 'demo.keeper2']] as const) {
+    const keeper = users.get(login);
+    if (!keeper) continue;
+    for (let iso = before.from, k = 0; iso <= last.to && iso < today; iso = addDays(iso, 1), k += 1) for (const category of ['labor', 'staff'] as const) {
+      const date = new Date(iso);
+      if (await db.attendanceDay.findFirst({ where: { tenantId, siteId: sites[code], date, category } })) continue;
+      const people = await db.employee.findMany({ where: { tenantId, category, assignments: { some: { siteId: sites[code], fromDate: { lte: date }, OR: [{ toDate: null }, { toDate: { gte: date } }] } } }, orderBy: { number: 'asc' } });
+      if (!people.length) continue;
+      const at = new Date(`${iso}T13:30:00Z`), sunday = date.getUTCDay() === 0;
+      const day = await db.attendanceDay.create({ data: { tenantId, siteId: sites[code]!, date, category, status: 'submitted', submittedBy: keeper.name, submittedById: keeper.id, submittedAt: at, lockedAt: at } });
+      for (const [i, p] of people.entries()) {
+        const mark = sunday ? 'H' : (i + k) % 11 === 0 ? 'A' : 'P', overtime = mark === 'P' && category === 'labor' && (i + k) % 5 === 0 ? 2 : 0;
+        await db.attendanceEntry.create({ data: {
+          tenantId, dayId: day.id, date, employeeId: p.id, statusId: status[mark]!, hours: mark === 'P' ? 8 : 0, overtime, remarks: overtime ? 'Shuttering' : null,
+          overtimeStatus: overtime ? 'approved' : 'none', ...(overtime ? { overtimeBy: hr.name, overtimeAt: new Date(at.getTime() + 3_600_000) } : {}),
+        } });
+      }
+      await db.auditLog.create({ data: { tenantId, userId: keeper.id, siteId: sites[code], action: 'submit', entity: 'attendance', recordId: day.id, createdAt: at, after: { site: code, date: iso, category, late: false, people: people.length } } });
+    }
+  }
+
+  // Allowance, advance and a one-off amount, for three workers of the first site.
+  const worker = (number: string) => db.employee.findFirst({ where: { tenantId, number, name: { endsWith: ' Demo' } } });
+  const [aslam, bashir, ejaz] = [await worker('L-0001'), await worker('L-0002'), await worker('L-0004')];
+  const food = await db.listItem.findFirst({ where: { tenantId, kind: 'pay_item', code: 'FOOD', isActive: true } });
+  if (aslam && food) await as(hr, (tx, c) => addPayItem(tx, c, aslam.id, { itemId: food.id, basis: 'day', amount: 150, from: before.from, note: 'Works away from home' })).catch(skip);
+  if (bashir) await as(hr, (tx, c) => giveAdvance(tx, c, { employeeId: bashir.id, givenOn: addDays(before.from, 2), amount: 6000, how: 'parts', parts: 2, reason: 'Medicine for his mother' })).catch(skip);
+  if (ejaz) await as(hr, (tx, c) => addPayAdjustment(tx, c, { employeeId: ejaz.id, kind: 'earning', amount: 2000, forDate: addDays(before.from, 5), reason: 'Bonus for the roof slab finished early' })).catch(skip);
+
+  const make = (siteId: string, date: string) => as(officer, (tx, c) => createRun(tx, c, { category: 'labor', date, scope: 'site', siteId }));
+  const paidOn = addDays(before.to, 2) < today ? addDays(before.to, 2) : today;
+  for (const code of ['S01', 'S02'] as const) {
+    const run = await make(sites[code]!, before.from).catch(skip);
+    if (!run) continue;
+    const done = await as(officer, (tx, c) => submitRun(tx, c, run.id))
+      .then(() => as(hr, (tx, c) => approveRun(tx, c, run.id)))
+      .then(() => as(hr, (tx, c) => finalizeRun(tx, c, run.id))).catch(skip);
+    if (!done) continue;
+    const unpaid = code === 'S02' ? done.items[done.items.length - 1]?.id : undefined; // away on pay day
+    const itemIds = done.items.filter((i) => i.id !== unpaid).map((i) => i.id);
+    await as(hr, (tx, c) => markPaid(tx, c, run.id, unpaid ? { itemIds, date: paidOn } : { all: true, date: paidOn })).catch(skip);
+  }
+  const first = await make(sites.S01!, last.from).catch(skip);
+  if (first) await as(officer, (tx, c) => submitRun(tx, c, first.id)).catch(skip);
+  await make(sites.S02!, last.from).catch(skip);
 }
 
 /** A one-page PDF that says what it is. */

@@ -30,6 +30,13 @@ describe('menu', () => {
     expect(buildNav(me).groups.flatMap((g) => g.items.map((i) => i.to))).toContain('/attendance/overtime');
   });
 
+  it('labor payroll pages are ready; Staff Payroll still says Phase 8, Reports Phase 9', () => {
+    const items = buildNav({ ...base, enabledModules: MODULE_KEYS }).groups.flatMap((g) => g.items);
+    const note = (to: string) => items.find((i) => i.to === to)?.note;
+    expect(['/payroll/labor', '/payroll/approval', '/payroll/history', '/payroll/advances'].map(note)).toEqual([undefined, undefined, undefined, undefined]);
+    expect([note('/payroll/staff'), note('/reports')]).toEqual(['P8', 'P9']);
+  });
+
   it('the platform owner gets the Platform group only', () => {
     const { groups } = buildNav({ ...base, role: 'platform_owner', company: null });
     expect(groups.map((g) => g.label)).toEqual(['Platform']);

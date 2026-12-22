@@ -387,6 +387,7 @@ is optional. Once a payroll has taken it, it cannot be removed: add an opposite 
 
 **Payroll**, **Labor Payroll** lists the payrolls made, the newest period first: number, period, for which site, people, gross, net and status.
 A red line under the status says how many problems hold it up. Filter by status, or type a number or a site name. Print, PDF, Excel and Email as on every list.
+This is the pay of workers paid by the day. Monthly salaries of staff come under **Staff Payroll**, which is not built yet (its menu item says P8).
 
 **New payroll**: give any day of the pay period (it starts at the last period that has ended, and shows the period it falls in, from the
 *labor.schedule* rule), then whom it is for: **One site**, **A project** (all its sites) or **Whole company**. A payroll for a project or the

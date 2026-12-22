@@ -14,7 +14,7 @@ updated, and the owner has tried it and said "commit".
 | 4 (done) | Attendance | Sites submit, HR corrects | 1, 2, 3 |
 | 5 (done) | Offline and Urdu | Attendance without internet, timekeeper screens in Urdu | |
 | 6 (done) | Leave and medical leave | Requests, balances, approvals | |
-| 7 | Labor payroll | First complete payroll | 6, 7, 9 |
+| 7 (done) | Labor payroll | First complete payroll | 6, 7, 9 |
 | 8 | Staff payroll | Monthly salaries and payslips | 4, 5, 8 |
 | 9 | Dashboards, daily cost and reports | Head Office sees the day; every report | 10 |
 | 10 | Hardening and go-live | Checked, installed and in use at Head Office | All, run together |

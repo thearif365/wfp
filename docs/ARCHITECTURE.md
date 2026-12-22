@@ -1,7 +1,7 @@
 # Architecture
 
 How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
-[PHASES.md](PHASES.md). Tables and rules marked P7 to P9 are the design for that phase and do not exist yet. A phase may refine
+[PHASES.md](PHASES.md). Tables and rules marked P8 to P9 are the design for that phase and do not exist yet. A phase may refine
 its part, and then updates this file.
 
 1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·
@@ -537,7 +537,9 @@ stateDiagram-v2
   overlap. The service also leaves such a person out with an "elsewhere" problem, so the run can still be made.
 - **The sum is one pure function**, `laborPay` in `packages/shared/src/payroll-calc.ts`: days, rules of each day, components, adjustments and
   advances in; lines, days and problems out. Money in integer cents; quantity × rate in millionths, rounded half up. Tested without a database,
-  including the 22,312.50 example and a multiplier changed part-way (acceptance test 6).
+  including the 22,312.50 example and a multiplier changed part-way (acceptance test 6). `tests/acceptance-payroll.test.ts` runs acceptance
+  tests 6, 7 and 9 through the API as HR does them: a rule changed part-way, a switch from twice a month to weekly, and a finalized
+  payroll that stays the same, prints included, after a raise and new rules (which are refused for days it paid).
 - Problems that hold a run up: a working day with nothing entered, a draft day under *payroll.drafts = wait*, no wage. The others are warnings.
 - **Numbers** come from the sequence service per place and financial year: the site code (LP-S01-…), the project code for a project run,
   ALL for the whole company. The counter keys on the place's id, so two places never share a counter.

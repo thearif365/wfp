@@ -250,7 +250,7 @@ describe('the rules for the steps', () => {
 describe('a backup', () => {
   it('restores approved, finalized and reversed payrolls as they were, past the database lock', async () => {
     const owner = (await makeUser('t_pst_owner', PW, 'company_owner', tenantId)).id, ctx = { tenantId, userId: owner };
-    const runs = () => admin.payrollRun.findMany({ where: { tenantId }, include: { items: { include: { lines: true, days: true } } }, orderBy: { number: 'asc' } });
+    const runs = () => admin.payrollRun.findMany({ where: { tenantId }, include: { items: { orderBy: { id: 'asc' }, include: { lines: { orderBy: { id: 'asc' } }, days: { orderBy: { id: 'asc' } } } } }, orderBy: { number: 'asc' } });
     const before = await runs();
     expect(before.map((r) => r.status).sort()).toEqual(['approved', 'reversed']);
     const made = JSON.stringify(await withContext(ctx, (tx) => exportCompany(tx, tenantId, 'manual')));

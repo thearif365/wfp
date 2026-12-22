@@ -34,7 +34,11 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
       const note = m.phase > BUILT_PHASE ? `P${m.phase}` : undefined;
       const pages = 'pages' in m ? (m.pages as readonly ModulePage[]) : undefined;
       if (pages) {
-        for (const p of pages) if (can(me, m.key, p.need) && (!p.right || hasRight(me, p.right as ExtraPermission)) && shown(me, p)) add(m.group, { to: p.path, label: p.label, icon: p.icon, note: p.built ? undefined : note, keywords: p.keywords });
+        for (const p of pages) {
+          if (!can(me, m.key, p.need) || (p.right && !hasRight(me, p.right as ExtraPermission)) || !shown(me, p)) continue;
+          const later = p.phase && p.phase > BUILT_PHASE ? `P${p.phase}` : undefined;
+          add(m.group, { to: p.path, label: p.label, icon: p.icon, note: p.built ? undefined : later ?? note, keywords: p.keywords });
+        }
       } else {
         add(m.group, { to: `/${m.key}`, label: m.name, icon: m.icon, note });
       }

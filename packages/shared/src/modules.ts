@@ -28,6 +28,8 @@ export interface ModulePage {
   right?: string;
   /** Shown only when a company setting has this value. */
   when?: { setting: string; is: string };
+  /** Belongs to a later phase than its module (Staff Payroll in Payroll): the menu shows that phase until BUILT_PHASE reaches it. */
+  phase?: number;
   /** Finished before the rest of its phase: no "P4" note in the menu. Remove it when BUILT_PHASE reaches the phase. */
   built?: boolean;
 }
@@ -66,11 +68,11 @@ export const MODULES = [
   {
     key: 'payroll', name: 'Payroll', phase: 7, group: 'payroll', icon: 'Wallet',
     pages: [
-      { path: '/payroll/labor', label: 'Labor Payroll', icon: 'Wallet', need: 'view', keywords: 'wages wage register slip fortnight', built: true },
-      { path: '/payroll/staff', label: 'Staff Payroll', icon: 'Banknote', need: 'view', keywords: 'salary sheet payslip monthly' },
-      { path: '/payroll/approval', label: 'Payroll Approval', icon: 'ClipboardCheck', need: 'view', keywords: 'approve finalize pending paid reverse', built: true },
-      { path: '/payroll/history', label: 'Payroll History', icon: 'History', need: 'view', keywords: 'past paid finalized payslips wage register slips summary site excel', built: true },
-      { path: '/payroll/advances', label: 'Advances', icon: 'HandCoins', need: 'view', keywords: 'loan advance recovery one-off amount', built: true },
+      { path: '/payroll/labor', label: 'Labor Payroll', icon: 'Wallet', need: 'view', keywords: 'wages wage register slip fortnight' },
+      { path: '/payroll/staff', label: 'Staff Payroll', icon: 'Banknote', need: 'view', keywords: 'salary sheet payslip monthly', phase: 8 },
+      { path: '/payroll/approval', label: 'Payroll Approval', icon: 'ClipboardCheck', need: 'view', keywords: 'approve finalize pending paid reverse' },
+      { path: '/payroll/history', label: 'Payroll History', icon: 'History', need: 'view', keywords: 'past paid finalized payslips wage register slips summary site excel' },
+      { path: '/payroll/advances', label: 'Advances', icon: 'HandCoins', need: 'view', keywords: 'loan advance recovery one-off amount' },
     ],
   },
   {
@@ -80,7 +82,7 @@ export const MODULES = [
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 6;
+export const BUILT_PHASE: number = 7;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
