@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   certificateNeeded, medicalYearEnd, medicalYearStart, MODULE_KEYS, planMedicalPay, rolePermissions, tooLong,
-  type MedicalDayIn, type MedicalPreview, type MedicalRow, type RuleValue, type Sheet,
+  type MedicalDayIn, type MedicalPreview, type MedicalRow, type MedicalRegisterPage, type RuleValue, type Sheet,
 } from '@wfp/shared';
 import { createApp } from '../src/app';
 import { provisionCompany } from '../src/services/company-setup';
@@ -162,9 +162,18 @@ describe('reporting and deciding', () => {
     expect((await save(hr, '2026-03-06')).status).toBe(200);
     const t = (await hr.get('/medical-leave?status=all')).body.data.rows[0] as MedicalRow;
     expect([t.days, t.dates.map((x) => x.date)]).toEqual([1, ['2026-03-07']]);
-    // With leave.fixed off the timekeeper may change it.
+    // The other approvers of the site are told; who did it is not.
+    expect((await told('leave.shortened', 'officer')).map((x) => [x.data, x.link])).toEqual([[
+      { employee: 'Person 1', site: 'Canal Road', by: 'Test t_med_hr', medical: true, dates: ['2026-03-06'], date: '2026-03-06' }, `/medical-leave?status=approved&open=${t.id}`]]);
+    expect(await told('leave.shortened', 'hr')).toEqual([]);
+    // With leave.fixed off the timekeeper may change it, and HR hears of it.
     await rule('leave.fixed', { yes: false });
     expect((await sheet(keeper, '2026-03-07')).people.find((x) => x.id === p)?.leave).toEqual({ fixed: false, medical: true });
+    expect((await save(keeper, '2026-03-07')).status).toBe(200);
+    expect((await told('leave.shortened', 'hr')).map((x) => (x.data as { dates: string[] }).dates)).toEqual([['2026-03-07']]);
+    expect(await told('leave.shortened', 'officer')).toHaveLength(2);
+    expect(await told('leave.shortened', 'keeper')).toEqual([]);
+    expect(await told('leave.shortened', 'hrb')).toEqual([]);
   });
 
   it('a certificate is needed for more than 2 days: added from the phone, then approved', async () => {
@@ -248,6 +257,30 @@ describe('reporting and deciding', () => {
     expect(message(await report(keeper, q, '2026-03-04', '2026-03-04'))).toMatch(/HR must cancel that leave first\.$/);
     expect(message(await report(keeper, q, '2026-03-08', '2026-03-08'))).toBe('These are all holidays: there is no day of medical leave to count.');
     expect((await keeper.post('/medical-leave', { employeeId: q, from: '2026-03-09', to: '2026-03-09', note: '' })).status).toBe(400);
+  });
+});
+
+describe('the medical leave register', () => {
+  it('per person for a period: days, paid, waiting and missing certificates; only the sites one sees', async () => {
+    const p = await person(), q = await person(), r = await person(B);
+    expect((await report(hr, p, '2026-03-02', '2026-03-03')).body.data.state).toBe('approved');
+    expect((await report(keeper, q, '2026-03-09', '2026-03-12')).body.data.state).toBe('pending');
+    expect((await report(hrB, r, '2026-03-10', '2026-03-10')).status).toBe(201);
+    const get = async (c: Client, more = '', from = '2026-03-01', to = '2026-03-31') => (await c.get(`/medical-leave/register?from=${from}&to=${to}${more}`)).body.data as MedicalRegisterPage;
+    const march = await get(hr);
+    expect(march.rows.map((x) => [x.employee.name, x.site.name, x.leaves, x.days, x.waiting, x.noCertificate])).toEqual([
+      ['Person 1', 'Canal Road', 1, 2, 0, 0], ['Person 2', 'Canal Road', 0, 0, 1, 1], ['Person 3', 'Mall Road', 1, 1, 0, 0]]);
+    for (const x of march.rows) expect(x.paid + x.unpaid).toBe(x.days);
+    expect(march.totals).toMatchObject({ leaves: 2, days: 3, waiting: 1, noCertificate: 1 });
+    expect((await get(officer)).rows.map((x) => x.employee.name)).toEqual(['Person 1', 'Person 2']);
+    expect((await get(hr, `&siteId=${B}`)).rows.map((x) => x.employee.name)).toEqual(['Person 3']);
+    expect((await get(hr, '&q=person 2')).rows.map((x) => x.employee.name)).toEqual(['Person 2']);
+    expect((await get(hr, '&category=labor')).rows).toEqual([]);
+    expect((await get(hr, '', '2026-03-03', '2026-03-03')).rows.map((x) => [x.employee.name, x.days])).toEqual([['Person 1', 1]]);
+    expect((await get(stranger)).rows).toEqual([]);
+    const bad = await hr.get('/medical-leave/register?from=2026-03-31&to=2026-03-01');
+    expect(bad.status).toBe(400);
+    expect(message(await hr.get('/medical-leave/register?from=2025-01-01&to=2026-03-01'))).toBe('Pick at most one year.');
   });
 });
 

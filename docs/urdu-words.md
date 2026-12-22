@@ -4,7 +4,7 @@ For an Urdu reader at the company to check. Each line gives the English, then th
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 454 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 456 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -543,3 +543,5 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 454 
 | medical.reported (text) | {employee}, {site}, 2026-12-22 to {to}: reported by {by}. Note: {note}. | <span dir="rtl">{employee}، {site}، 2026-12-22 سے {to} تک: {by} نے اطلاع دی۔ نوٹ: {note}۔</span> | |
 | medical.decided (title) | Comment on medical leave | <span dir="rtl">بیماری کی چھٹی پر تبصرہ</span> | |
 | medical.decided (text) | {employee}, 2026-12-22 to {to}: comment by {by}. Comment: {note}. | <span dir="rtl">{employee}، 2026-12-22 سے {to} تک: {by} نے تبصرہ کیا۔ تبصرہ: {note}۔</span> | |
+| leave.shortened (title) | Medical leave shortened | <span dir="rtl">بیماری کی چھٹی کم ہو گئی</span> | |
+| leave.shortened (text) | {employee}, {site}: 2026-12-22 changed on the register by {by}. Check that this is right. | <span dir="rtl">{employee}، {site}: 2026-12-22 رجسٹر پر {by} نے بدلا۔ دیکھ لیں کہ یہ درست ہے۔</span> | |

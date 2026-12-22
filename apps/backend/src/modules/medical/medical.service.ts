@@ -1,7 +1,7 @@
 import type { AttendanceStatus, Employee, EmployeeFile, MedicalLeave, Prisma, Site } from '@prisma/client';
 import {
   addDays, can, certificateNeeded, DOCUMENT_MAX_MB, countedDates, dayKind, daysFrom, formatDate, hasRight, medicalYearEnd, medicalYearStart, planMedicalPay, ruleFor, tooLong, usualHours,
-  type EmployeeCategory, type MedicalDate, type MedicalPage, type MedicalPreview, type MedicalRow, type MedicalStatus, type RuleWho, type StatusMeaning,
+  type EmployeeCategory, type MedicalDate, type MedicalPage, type MedicalPreview, type MedicalRegisterPage, type MedicalRegisterRow, type MedicalRow, type MedicalStatus, type RegisterQuery, type RuleWho, type StatusMeaning,
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
@@ -13,7 +13,7 @@ import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/er
 import { lockSheets, named } from '../attendance/corrections.service';
 import { UNDECIDED, type SheetKey } from '../attendance/register.service';
 import { checkDate, homeOf, iso, toDate } from '../employees/employees.service';
-import { fits, lockPerson, look, person, placeOn, whoOn, type Person, type View } from '../leave/leave.service';
+import { checkPeriod, fits, lockPerson, look, person, placeOn, whoOn, type Person, type View } from '../leave/leave.service';
 
 /**
  * Medical leave (REQUIREMENTS 9): its own workflow, apart from ordinary leave.
@@ -367,4 +367,39 @@ export async function certificateFile(tx: Tx, ctx: AuthCtx, id: string) {
   if (!t || !sees(c, t.siteId)) throw notFound('Medical leave');
   if (!t.certificate) throw notFound('Certificate');
   return t.certificate;
+}
+
+// ---- The medical leave register ----
+
+/**
+ * Per person: approved medical leave days between `from` and `to` (paid, unpaid, using ordinary leave), and what still waits or lacks
+ * its certificate, for medical leave of the sites the reader may see (the site of its first day).
+ */
+export async function medicalRegister(tx: Tx, ctx: AuthCtx, q: RegisterQuery): Promise<MedicalRegisterPage> {
+  const c = await look(tx, ctx);
+  assertCan(c.access, 'medical', 'view');
+  checkPeriod(q.from, q.to);
+  const siteIds = c.access.sites.map((s) => s.id).filter((id) => sees(c, id) && (!q.siteId || id === q.siteId));
+  const all = await tx.medicalLeave.findMany({
+    where: { AND: [{ siteId: { in: siteIds } }, { status: { in: ['approved', 'pending'] } }, { fromDate: { lte: toDate(q.to) } }, { toDate: { gte: toDate(q.from) } },
+      ...(q.category ? [{ category: q.category }] : []), ...named(q.q)] },
+    include: WITH, orderBy: [{ fromDate: 'asc' }, { id: 'asc' }],
+  });
+  const byPerson = new Map<string, Full[]>();
+  for (const t of all) byPerson.set(t.employeeId, [...(byPerson.get(t.employeeId) ?? []), t]);
+  const rows: MedicalRegisterRow[] = [...byPerson.values()].map((list) => {
+    const e = list[0]!.employee, last = list.at(-1)!;
+    const approved = list.filter((t) => t.status === 'approved');
+    const dates = approved.flatMap((t) => (t.dates as unknown as MedicalDate[]).filter((d) => d.date >= q.from && d.date <= q.to));
+    const paid = dates.filter((d) => d.paid).length;
+    return {
+      id: e.id, employee: { id: e.id, number: e.number, name: e.name, category: e.category as EmployeeCategory }, site: { id: last.siteId, name: last.site.name },
+      leaves: approved.filter((t) => (t.dates as unknown as MedicalDate[]).some((d) => d.date >= q.from && d.date <= q.to)).length,
+      days: dates.length, paid, unpaid: dates.length - paid, usesLeave: dates.filter((d) => d.usesLeave).length,
+      waiting: list.filter((t) => t.status === 'pending').length, noCertificate: list.filter((t) => !t.certificateId && needsCertificate(c, t)).length,
+    };
+  }).filter((r) => r.leaves || r.waiting).sort((a, b) => a.employee.number.localeCompare(b.employee.number));
+  const totals = { leaves: 0, days: 0, paid: 0, unpaid: 0, usesLeave: 0, waiting: 0, noCertificate: 0 };
+  for (const r of rows) for (const k of Object.keys(totals) as (keyof typeof totals)[]) totals[k] += r[k];
+  return { from: q.from, to: q.to, rows, totals };
 }

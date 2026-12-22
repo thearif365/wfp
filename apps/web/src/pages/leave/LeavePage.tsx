@@ -14,24 +14,25 @@ import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
 import { BalancesTab } from './BalancesTab';
 import { LeaveForm } from './LeaveForm';
+import { LeaveRegisterTab } from './LeaveRegisterTab';
 
 type Status = LeaveStatus | 'all';
 const SHOW: Record<Status, string> = { all: 'All leave', pending: 'Waiting for approval', approved: 'Approved', refused: 'Refused', cancelled: 'Cancelled' };
-type Tab = 'requests' | 'balances';
+type Tab = 'requests' | 'balances' | 'register';
 type Note = { kind: 'refuse' | 'cancel'; row: LeaveRow; note: string };
 
 /** Attendance & Leave → Leave: paid and unpaid leave, asked for by HR. Approved leave is written on the register. */
 export function LeavePage() {
   const { me } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'balances' ? 'balances' : 'requests';
+  const asked = params.get('tab'), tab: Tab = asked === 'balances' || asked === 'register' ? asked : 'requests';
   const [work] = useWorkSite();
   const sites = me!.sites.filter((s) => can(me!, 'leave', 'view', s.id));
   const scoped = filterSite(sites, work);
-  const tabs = <Segmented label="Show" value={tab} onChange={(t) => setParams(t === 'balances' ? { tab: t } : {})} options={[{ value: 'requests', label: 'Requests' }, { value: 'balances', label: 'Balances' }]} />;
+  const tabs = <Segmented label="Show" value={tab} onChange={(t) => setParams(t === 'requests' ? {} : { tab: t })} options={[{ value: 'requests', label: 'Requests' }, { value: 'balances', label: 'Balances' }, { value: 'register', label: 'Register' }]} />;
   return (
     <div className="report-page">
-      {tab === 'balances' ? <BalancesTab tabs={tabs} sites={sites} scoped={scoped} /> : <Requests tabs={tabs} sites={sites} scoped={scoped} />}
+      {tab === 'balances' ? <BalancesTab tabs={tabs} sites={sites} scoped={scoped} /> : tab === 'register' ? <LeaveRegisterTab tabs={tabs} sites={sites} scoped={scoped} /> : <Requests tabs={tabs} sites={sites} scoped={scoped} />}
     </div>
   );
 }

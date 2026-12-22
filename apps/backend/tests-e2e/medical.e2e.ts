@@ -1,5 +1,5 @@
 import { addDays, MODULE_KEYS, rolePermissions, todayIn } from '@wfp/shared';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser } from '../tests/helpers';
@@ -95,5 +95,16 @@ describe('medical leave', () => {
     await keeper.getByRole('listitem').filter({ hasText: 'Sana Riaz' }).getByText('منظور').waitFor();
     await app.shot(keeper, 'md4-urdu-phone');
     await keeper.getByRole('radio', { name: 'English' }).click();
+  });
+
+  it('the medical leave register counts the days', async () => {
+    await hr.goto(`${app.url}/medical-leave?tab=register`);
+    await hr.getByLabel('From', { exact: true }).fill(monday);
+    await hr.getByLabel('To', { exact: true }).fill(tuesday);
+    const row = hr.getByRole('row', { name: /Sana Riaz/ });
+    await expect.poll(() => row.locator('td[data-label="Days"]').textContent()).toBe('2');
+    await hr.getByRole('row', { name: /Total, 1 person/ }).waitFor();
+    await app.shot(hr, 'md5-register');
+    expect(app.problems).toEqual([]);
   });
 });

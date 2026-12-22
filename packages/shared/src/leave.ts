@@ -145,3 +145,22 @@ export interface BalanceRow {
 export interface BalancePage { page: number; pageSize: number; total: number; month: string; rows: BalanceRow[] }
 
 export interface AdjustmentRow { id: string; month: string; kind: AdjustmentKind; days: number; reason: string; madeBy: string; madeAt: string }
+
+// ---- The registers: per person, what the register holds for a period ----
+
+export interface RegisterQuery { from: string; to: string; siteId?: string; category?: EmployeeCategory; q?: string }
+/** Leave register: days of each kind of leave on the register in the period, at the sites the reader may see. */
+export interface LeaveRegisterRow {
+  /** The person's id. */ id: string;
+  employee: { id: string; number: string; name: string; category: EmployeeCategory };
+  /** Where the last day of leave in the period was. */ site: { id: string; name: string };
+  /** Days per kind of leave (status code). */ days: Record<string, number>;
+  paid: number; unpaid: number;
+  /** Paid leave left at the end of the month of the last day of the period. */ left: number;
+}
+export interface LeaveRegisterPage {
+  from: string; to: string;
+  kinds: { code: string; name: string; paid: boolean }[];
+  rows: LeaveRegisterRow[];
+  totals: { days: Record<string, number>; paid: number; unpaid: number };
+}

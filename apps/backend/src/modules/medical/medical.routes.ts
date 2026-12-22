@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
 import { bytesOf, rawFile, sendStored } from '../../utils/stored-files';
+import { registerQuery } from '../leave/leave.routes';
 import * as svc from './medical.service';
 
 /**
@@ -26,6 +27,10 @@ medicalRouter.get('/medical-leave', h(async (req, res) => {
     mine: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => svc.listMedical(tx, req.ctx!, q)) });
+}));
+medicalRouter.get('/medical-leave/register', h(async (req, res) => {
+  const q = registerQuery.parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => svc.medicalRegister(tx, req.ctx!, q)) });
 }));
 medicalRouter.post('/medical-leave/preview', h(async (req, res) => {
   const body = medical.parse(req.body);

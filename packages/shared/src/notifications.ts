@@ -15,6 +15,7 @@ export const NOTIFICATION_KINDS = [
   { key: 'correction.decided', name: 'Correction decided', about: 'HR approved or refused a correction you asked for.' },
   { key: 'medical.reported', name: 'Medical leave reported', about: 'Somebody reported medical leave at your site. It may wait for your decision.' },
   { key: 'medical.decided', name: 'Medical leave decided', about: 'HR approved, refused or commented on medical leave you reported.' },
+  { key: 'leave.shortened', name: 'Leave shortened on the register', about: 'Somebody changed a day of approved leave or medical leave on the register, so it became shorter.' },
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]['key'];
 export const NOTIFICATION_KEYS = NOTIFICATION_KINDS.map((k) => k.key) as NotificationKind[];
@@ -25,6 +26,7 @@ export function mayReceive(a: AccessInfo, kind: NotificationKind): boolean {
   const enters = can(a, 'attendance', 'edit');
   if (kind === 'medical.reported') return can(a, 'medical', 'view') && hasRight(a, 'medical.approve');
   if (kind === 'medical.decided') return can(a, 'medical', 'edit');
+  if (kind === 'leave.shortened') return (can(a, 'leave', 'view') && hasRight(a, 'leave.approve')) || (can(a, 'medical', 'view') && hasRight(a, 'medical.approve'));
   if (kind === 'attendance.overdue') return approves || enters;
   if (kind === 'attendance.submitted' || kind === 'correction.asked') return approves;
   return enters;
@@ -42,6 +44,10 @@ export interface NotificationData {
   to?: string;
   /** medical.decided: HR only commented, nothing decided yet. */
   comment?: boolean;
+  /** leave.shortened: medical leave, not leave. */
+  medical?: boolean;
+  /** leave.shortened: the days taken away. */
+  dates?: string[];
   /** attendance.overdue: local "YYYY-MM-DD HH:MM". */
   deadline?: string;
   late?: boolean;
@@ -103,6 +109,11 @@ export function notificationText(kind: NotificationKind, d: NotificationData, la
       const when = d.to && d.to !== d.date ? (ur ? `${day} سے ${date(d.to)} تک` : `${day} to ${date(d.to)}`) : day;
       if (ur) return { title: d.comment ? 'بیماری کی چھٹی پر تبصرہ' : d.approved ? 'بیماری کی چھٹی منظور' : 'بیماری کی چھٹی نامنظور', body: `${d.employee}${sep}${when}: ${by} نے ${d.comment ? 'تبصرہ کیا' : d.approved ? 'منظور کی' : 'نامنظور کی'}۔${extra('تبصرہ', d.note)}` };
       return { title: d.comment ? 'Comment on medical leave' : d.approved ? 'Medical leave approved' : 'Medical leave refused', body: `${d.employee}, ${when}: ${d.comment ? 'comment' : d.approved ? 'approved' : 'refused'} by ${by}.${extra('Comment', d.note)}` };
+    }
+    case 'leave.shortened': {
+      const days = (d.dates ?? []).map(date).join(sep);
+      if (ur) return { title: d.medical ? 'بیماری کی چھٹی کم ہو گئی' : 'چھٹی کم ہو گئی', body: `${d.employee}${sep}${d.site}: ${days} رجسٹر پر ${by} نے بدلا۔ دیکھ لیں کہ یہ درست ہے۔` };
+      return { title: d.medical ? 'Medical leave shortened' : 'Leave shortened', body: `${d.employee}, ${d.site}: ${days} changed on the register by ${by}. Check that this is right.` };
     }
   }
 }

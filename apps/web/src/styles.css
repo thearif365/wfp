@@ -1362,3 +1362,7 @@ tr.row-opened > td { background: var(--hover); }
 .phone-list-cards > li { padding: 12px 14px; display: grid; gap: 6px; }
 .phone-list-cards p { margin: 0; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* A person's Leave tab: one year, in a few short tables. */
+.person-leave h3 { font-family: var(--font-sign); font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
+.person-leave .filters { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

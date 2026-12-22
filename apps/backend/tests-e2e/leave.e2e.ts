@@ -88,6 +88,27 @@ describe('leave', () => {
     await app.shot(hr, 'lv4-balances');
   });
 
+  it('the leave register and the person\'s Leave tab show it', async () => {
+    await hr.goto(`${app.url}/leave?tab=register`);
+    await hr.getByLabel('From', { exact: true }).fill(monday);
+    await hr.getByLabel('To', { exact: true }).fill(tuesday);
+    const row = hr.getByRole('row', { name: /Sana Riaz/ });
+    await expect.poll(() => row.locator('td[data-label="All paid leave"]').textContent()).toBe('2');
+    await hr.getByRole('row', { name: /Total, 1 person/ }).waitFor();
+    expect(await hr.getByRole('row', { name: /Bilal Ahmed/ }).count()).toBe(0);
+    await app.shot(hr, 'lv5-register');
+    await row.getByRole('link', { name: 'Sana Riaz' }).click();
+    await hr.getByRole('heading', { name: 'Paid leave, month by month' }).waitFor();
+    await hr.getByLabel('Year').selectOption(monday.slice(0, 4));
+    const month = new Date(`${monday.slice(0, 7)}-01T00:00:00Z`).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const line = hr.getByRole('row', { name: new RegExp(`^${month}`) }).first();
+    await expect.poll(() => line.locator('td[data-label="Left"]').textContent()).toBe('3');
+    await hr.getByRole('row', { name: /Worked on a holiday/ }).waitFor();
+    await hr.getByRole('row', { name: /Family wedding/ }).getByText('Approved').waitFor();
+    await hr.getByText('No medical leave in this year.').waitFor();
+    await app.shot(hr, 'lv6-person-leave');
+  });
+
   it('cancelling approved leave takes it off the register', async () => {
     await hr.goto(`${app.url}/leave`);
     await hr.getByRole('row', { name: /Sana Riaz/ }).getByRole('button', { name: 'Cancel leave' }).click();

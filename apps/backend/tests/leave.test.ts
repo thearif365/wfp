@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { countedDates, leaveMonths, MODULE_KEYS, planPaidLeave, rolePermissions, type BalancePage, type LeaveDate, type LeavePreview, type LeaveRow, type LeaveMonthIn, type Sheet } from '@wfp/shared';
+import { countedDates, leaveMonths, MODULE_KEYS, planPaidLeave, rolePermissions, type BalancePage, type LeaveDate, type LeavePreview, type LeaveRow, type LeaveRegisterPage, type LeaveMonthIn, type Sheet } from '@wfp/shared';
 import { createApp } from '../src/app';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
@@ -66,6 +66,8 @@ beforeAll(async () => {
   [hr, officer, keeper, hrB, boss, stranger] = all.map(call) as [Client, Client, Client, Client, Client, Client];
 });
 beforeEach(async () => {
+  n = 0;
+  await admin.notification.deleteMany({ where: { tenantId } });
   await admin.attendanceEntry.deleteMany({ where: { tenantId } });
   await admin.attendanceDay.deleteMany({ where: { tenantId } });
   await admin.leaveRequest.deleteMany({ where: { tenantId } });
@@ -267,6 +269,10 @@ describe('the register and leave', () => {
     expect((await save(keeper, '2026-03-16')).status).toBe(200);
     expect(await marks(p)).toEqual(['2026-03-16 P']);
     expect(Number((await admin.leaveRequest.findUniqueOrThrow({ where: { id: t.body.data.id } })).days)).toBe(0);
+    // HR is told: the approvers of the site, not management, not the timekeeper.
+    const told = await admin.notification.findMany({ where: { tenantId, kind: 'leave.shortened' }, include: { user: true } });
+    expect(told.map((x) => x.user.loginId).sort()).toEqual(['t_lve_hr', 't_lve_officer']);
+    expect(told[0]).toMatchObject({ link: `/leave?status=approved&open=${t.body.data.id}`, data: { medical: false, dates: ['2026-03-16'], by: 'Test t_lve_keeper', site: 'Canal Road' } });
   });
 
   it('a correction on a locked day of leave is refused for the timekeeper', async () => {
@@ -276,6 +282,32 @@ describe('the register and leave', () => {
     const r = await keeper.post('/attendance/corrections', { siteId: A, date: '2026-03-16', category: 'staff', employeeId: p, statusId: S.P, reason: 'Came' });
     expect(r.status).toBe(400);
     expect(message(r)).toMatch(/is on leave on this day/);
+  });
+});
+
+describe('the leave register', () => {
+  it('per person for a period: the days of each kind, paid leave left; only the sites one sees', async () => {
+    const p = await person(), q = await person(B), lab = await person(A, 'labor');
+    expect((await ask(hr, p, '2026-03-02', '2026-03-03')).status).toBe(201);
+    expect((await ask(hr, p, '2026-03-04', '2026-03-04', 'UL')).status).toBe(201);
+    expect((await ask(hr, q, '2026-03-05', '2026-03-05')).status).toBe(201);
+    expect((await ask(hr, lab, '2026-03-05', '2026-03-05', 'UL')).status).toBe(201);
+    const get = async (c: Client, more = '', from = '2026-03-01', to = '2026-03-31') => (await c.get(`/leave/register?from=${from}&to=${to}${more}`)).body.data as LeaveRegisterPage;
+    const march = await get(hr);
+    expect(march.kinds.map((k) => [k.code, k.paid])).toEqual(expect.arrayContaining([['PL', true], ['UL', false]]));
+    expect(march.rows.map((x) => [x.employee.name, x.site.name, x.days, x.paid, x.unpaid, x.left])).toEqual([
+      ['Person 1', 'Canal Road', { PL: 2, UL: 1 }, 2, 1, 2], ['Person 2', 'Mall Road', { PL: 1 }, 1, 0, 3], ['Person 3', 'Canal Road', { UL: 1 }, 0, 1, 0]]);
+    expect(march.totals).toEqual({ days: { PL: 3, UL: 2 }, paid: 3, unpaid: 2 });
+    expect((await get(officer)).rows.map((x) => x.employee.name)).toEqual(['Person 1', 'Person 3']);
+    expect((await get(hr, `&siteId=${B}`)).rows.map((x) => x.employee.name)).toEqual(['Person 2']);
+    expect((await get(hr, '&category=labor')).rows.map((x) => x.employee.name)).toEqual(['Person 3']);
+    expect((await get(hr, '&q=L-001')).rows.map((x) => x.employee.name)).toEqual(['Person 1']);
+    expect((await get(hr, '', '2026-03-03', '2026-03-04')).rows[0]).toMatchObject({ days: { PL: 1, UL: 1 } });
+    expect((await get(boss)).rows).toHaveLength(3);
+    expect((await keeper.get('/leave/register?from=2026-03-01&to=2026-03-31')).status).toBe(403);
+    expect((await get(stranger)).rows).toEqual([]);
+    expect((await hr.get('/leave/register?from=2026-03-01')).status).toBe(400);
+    expect(message(await hr.get('/leave/register?from=2026-03-31&to=2026-03-01'))).toMatch(/first day/i);
   });
 });
 

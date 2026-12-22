@@ -15,6 +15,7 @@ import { PersonMonth } from '../attendance/PersonMonth';
 import { Documents } from './Documents';
 import { EmployeeForm } from './EmployeeForm';
 import { History } from './History';
+import { PersonLeave } from './PersonLeave';
 import { Photo, PhotoButtons } from './Photo';
 import { TransferForm } from './TransferForm';
 
@@ -30,8 +31,8 @@ export function EmployeePage() {
   const sites = useEmployeeSites();
   const data = useQuery({ queryKey: ['employees', 'one', id], queryFn: () => get<Employee>(`${EMPLOYEES}/${id}`) });
   const [params, setParams] = useSearchParams();
-  const asked = params.get('tab'), seesAttendance = !!me && can(me, 'attendance');
-  const tab = asked === 'history' || (asked === 'attendance' && seesAttendance) ? asked : 'profile';
+  const asked = params.get('tab'), seesAttendance = !!me && can(me, 'attendance'), seesLeave = !!me && (can(me, 'leave') || can(me, 'medical'));
+  const tab = asked === 'history' || (asked === 'attendance' && seesAttendance) || (asked === 'leave' && seesLeave) ? asked : 'profile';
   const setTab = (t: string) => setParams(t === 'profile' ? {} : { tab: t }, { replace: true });
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -84,14 +85,14 @@ export function EmployeePage() {
         </p>
       )}
       <div className="tab-row no-print">
-        <div className="person-tabs"><Segmented<string> label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, ...(seesAttendance ? [{ value: 'attendance', label: 'Attendance' }] : []), { value: 'history', label: 'History' }]} /></div>
+        <div className="person-tabs"><Segmented<string> label="Show" value={tab} onChange={setTab} options={[{ value: 'profile', label: 'Profile' }, ...(seesAttendance ? [{ value: 'attendance', label: 'Attendance' }] : []), ...(seesLeave ? [{ value: 'leave', label: 'Leave' }] : []), { value: 'history', label: 'History' }]} /></div>
         <div className="tools">
           {me && maySeeRules(me) && <Link className="btn ghost" to={`/which-rule?person=${e.id}`}><Icon name="Scale" size={16} />Rules</Link>}
           <ExportButtons name={`${e.number} ${e.name}`} />
         </div>
       </div>
 
-      {tab === 'history' ? <History id={e.id} /> : tab === 'attendance' ? <PersonMonth id={e.id} lastDay={e.leavingDate} /> : <>
+      {tab === 'history' ? <History id={e.id} /> : tab === 'attendance' ? <PersonMonth id={e.id} lastDay={e.leavingDate} /> : tab === 'leave' ? <PersonLeave id={e.id} joined={e.joiningDate} /> : <>
       <div className="person-grid">
         <div className="column">
           <section className="panel">

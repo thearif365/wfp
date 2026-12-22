@@ -161,6 +161,7 @@ Object.assign(SITE, {
   'post /attendance/overtime/decide': [true, false].map((approve) => ({ path: () => '/attendance/overtime/decide', body: () => ({ items: [{ id: w.overtime, overtime: 2 }], approve }), status: 404 })),
   'get /leave': ['', '?status=all', `?q=${MARK}`].map((q) => ({ path: () => `/leave${q}`, status: 200 }))
     .concat([{ path: () => `/leave?siteId=${w.hidden}`, status: 200 }, { path: () => `/leave?employeeId=${w.worker}`, status: 200 }]),
+  'get /leave/register': ['', `&q=${MARK}`, `&siteId=${w.hidden}`, '&category=labor'].map((q) => ({ path: () => `/leave/register?from=2026-06-01&to=2026-06-30${q}`, status: 200 })),
   'post /leave/preview': [{ path: () => '/leave/preview', body: () => ({ employeeId: w.worker, statusId: w.paidLeave, from: '2026-06-02', to: '2026-06-02' }), status: 404 }],
   'post /leave': [{ path: () => '/leave', body: () => ({ employeeId: w.worker, statusId: w.paidLeave, from: '2026-06-02', to: '2026-06-02', reason: 'x' }), status: 404 }],
   'post /leave/decide': [true, false].map((approve) => ({ path: () => '/leave/decide', body: () => ({ ids: [w.leave], approve }), status: 404 })),
@@ -170,6 +171,7 @@ Object.assign(SITE, {
   'get /leave/balances/:employeeId': [{ path: () => `/leave/balances/${w.worker}?month=2026-06`, status: 404 }, { path: () => `/leave/balances/${w.moved}?month=2026-02`, status: 200 }],
   'get /medical-leave': ['', '?status=all', `?q=${MARK}`, '?mine=true'].map((q) => ({ path: () => `/medical-leave${q}`, status: 200 }))
     .concat([{ path: () => `/medical-leave?siteId=${w.hidden}`, status: 200 }, { path: () => `/medical-leave?employeeId=${w.worker}`, status: 200 }]),
+  'get /medical-leave/register': ['', `&q=${MARK}`, `&siteId=${w.hidden}`, '&category=labor'].map((q) => ({ path: () => `/medical-leave/register?from=2026-06-01&to=2026-06-30${q}`, status: 200 })),
   'post /medical-leave/preview': [{ path: () => '/medical-leave/preview', body: () => ({ employeeId: w.worker, from: '2026-06-04', to: '2026-06-04' }), status: 404 }],
   'post /medical-leave': [{ path: () => '/medical-leave', body: () => ({ employeeId: w.worker, from: '2026-06-04', to: '2026-06-04', note: 'x' }), status: 404 }],
   'post /medical-leave/decide': [true, false].map((approve) => ({ path: () => '/medical-leave/decide', body: () => ({ ids: [w.medical], approve }), status: 404 })),
@@ -346,7 +348,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06', '/medical-leave']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06', '/leave/register?from=2026-06-01&to=2026-06-30', '/medical-leave', '/medical-leave/register?from=2026-06-01&to=2026-06-30']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

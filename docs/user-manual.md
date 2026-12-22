@@ -318,6 +318,15 @@ For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Ap
 - Paid leave above what is left becomes unpaid leave, is taken from next month's, or is refused, as the leave rules say.
 - **Balances** shows one month for everybody: what came from before, the allowance, your changes, what was used, what waits, and what is left.
   **Change** adds or takes days (write -2 to take two), or sets the balance at the start of the month, for example from the old leave register.
+- **Register** is the leave register: pick a period (this month to start with, at most a year), labor or staff, and a site. Each person with leave in
+  that period has a line with the days of each kind of leave as written on the register, all paid and all unpaid days, and the paid leave left at the
+  end of the month of the last day. The last line adds them up. Print, PDF, Excel and Email work as on every list.
+- When somebody changes a day of approved leave on the register (a timekeeper, where the rule allows it), the leave becomes one day shorter and
+  the people who approve leave at that site are told under the bell (**Leave shortened**), so they can check it.
+
+**A person's leave.** On a worker's or staff member's page, the **Leave** tab shows one year: the paid leave month by month (from before, allowance,
+your changes, used, left, and what goes on to the next month), the changes HR made and why, their leave and their medical leave. Pick another year at the
+top. Open a line to go to it in the Leave or Medical Leave list. The Print, PDF and Excel buttons of the page take this tab.
 
 ## Medical leave
 
@@ -340,6 +349,10 @@ report HR has not decided yet. A timekeeper can never approve medical leave.
   certificate approves it.
 - On the register the timekeeper sees **On medical leave** and cannot change that line (the same rule as for leave). HR can.
 - Leave and medical leave never overlap: cancel the leave first.
+- **Register** is the medical leave register: for a period, each person's approved medical leaves and days, how many were paid and unpaid, how many
+  also used up ordinary paid leave, and what is still to do (reports waiting for a decision, certificates missing). Days of a report count only once it
+  is approved. Management, who may only look, see the list and the register too.
+- When a day of approved medical leave is changed on the register, the people who approve medical leave at that site are told, as for leave.
 
 The rules (**HR and payroll rules**, Medical leave): whether it is paid, in part, and how many days a year or a month; which year counts (the calendar
 year, the financial year, or a year from the joining date); when a certificate is needed; the longest medical leave; whether it uses up ordinary paid

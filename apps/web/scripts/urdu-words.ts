@@ -63,7 +63,7 @@ const states: Row[] = [
 sections.push({ title: 'States, counts, months and days', file: 'apps/web/src/lib/attendance.ts', rows: states });
 sections.push({ title: 'Attendance statuses (the starting list; each company can change them under Attendance Statuses)', file: 'packages/shared/src/attendance.ts (DEFAULT_STATUSES)', rows: DEFAULT_STATUSES.map((s): Row => [s.code, s.name, s.nameUr ?? '']) });
 
-const sample = new Proxy({}, { get: (_t, k) => (k === 'category' ? 'labor' : k === 'date' ? '2026-12-22' : typeof k === 'string' ? `{${k}}` : undefined) }) as never;
+const sample = new Proxy({}, { get: (_t, k) => (k === 'category' ? 'labor' : k === 'date' ? '2026-12-22' : k === 'dates' ? ['2026-12-22'] : typeof k === 'string' ? `{${k}}` : undefined) }) as never;
 sections.push({
   title: 'Notifications', file: 'packages/shared/src/notifications.ts (notificationText)',
   rows: NOTIFICATION_KINDS.flatMap((k): Row[] => {

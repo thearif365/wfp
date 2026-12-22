@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, ErrorText, Field, FormDialog, ListHeader, Pager, TableState } from '@/components/ui';
+import { Badge, ErrorText, Field, FormDialog, ListHeader, Pager, Segmented, TableState } from '@/components/ui';
 import { get, getBlob, post, uploadFile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
@@ -16,6 +16,7 @@ import { toast } from '@/lib/toast';
 import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
 import { MedicalForm } from './MedicalForm';
+import { MedicalRegisterTab } from './MedicalRegisterTab';
 import { PhoneMedical } from './PhoneMedical';
 
 type Status = MedicalStatus | 'all';
@@ -28,8 +29,21 @@ type Note = { kind: 'refuse' | 'cancel' | 'comment'; row: MedicalRow; note: stri
  */
 export function MedicalPage() {
   const { me } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const [work] = useWorkSite();
   const decides = me!.sites.some((s) => can(me!, 'medical', 'view', s.id) && hasRight(me!, 'medical.approve', s.id));
-  return decides ? <OfficeList /> : <PhoneMedical />;
+  const reports = me!.sites.some((s) => can(me!, 'medical', 'edit', s.id));
+  // A timekeeper reports from the phone; HR, and whoever only looks (management), get the list and the register.
+  if (!decides && reports) return <PhoneMedical />;
+  const sites = me!.sites.filter((s) => can(me!, 'medical', 'view', s.id));
+  const scoped = filterSite(sites, work);
+  const tab = params.get('tab') === 'register' ? 'register' : 'list';
+  const tabs = <Segmented label="Show" value={tab} onChange={(t) => setParams(t === 'list' ? {} : { tab: t })} options={[{ value: 'list', label: 'Medical leave' }, { value: 'register', label: 'Register' }]} />;
+  return (
+    <div className="report-page">
+      {tab === 'register' ? <MedicalRegisterTab tabs={tabs} sites={sites} scoped={scoped} /> : <OfficeList tabs={tabs} sites={sites} scoped={scoped} />}
+    </div>
+  );
 }
 
 /** Opens the certificate in a new tab. */
@@ -40,15 +54,12 @@ export async function sendCertificate(id: string, file: File) {
   return uploadFile<MedicalRow>(`${MEDICAL}/${id}/certificate?${new URLSearchParams({ name })}`, blob, 'PUT');
 }
 
-function OfficeList() {
+function OfficeList({ tabs, sites, scoped }: { tabs: React.ReactNode; sites: { id: string; name: string }[]; scoped: string }) {
   const qc = useQueryClient();
   const fmt = useFormat();
   const { me } = useAuth();
   const [params] = useSearchParams();
   const asked = params.get('status') as Status | null, opened = params.get('open');
-  const [work] = useWorkSite();
-  const sites = me!.sites.filter((s) => can(me!, 'medical', 'view', s.id));
-  const scoped = filterSite(sites, work);
   const [status, setStatus] = useState<Status>(asked && asked in SHOW ? asked : 'all');
   const [typed, setTyped] = useState(params.get('q') ?? '');
   const [q, setQ] = useState(typed);
@@ -113,10 +124,11 @@ function OfficeList() {
   const title = { refuse: 'Refuse the medical leave', cancel: 'Cancel approved medical leave', comment: 'Comment' } as const;
 
   return (
-    <div className="report-page">
+    <>
       <ListHeader title="Medical Leave" subtitle="Reported by the sites or recorded by HR. Approved medical leave is written on the register." search={typed} onSearch={setTyped}
         onAdd={mayReport ? () => setAdding(true) : undefined} addLabel="Record medical leave" tools={<ExportButtons name="Medical leave" disabled={!rows.length} rows={excel} prepare={loadAll} />}
         filters={<>
+          {tabs}
           <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status)}>{(['all', ...MEDICAL_STATUSES] as const).map((s) => <option key={s} value={s}>{SHOW[s]}</option>)}</select>
           <select aria-label="Labor or staff" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Labor and staff</option><option value="staff">Staff</option><option value="labor">Labor</option></select>
           {!scoped && manySites && <select aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">All sites</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
@@ -176,6 +188,6 @@ function OfficeList() {
             <input dir="auto" value={noting.note} maxLength={500} onChange={(e) => setNoting({ ...noting, note: e.target.value })} /></Field>
         </>}
       </FormDialog>
-    </div>
+    </>
   );
 }

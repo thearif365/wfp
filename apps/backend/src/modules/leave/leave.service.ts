@@ -1,8 +1,8 @@
-import type { AttendanceStatus, Employee, LeaveAdjustment, LeaveRequest, Prisma, Site } from '@prisma/client';
+import { Prisma, type AttendanceStatus, type Employee, type LeaveAdjustment, type LeaveRequest, type Site } from '@prisma/client';
 import {
   addDays, can, countedDates, daysFrom, dayKind, formatDate, hasRight, leaveMonths, monthEnd, monthOf, nextMonth, planPaidLeave, ruleFor, usualHours,
   type AdjustmentKind, type AdjustmentRow, type BalancePage, type BalanceRow, type DatedRule, type EmployeeCategory, type Holiday, type LeaveDate, type LeaveMonthIn,
-  type LeavePage, type LeavePreview, type LeaveRow, type LeaveStatus, type MedicalDate, type RuleWho, type StatusMeaning,
+  type LeavePage, type LeavePreview, type LeaveRegisterPage, type LeaveRegisterRow, type LeaveRow, type LeaveStatus, type MedicalDate, type RegisterQuery, type RuleWho, type StatusMeaning,
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
@@ -64,7 +64,7 @@ async function usedBy(tx: Tx, ids: string[], upTo: string) {
   const rows = ids.length ? await tx.$queryRaw<{ employee_id: string; month: string; days: number }[]>`
     SELECT e.employee_id, to_char(e.date, 'YYYY-MM') AS month, count(*)::int AS days
     FROM attendance_entries e JOIN attendance_statuses s ON s.id = e.status_id
-    WHERE e.employee_id = ANY(${ids}::uuid[]) AND s.meaning = 'paid_leave' AND e.date <= ${toDate(monthEnd(upTo))}
+    WHERE e.employee_id = ANY(${ids}::uuid[]) AND s.meaning = 'paid_leave' AND e.date <= ${monthEnd(upTo)}::date
     GROUP BY e.employee_id, month` : [];
   const out = new Map<string, Map<string, number>>();
   for (const r of rows) out.set(r.employee_id, (out.get(r.employee_id) ?? new Map()).set(r.month, r.days));
@@ -444,4 +444,52 @@ export async function addAdjustment(tx: Tx, ctx: AuthCtx, i: NewAdjustment): Pro
   const a = await tx.leaveAdjustment.create({ data: { tenantId: ctx.tenantId!, employeeId: e.id, month: toDate(`${i.month}-01`), kind: i.kind, days: i.days, reason: i.reason, madeBy: ctx.name, madeById: ctx.userId! } });
   await audit(tx, ctx, { action: 'create', entity: 'leave.balance', recordId: a.id, siteId, after: { employee: e.number, name: e.name, month: i.month, kind: i.kind, days: i.days, reason: i.reason } });
   return { id: a.id, month: i.month, kind: i.kind, days: i.days, reason: i.reason, madeBy: a.madeBy, madeAt: a.madeAt.toISOString() };
+}
+
+// ---- The leave register ----
+
+const MAX_REGISTER_DAYS = 400;
+/** Checks a register period: both days, in order, at most a little over a year. */
+export function checkPeriod(from: string, to: string) {
+  checkDate(from, 'the first day'); checkDate(to, 'the last day');
+  if (to < from) throw badRequest('The last day is before the first day.');
+  if (daysFrom(from, to) > MAX_REGISTER_DAYS) throw badRequest('Pick at most one year.');
+}
+
+/**
+ * Per person: the days of each kind of leave on the register between `from` and `to`, at the sites the reader may see (the site of
+ * each day), and the paid leave left at the end of the last month. Everybody with a day of leave in the period is listed.
+ */
+export async function leaveRegister(tx: Tx, ctx: AuthCtx, q: RegisterQuery): Promise<LeaveRegisterPage> {
+  const c = await look(tx, ctx);
+  assertCan(c.access, 'leave', 'view');
+  checkPeriod(q.from, q.to);
+  const siteIds = c.access.sites.map((s) => s.id).filter((id) => sees(c, id) && (!q.siteId || id === q.siteId));
+  const kinds = (await tx.attendanceStatus.findMany({ where: { meaning: { in: ['paid_leave', 'unpaid_leave'] } }, orderBy: [{ sort: 'asc' }, { code: 'asc' }] }));
+  const lines = siteIds.length ? await tx.$queryRaw<{ employee_id: string; code: string; days: number; last: Date; site_id: string }[]>`
+    SELECT e.employee_id, s.code, count(*)::int AS days, max(e.date) AS last,
+           (array_agg(d.site_id ORDER BY e.date DESC))[1] AS site_id
+    FROM attendance_entries e JOIN attendance_days d ON d.id = e.day_id JOIN attendance_statuses s ON s.id = e.status_id
+    WHERE e.date BETWEEN ${q.from}::date AND ${q.to}::date AND d.site_id = ANY(${siteIds}::uuid[])
+      AND s.meaning IN ('paid_leave', 'unpaid_leave') ${q.category ? Prisma.sql`AND d.category = ${q.category}` : Prisma.empty}
+    GROUP BY e.employee_id, s.code` : [];
+  const ids = [...new Set(lines.map((l) => l.employee_id))];
+  const text = q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' as const } }, { number: { contains: q.q, mode: 'insensitive' as const } }] } : {};
+  const people = await tx.employee.findMany({ where: { id: { in: ids }, ...text }, include: WITH_SITES, orderBy: [{ number: 'asc' }, { id: 'asc' }] }) as Person[];
+  const month = monthOf(q.to), facts = await factsOf(tx, people.map((e) => e.id), month);
+  const sites = new Map((await tx.site.findMany({ where: { id: { in: [...new Set(lines.map((l) => l.site_id))] } }, select: { id: true, name: true } })).map((s) => [s.id, s]));
+  const paidCodes = new Set(kinds.filter((k) => k.meaning === 'paid_leave').map((k) => k.code));
+  const rows: LeaveRegisterRow[] = people.map((e) => {
+    const mine = lines.filter((l) => l.employee_id === e.id);
+    const last = mine.reduce((a, b) => (b.last > a.last ? b : a));
+    const days = Object.fromEntries(mine.map((l) => [l.code, l.days]));
+    const paid = mine.filter((l) => paidCodes.has(l.code)).reduce((s, l) => s + l.days, 0), unpaid = mine.reduce((s, l) => s + l.days, 0) - paid;
+    return {
+      id: e.id, employee: { id: e.id, number: e.number, name: e.name, category: e.category as EmployeeCategory }, site: sites.get(last.site_id) ?? { id: last.site_id, name: '' },
+      days, paid, unpaid, left: leaveMonths(monthsOf(c, e, facts.get(e.id)!, month)).at(-1)?.left ?? 0,
+    };
+  });
+  const totals = { days: {} as Record<string, number>, paid: 0, unpaid: 0 };
+  for (const r of rows) { for (const [k, n] of Object.entries(r.days)) totals.days[k] = (totals.days[k] ?? 0) + n; totals.paid += r.paid; totals.unpaid += r.unpaid; }
+  return { from: q.from, to: q.to, kinds: kinds.filter((k) => k.isActive || totals.days[k.code]).map((k) => ({ code: k.code, name: k.name, paid: k.meaning === 'paid_leave' })), rows, totals };
 }

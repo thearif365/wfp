@@ -183,7 +183,12 @@ balance worked out month by month (`packages/shared/src/leave.ts`): the allowanc
 register, and HR's adjustments. It starts at the last opening balance HR set, else at the first month with something to count. Approved leave writes its mark on
 the sheet of each day, starting a draft sheet where there is none, locked sheets too: what it replaced is kept on the request and in the log, and comes back
 when the leave is cancelled. The register line carries `leave_id`; `leave.fixed` says whether the timekeeper may change it (people with Change in Leave
-always may), and a changed line makes the leave shorter by that day.
+always may), and a changed line makes the leave shorter by that day; the approvers of the site are told (`leave.shortened`, for leave and medical leave).
+The leave register (`GET /leave/register`) counts the leave marks on the register per person and kind for a period of at most a year, at the site of each
+day, so it agrees with the register whatever the requests say; the medical leave register (`GET /medical-leave/register`) counts the approved days kept on
+each medical leave, with the paid, unpaid and uses-leave marks they were approved with. A person's Leave tab reads the month-by-month balance
+(`/leave/balances/:id`) and both lists filtered to the person and year. Raw SQL compares `date` columns with `'YYYY-MM-DD'::date`, never a JavaScript
+`Date`: that is a timestamp, and the database's time zone would move the day.
 
 **Medical leave (P6).** The timekeeper reports it from the phone (English or Urdu) with a photo of the certificate, or HR records it. Reporting needs
 Add in Medical Leave at the person's site; the people who may approve it there are told (`medical.reported`). HR comments (the reporter is told,

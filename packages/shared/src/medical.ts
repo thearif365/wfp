@@ -118,3 +118,19 @@ export interface MedicalPreview {
   /** Why it cannot be reported, in plain words. */ problem: string | null;
   /** Marks it would replace. */ replaces: number;
 }
+
+/** Medical leave register: per person, the approved medical leave days in the period, and what still waits. */
+export interface MedicalRegisterRow {
+  /** The person's id. */ id: string;
+  employee: { id: string; number: string; name: string; category: EmployeeCategory };
+  site: { id: string; name: string };
+  /** Approved medical leaves with a day in the period. */ leaves: number;
+  days: number; paid: number; unpaid: number;
+  /** Days that also used up ordinary paid leave. */ usesLeave: number;
+  /** Reports in the period that wait for HR. */ waiting: number;
+  /** Approved or waiting ones whose certificate is needed and missing. */ noCertificate: number;
+}
+export interface MedicalRegisterPage {
+  from: string; to: string; rows: MedicalRegisterRow[];
+  totals: { leaves: number; days: number; paid: number; unpaid: number; usesLeave: number; waiting: number; noCertificate: number };
+}
