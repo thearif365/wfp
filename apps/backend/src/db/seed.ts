@@ -14,6 +14,7 @@ import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { withContext } from './prisma';
 import { correctionsLink } from '../modules/attendance/notices';
 import { addAdjustment, askLeave, previewLeave } from '../modules/leave/leave.service';
+import { attachCertificate, reportMedical } from '../modules/medical/medical.service';
 import { sweepCompany } from '../modules/notifications/notifications.service';
 import { approversAt, members, notify } from '../services/notify';
 import { provisionCompany } from '../services/company-setup';
@@ -168,6 +169,7 @@ async function demo() {
   await demoPhoneCorrection(tenantId, sites);
   await demoLeave(tenantId, sites);
   await demoNotifications(tenantId);
+  await demoMedical(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -437,6 +439,28 @@ async function demoLeave(tenantId: string, sites: Record<string, string>) {
     await db.auditLog.create({ data: { tenantId, userId: officer.id, siteId: sites.S02, action: 'create', entity: 'leave', recordId: t.id, after: { employee: two.number, name: two.name, leave: 'PL', from: later.from, to: later.to, days: p.counted, reason: t.reason } } });
   }
   if (three) await withContext(ctx(hr), (tx) => addAdjustment(tx, ctx(hr), { employeeId: three.id, month: today.slice(0, 7), kind: 'opening', days: 6, reason: 'Balance from the old leave register' }));
+}
+
+/**
+ * Medical leave: one HR recorded last week with a certificate (approved, on the register), and one the timekeeper of the first site
+ * reported from the phone today, which waits for HR (the bell says so). Only while there is none.
+ */
+async function demoMedical(tenantId: string, sites: Record<string, string>) {
+  if (await db.medicalLeave.count({ where: { tenantId } })) return;
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } }), keeper = await db.user.findFirst({ where: { tenantId, loginId: 'demo.keeper1' } });
+  const at = (category: string) => db.employee.findMany({ where: { tenantId, category, leavingDate: null, assignments: { some: { siteId: sites.S01, toDate: null } } }, orderBy: { number: 'asc' } });
+  const [, ill] = await at('staff'), [hurt] = await at('labor');
+  if (!hr || !keeper || !ill || !hurt) return;
+  const ctx = (u: { id: string; name: string; loginId: string }) => ({ userId: u.id, tenantId, role: 'user' as const, loginId: u.loginId, name: u.name });
+  const today = todayIn('Asia/Karachi');
+  let from = addDays(today, -11);
+  while (new Date(from).getUTCDay() === 0) from = addDays(from, 1);
+  const skip = (e: unknown) => console.warn(`demo medical leave skipped: ${(e as Error).message}`);
+  await withContext(ctx(hr), async (tx) => {
+    const r = await reportMedical(tx, ctx(hr), { employeeId: ill.id, from, to: addDays(from, 2), note: 'Typhoid fever. The doctor ordered three days of rest.' });
+    await attachCertificate(tx, ctx(hr), r.id, demoPdf(['MEDICAL CERTIFICATE', `${ill.name}, ${ill.number}`, 'Rest for three days.', 'Made up. Not a real paper.']), 'medical-certificate.pdf');
+  }).catch(skip);
+  await withContext(ctx(keeper), (tx) => reportMedical(tx, ctx(keeper), { employeeId: hurt.id, from: today, to: today, note: 'Hurt a hand on the site; the clinic put a bandage on it.', fromPhone: true })).catch(skip);
 }
 
 /**

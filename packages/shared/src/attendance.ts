@@ -104,7 +104,8 @@ export interface SheetPerson {
   /** A request to change this line waits for HR, or the line was changed after the sheet was locked. */
   correction?: 'pending' | 'approved';
   /** On approved leave that day. fixed = this reader may not change the line (rule leave.fixed). */
-  leave?: { fixed: boolean };
+  /** The line was written by approved leave, or by medical leave. */
+  leave?: { fixed: boolean; medical?: boolean };
 }
 /** Why nothing can be entered. */
 export type SheetClosed = 'view' | 'future' | 'frozen' | 'late' | 'siteOff' | 'nobody';

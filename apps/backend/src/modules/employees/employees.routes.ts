@@ -1,11 +1,10 @@
-import { DOCUMENT_MAX_MB, IMPORT_KEYS, IMPORT_MAX_ROWS, TRANSFER_MAX_PEOPLE, TRANSFER_STATUSES } from '@wfp/shared';
-import express, { Router, type Request, type Response } from 'express';
+import { IMPORT_KEYS, IMPORT_MAX_ROWS, TRANSFER_MAX_PEOPLE, TRANSFER_STATUSES } from '@wfp/shared';
+import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
-import { readStored } from '../../services/files';
-import { badRequest } from '../../utils/errors';
 import { h, inCtx } from '../../utils/http';
 import { date, num, optUuid, uuid } from '../../utils/schemas';
+import { bytesOf, rawFile, sendStored } from '../../utils/stored-files';
 import * as docs from './documents.service';
 import { added, category, changed, text } from './employees.schemas';
 import * as svc from './employees.service';
@@ -111,20 +110,6 @@ employeesRouter.post('/transfers/:id/cancel', h(async (req, res) => {
 
 // ---- Photo and documents: the file is the raw request body, the details are in the address ----
 
-const rawFile = express.raw({ type: () => true, limit: `${DOCUMENT_MAX_MB}mb` });
-function bytesOf(req: Request): Buffer {
-  if (!Buffer.isBuffer(req.body) || !req.body.length) throw badRequest('Pick a file.');
-  return req.body;
-}
-/** Sends a stored file. The browser must not run anything in it, guess another type, or keep it in a shared cache. */
-async function sendStored(req: Request, res: Response, f: { sha256: string; mime: string; name: string }) {
-  const bytes = await readStored(req.ctx!.tenantId!, f.sha256);
-  res.setHeader('Content-Type', f.mime);
-  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()]/g, escape)}`);
-  res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  res.send(bytes);
-}
 employeesRouter.get('/employees/:id/photo', h(async (req, res) => sendStored(req, res, await inCtx(req, (tx) => docs.photoFile(tx, req.ctx!, req.params.id)))));
 employeesRouter.put('/employees/:id/photo', rawFile, h(async (req, res) => {
   const bytes = bytesOf(req);

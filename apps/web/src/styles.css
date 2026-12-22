@@ -1347,3 +1347,18 @@ tr.row-opened > td { background: var(--hover); }
 [lang="ur"] :is(.nav-label, .nav-group-head, .popover-item, .user-role, .pager, th, .cell-sub, .badge) { font-family: "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, sans-serif; letter-spacing: 0; }
 /* "IZHAR کا حصہ": in Urdu the group's logo comes first. */
 [dir="rtl"] .login-group { flex-direction: row-reverse; justify-content: flex-end; }
+
+/* Medical leave on the timekeeper's phone: big buttons, one column. */
+.phone-medical { max-width: 640px; }
+.big-button { min-height: 52px; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.phone-form { display: grid; gap: 14px; padding: 16px; margin-bottom: 18px; }
+.phone-form .field { display: grid; gap: 6px; }
+.phone-form input, .phone-form select, .phone-form textarea { font-size: 1rem; min-height: 44px; }
+.two-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.phone-buttons { display: grid; gap: 10px; }
+.phone-reported { margin-top: 20px; }
+.phone-reported h2 { font-family: var(--font-sign); font-size: 1.1rem; margin: 0 0 10px; }
+.phone-list-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.phone-list-cards > li { padding: 12px 14px; display: grid; gap: 6px; }
+.phone-list-cards p { margin: 0; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -4,7 +4,7 @@ For an Urdu reader at the company to check. Each line gives the English, then th
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 401 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 454 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -197,6 +197,8 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 401 
 | corrected | Corrected | <span dir="rtl">درست کی گئی</span> | |
 | onLeave | On leave | <span dir="rtl">چھٹی پر</span> | |
 | onLeaveFixed | On leave. HR can change it. | <span dir="rtl">چھٹی پر ہے۔ ایچ آر اسے بدل سکتا ہے۔</span> | |
+| onMedical | On medical leave | <span dir="rtl">بیماری کی چھٹی پر</span> | |
+| onMedicalFixed | On medical leave. HR can change it. | <span dir="rtl">بیماری کی چھٹی پر ہے۔ ایچ آر اسے بدل سکتا ہے۔</span> | |
 | alsoUnsaved | Not saved yet: | <span dir="rtl">ابھی محفوظ نہیں:</span> | |
 | stillToSend | Still to submit: | <span dir="rtl">ابھی جمع کرانی ہے:</span> | |
 | allOfThem | See all | <span dir="rtl">سب دیکھیں</span> | |
@@ -382,6 +384,56 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 401 
 | printAll | All | <span dir="rtl">سب</span> | |
 | printUnread | Unread only | <span dir="rtl">صرف نہیں پڑھی گئیں</span> | |
 
+## Medical leave (the phone screen)
+
+*apps/web/src/lib/medical.ts (MEDICAL_WORDS)*
+
+| | English | اردو | Better Urdu |
+|---|---|---|---|
+| title | Medical leave | <span dir="rtl">بیماری کی چھٹی</span> | |
+| intro | Somebody is ill? Report it here. HR decides; it then goes on the register. | <span dir="rtl">کوئی بیمار ہے؟ یہاں اطلاع دیں۔ ایچ آر فیصلہ کرے گا، پھر یہ حاضری رجسٹر میں آ جائے گی۔</span> | |
+| report | Report medical leave | <span dir="rtl">بیماری کی چھٹی کی اطلاع دیں</span> | |
+| site | Site | <span dir="rtl">سائٹ</span> | |
+| who | Who is ill? | <span dir="rtl">کون بیمار ہے؟</span> | |
+| find | Find a name or number | <span dir="rtl">نام یا نمبر تلاش کریں</span> | |
+| other | Pick someone else | <span dir="rtl">کسی اور کو چنیں</span> | |
+| nobody | No one found. | <span dir="rtl">کوئی نہیں ملا۔</span> | |
+| from | First day | <span dir="rtl">پہلا دن</span> | |
+| to | Last day | <span dir="rtl">آخری دن</span> | |
+| note | What is wrong? What did the doctor say? | <span dir="rtl">کیا تکلیف ہے؟ ڈاکٹر نے کیا کہا؟</span> | |
+| photo | Photo of the medical certificate | <span dir="rtl">میڈیکل سرٹیفکیٹ کی تصویر</span> | |
+| photoHint | If there is one. You can also add it later. | <span dir="rtl">اگر ہو۔ آپ اسے بعد میں بھی لگا سکتے ہیں۔</span> | |
+| takePhoto | Take or pick a photo | <span dir="rtl">تصویر لیں یا چنیں</span> | |
+| changePhoto | Another photo | <span dir="rtl">دوسری تصویر</span> | |
+| send | Send to HR | <span dir="rtl">ایچ آر کو بھیجیں</span> | |
+| sending | Sending… | <span dir="rtl">بھیجا جا رہا ہے…</span> | |
+| back | Back | <span dir="rtl">واپس</span> | |
+| counted | {1} days of medical leave. | <span dir="rtl">{1} دن کی بیماری کی چھٹی۔</span> | |
+| paid | {1} days paid. | <span dir="rtl">{1} دن تنخواہ کے ساتھ۔</span> | |
+| unpaid | Not paid. | <span dir="rtl">بغیر تنخواہ۔</span> | |
+| needed | A medical certificate is needed. Add the photo now or later; HR can only approve it then. | <span dir="rtl">میڈیکل سرٹیفکیٹ ضروری ہے۔ تصویر ابھی یا بعد میں لگائیں؛ اس کے بعد ہی ایچ آر منظور کر سکتا ہے۔</span> | |
+| pickWho | Pick who is ill. | <span dir="rtl">چنیں کہ کون بیمار ہے۔</span> | |
+| pickDays | Pick the first and last day. | <span dir="rtl">پہلا اور آخری دن چنیں۔</span> | |
+| writeNote | Write what is wrong. | <span dir="rtl">لکھیں کہ کیا تکلیف ہے۔</span> | |
+| sent | Sent to HR. | <span dir="rtl">ایچ آر کو بھیج دیا گیا۔</span> | |
+| sentOnRegister | Sent. It is on the register. | <span dir="rtl">بھیج دیا گیا۔ یہ رجسٹر میں آ گئی ہے۔</span> | |
+| photoSent | Photo added. | <span dir="rtl">تصویر لگ گئی۔</span> | |
+| photoFailed | The report is sent, but the photo was not. Add it again from the list below. | <span dir="rtl">اطلاع چلی گئی، مگر تصویر نہیں گئی۔ نیچے کی فہرست سے دوبارہ لگائیں۔</span> | |
+| yours | Reported at your sites | <span dir="rtl">آپ کی سائٹوں کی اطلاعات</span> | |
+| none | Nothing reported yet. | <span dir="rtl">ابھی کوئی اطلاع نہیں۔</span> | |
+| certificate | Certificate | <span dir="rtl">سرٹیفکیٹ</span> | |
+| added | Added | <span dir="rtl">لگ گیا</span> | |
+| missing | Needed: add the photo | <span dir="rtl">ضروری: تصویر لگائیں</span> | |
+| addPhoto | Add photo | <span dir="rtl">تصویر لگائیں</span> | |
+| look | Look | <span dir="rtl">دیکھیں</span> | |
+| comment | HR | <span dir="rtl">ایچ آر</span> | |
+| reportedBy | Reported by {1} | <span dir="rtl">اطلاع: {1}</span> | |
+| withdraw | Withdraw | <span dir="rtl">واپس لیں</span> | |
+| askWithdraw | Withdraw this report? | <span dir="rtl">یہ اطلاع واپس لیں؟</span> | |
+| yes | Yes, withdraw | <span dir="rtl">ہاں، واپس لیں</span> | |
+| withdrawn | Withdrawn. | <span dir="rtl">واپس لے لی گئی۔</span> | |
+| noSignal | No connection. Medical leave needs a signal: try again when there is one. | <span dir="rtl">رابطہ نہیں ہے۔ بیماری کی چھٹی کے لیے سگنل ضروری ہے: سگنل آنے پر دوبارہ کوشش کریں۔</span> | |
+
 ## Lists: filter, pages, print buttons
 
 *apps/web/src/lib/words.ts (UI_WORDS)*
@@ -420,6 +472,10 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 401 
 | correction.approved | Corrected | <span dir="rtl">درست کی گئی</span> | |
 | correction.refused | Refused | <span dir="rtl">نامنظور</span> | |
 | correction.cancelled | Withdrawn | <span dir="rtl">واپس لے لی</span> | |
+| medical.pending | Waiting | <span dir="rtl">ایچ آر کی منظوری باقی</span> | |
+| medical.approved | Approved | <span dir="rtl">منظور</span> | |
+| medical.refused | Refused | <span dir="rtl">نامنظور</span> | |
+| medical.cancelled | Cancelled | <span dir="rtl">منسوخ</span> | |
 | overtime.pending | Waiting | <span dir="rtl">منظوری باقی</span> | |
 | overtime.approved | Approved | <span dir="rtl">منظور</span> | |
 | overtime.refused | Refused | <span dir="rtl">نامنظور</span> | |
@@ -483,3 +539,7 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 401 
 | correction.asked (text) | {employee}, {site}, labor, 2026-12-22: asked by {by}. | <span dir="rtl">{employee}، {site}، مزدور، 2026-12-22: {by} نے درخواست کی۔</span> | |
 | correction.decided (title) | Correction approved | <span dir="rtl">درستگی منظور</span> | |
 | correction.decided (text) | {employee}, {site}, labor, 2026-12-22: approved by {by}. Note: {note}. | <span dir="rtl">{employee}، {site}، مزدور، 2026-12-22: {by} نے منظور کی۔ نوٹ: {note}۔</span> | |
+| medical.reported (title) | Medical leave waits for you | <span dir="rtl">بیماری کی چھٹی آپ کی منظوری کی منتظر</span> | |
+| medical.reported (text) | {employee}, {site}, 2026-12-22 to {to}: reported by {by}. Note: {note}. | <span dir="rtl">{employee}، {site}، 2026-12-22 سے {to} تک: {by} نے اطلاع دی۔ نوٹ: {note}۔</span> | |
+| medical.decided (title) | Comment on medical leave | <span dir="rtl">بیماری کی چھٹی پر تبصرہ</span> | |
+| medical.decided (text) | {employee}, 2026-12-22 to {to}: comment by {by}. Comment: {note}. | <span dir="rtl">{employee}، 2026-12-22 سے {to} تک: {by} نے تبصرہ کیا۔ تبصرہ: {note}۔</span> | |

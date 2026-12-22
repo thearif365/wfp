@@ -13,6 +13,8 @@ export const NOTIFICATION_KINDS = [
   { key: 'attendance.reopened', name: 'Day opened again', about: 'HR opened a day of your site again, to be changed and submitted again.' },
   { key: 'correction.asked', name: 'Correction asked', about: 'Somebody asks to change a locked day, and waits for your decision.' },
   { key: 'correction.decided', name: 'Correction decided', about: 'HR approved or refused a correction you asked for.' },
+  { key: 'medical.reported', name: 'Medical leave reported', about: 'Somebody reported medical leave at your site. It may wait for your decision.' },
+  { key: 'medical.decided', name: 'Medical leave decided', about: 'HR approved, refused or commented on medical leave you reported.' },
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]['key'];
 export const NOTIFICATION_KEYS = NOTIFICATION_KINDS.map((k) => k.key) as NotificationKind[];
@@ -21,6 +23,8 @@ export const NOTIFICATION_KEYS = NOTIFICATION_KINDS.map((k) => k.key) as Notific
 export function mayReceive(a: AccessInfo, kind: NotificationKind): boolean {
   const approves = can(a, 'attendance', 'view') && hasRight(a, 'attendance.approve');
   const enters = can(a, 'attendance', 'edit');
+  if (kind === 'medical.reported') return can(a, 'medical', 'view') && hasRight(a, 'medical.approve');
+  if (kind === 'medical.decided') return can(a, 'medical', 'edit');
   if (kind === 'attendance.overdue') return approves || enters;
   if (kind === 'attendance.submitted' || kind === 'correction.asked') return approves;
   return enters;
@@ -34,6 +38,10 @@ export interface NotificationData {
   /** Who did it. */
   by?: string;
   employee?: string;
+  /** medical.*: the last day. */
+  to?: string;
+  /** medical.decided: HR only commented, nothing decided yet. */
+  comment?: boolean;
   /** attendance.overdue: local "YYYY-MM-DD HH:MM". */
   deadline?: string;
   late?: boolean;
@@ -85,5 +93,16 @@ export function notificationText(kind: NotificationKind, d: NotificationData, la
       return ur
         ? { title: d.approved ? 'درستگی منظور' : 'درستگی نامنظور', body: `${d.employee}${sep}${sheet}: ${by} نے ${d.approved ? 'منظور' : 'نامنظور'} کی۔${extra('نوٹ', d.note)}` }
         : { title: d.approved ? 'Correction approved' : 'Correction refused', body: `${d.employee}, ${sheet}: ${d.approved ? 'approved' : 'refused'} by ${by}.${extra('Note', d.note)}` };
+    case 'medical.reported': {
+      const when = d.to && d.to !== d.date ? (ur ? `${day} سے ${date(d.to)} تک` : `${day} to ${date(d.to)}`) : day;
+      return ur
+        ? { title: d.waiting ? 'بیماری کی چھٹی آپ کی منظوری کی منتظر' : 'بیماری کی چھٹی کی اطلاع', body: `${d.employee}${sep}${d.site}${sep}${when}: ${by} نے اطلاع دی۔${extra('نوٹ', d.note)}` }
+        : { title: d.waiting ? 'Medical leave waits for you' : 'Medical leave reported', body: `${d.employee}, ${d.site}, ${when}: reported by ${by}.${extra('Note', d.note)}` };
+    }
+    case 'medical.decided': {
+      const when = d.to && d.to !== d.date ? (ur ? `${day} سے ${date(d.to)} تک` : `${day} to ${date(d.to)}`) : day;
+      if (ur) return { title: d.comment ? 'بیماری کی چھٹی پر تبصرہ' : d.approved ? 'بیماری کی چھٹی منظور' : 'بیماری کی چھٹی نامنظور', body: `${d.employee}${sep}${when}: ${by} نے ${d.comment ? 'تبصرہ کیا' : d.approved ? 'منظور کی' : 'نامنظور کی'}۔${extra('تبصرہ', d.note)}` };
+      return { title: d.comment ? 'Comment on medical leave' : d.approved ? 'Medical leave approved' : 'Medical leave refused', body: `${d.employee}, ${when}: ${d.comment ? 'comment' : d.approved ? 'approved' : 'refused'} by ${by}.${extra('Comment', d.note)}` };
+    }
   }
 }

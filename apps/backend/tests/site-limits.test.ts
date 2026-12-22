@@ -18,7 +18,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '', paidLeave: '', leave: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '', paidLeave: '', leave: '', medical: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -168,6 +168,15 @@ Object.assign(SITE, {
   'get /leave/balances': ['', `&q=${MARK}`, `&siteId=${w.hidden}`].map((q) => ({ path: () => `/leave/balances?month=2026-06${q}`, status: 200 })),
   // "moved" works at their own site now: their balance can be seen, without anything from the hidden site.
   'get /leave/balances/:employeeId': [{ path: () => `/leave/balances/${w.worker}?month=2026-06`, status: 404 }, { path: () => `/leave/balances/${w.moved}?month=2026-02`, status: 200 }],
+  'get /medical-leave': ['', '?status=all', `?q=${MARK}`, '?mine=true'].map((q) => ({ path: () => `/medical-leave${q}`, status: 200 }))
+    .concat([{ path: () => `/medical-leave?siteId=${w.hidden}`, status: 200 }, { path: () => `/medical-leave?employeeId=${w.worker}`, status: 200 }]),
+  'post /medical-leave/preview': [{ path: () => '/medical-leave/preview', body: () => ({ employeeId: w.worker, from: '2026-06-04', to: '2026-06-04' }), status: 404 }],
+  'post /medical-leave': [{ path: () => '/medical-leave', body: () => ({ employeeId: w.worker, from: '2026-06-04', to: '2026-06-04', note: 'x' }), status: 404 }],
+  'post /medical-leave/decide': [true, false].map((approve) => ({ path: () => '/medical-leave/decide', body: () => ({ ids: [w.medical], approve }), status: 404 })),
+  'post /medical-leave/:id/comment': [{ path: () => `/medical-leave/${w.medical}/comment`, body: () => ({ comment: 'x' }), status: 404 }],
+  'post /medical-leave/:id/cancel': [{ path: () => `/medical-leave/${w.medical}/cancel`, status: 404 }],
+  'put /medical-leave/:id/certificate': [{ path: () => `/medical-leave/${w.medical}/certificate`, body: () => Buffer.from('x'), status: 404 }],
+  'get /medical-leave/:id/certificate': [{ path: () => `/medical-leave/${w.medical}/certificate`, status: 404 }],
   'post /leave/adjustments': [{ path: () => '/leave/adjustments', body: () => ({ employeeId: w.worker, month: '2026-06', kind: 'change', days: 1, reason: 'x' }), status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
@@ -197,6 +206,7 @@ const hiddenNow = async () => ({
   sheets: await admin.attendanceDay.findMany({ where: { tenantId }, include: { entries: true }, orderBy: { id: 'asc' } }), corrections: await admin.attendanceCorrection.findMany({ where: { tenantId } }),
   asks: await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
   leaves: await admin.leaveRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), adjustments: await admin.leaveAdjustment.findMany({ where: { tenantId } }),
+  medicals: await admin.medicalLeave.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
 });
 
 beforeAll(async () => {
@@ -254,6 +264,10 @@ beforeAll(async () => {
     tenantId, employeeId: w.worker, siteId: w.hidden, category: 'labor', statusId: w.paidLeave, fromDate: new Date('2026-06-03'), toDate: new Date('2026-06-03'), days: 1, reason: MARK, status: 'pending', requestedBy: MARK, requestedById: ID,
   } })).id;
   await admin.leaveAdjustment.create({ data: { tenantId, employeeId: w.worker, month: new Date('2026-06-01'), kind: 'change', days: 1, reason: MARK, madeBy: MARK, madeById: ID } });
+  const certificate = await admin.employeeFile.create({ data: { ...file, kind: 'certificate', name: MARK } });
+  w.medical = (await admin.medicalLeave.create({ data: {
+    tenantId, employeeId: w.worker, siteId: w.hidden, category: 'labor', fromDate: new Date('2026-06-05'), toDate: new Date('2026-06-05'), days: 1, note: MARK, status: 'pending', reportedBy: MARK, reportedById: ID, certificateId: certificate.id,
+  } })).id;
   await admin.attendanceDay.create({ data: { tenantId, siteId: w.mine, date: new Date('2026-03-02'), category: 'labor', status: 'submitted', submittedBy: 'Test', submittedById: ID, submittedAt: new Date(), lockedAt: new Date('2026-03-02T12:00:00Z') } });
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
@@ -332,7 +346,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06', '/medical-leave']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

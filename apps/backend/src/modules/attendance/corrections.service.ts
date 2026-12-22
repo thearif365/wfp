@@ -7,7 +7,7 @@ import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { context, iso, toDate, type Context } from '../employees/employees.service';
-import { leaveShortened, ON_LEAVE } from './leave-lines';
+import { heldBy, leaveShortened, NOT_HELD, ON_LEAVE } from './leave-lines';
 import { correctionAsked, correctionDecided } from './notices';
 import { approves, checkMark, enters, lockSheet, open, sees, UNDECIDED, type EntryInput, type SheetKey } from './register.service';
 
@@ -90,10 +90,11 @@ async function write(tx: Tx, ctx: AuthCtx, l: Locked, t: Full, approved: boolean
   const yes = !o.rules.approveOvertime(t.employeeId) || (approved && (!own || o.rule('own.overtime', undefined, o.c.today).yes === true));
   const decision = sameHours ? {} : !overtime ? UNDECIDED
     : { ...UNDECIDED, overtimeAskedById: t.requestedById, overtimeStatus: yes ? 'approved' : 'pending', ...(yes && approved ? { overtimeBy: ctx.name, overtimeAt: o.now } : {}) };
-  const data = { statusId: t.newStatusId, hours: t.newHours, overtime: t.newOvertime, remarks: t.newRemarks, ...decision, ...(entry?.leaveId ? { leaveId: null } : {}) };
+  const data = { statusId: t.newStatusId, hours: t.newHours, overtime: t.newOvertime, remarks: t.newRemarks, ...decision, ...(heldBy(entry, o.k.date) ? NOT_HELD : {}) };
   if (entry) await tx.attendanceEntry.update({ where: { id: entry.id }, data });
   else await tx.attendanceEntry.create({ data: { ...data, tenantId: ctx.tenantId!, dayId: day.id, date: day.date, employeeId: t.employeeId } });
-  if (entry?.leaveId) await leaveShortened(tx, ctx, [{ leaveId: entry.leaveId, date: o.k.date }], 'corrected');
+  const held = heldBy(entry, o.k.date);
+  if (held) await leaveShortened(tx, ctx, [held], 'corrected');
   await tx.attendanceDay.update({ where: { id: day.id }, data: { version: { increment: 1 } } });
 }
 
@@ -107,7 +108,7 @@ export async function askCorrection(tx: Tx, ctx: AuthCtx, i: NewCorrection): Pro
   const k: SheetKey = { siteId: i.siteId, date: i.date, category: i.category };
   const l = await lockedSheet(tx, ctx, k, i.employeeId, i.fromPhone), { o, p, entry } = l;
   if (p.correction === 'pending') throw inUse(`A correction for ${p.name} on this day already waits for HR.`);
-  if (p.leave?.fixed) throw badRequest(ON_LEAVE(p.name));
+  if (p.leave?.fixed) throw badRequest(ON_LEAVE(p.name, p.leave.medical));
   const m = checkMark(o, p, new Map((await tx.attendanceStatus.findMany()).map((s) => [s.id, s])), i, entry?.statusId);
   if (entry && entry.statusId === m.statusId && Number(entry.hours) === m.hours && Number(entry.overtime) === m.overtime && entry.remarks === m.remarks) throw badRequest('Nothing is different from what is on the sheet.');
   // On a sheet that is still open, the phone's marks clashed with somebody else's: HR decides.

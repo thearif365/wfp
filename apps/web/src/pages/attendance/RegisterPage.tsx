@@ -266,7 +266,7 @@ function Line({ p, mark, sheet, open, main, others, w, name, showDay, waits, pro
         <span className="cell-sub"><bdi>{p.number}</bdi> · <bdi>{p.designation}</bdi>{p.wage != null && <> · <bdi title={w.wage}>{fmt.symbol} {fmt.money(p.wage)}</bdi></>}</span>
         {day && <Badge tone="warn">{day}</Badge>}
         {waits && <Badge tone="warn">{w.notSent}</Badge>}
-        {p.leave && <Badge tone="neutral">{p.leave.fixed && !sheet.closed ? w.onLeaveFixed : w.onLeave}</Badge>}
+        {p.leave && <Badge tone="neutral">{p.leave.medical ? (p.leave.fixed && !sheet.closed ? w.onMedicalFixed : w.onMedical) : p.leave.fixed && !sheet.closed ? w.onLeaveFixed : w.onLeave}</Badge>}
         {p.correction && (!open || p.correction === 'pending') && <Badge tone={p.correction === 'pending' ? 'warn' : 'neutral'}>{p.correction === 'pending' ? w.correctWaits : w.corrected}</Badge>}
       </div>
       {open ? <>

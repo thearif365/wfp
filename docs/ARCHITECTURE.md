@@ -167,12 +167,12 @@ one history with two meanings would be easy to misread.
 | Table | Main fields | Notes |
 |---|---|---|
 | `attendance_days` | site, date, category, status, submitted, approved, locked and reopened, version | One sheet per site, date and category |
-| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks, leave | **Unique employee + date.** The site is that of the sheet. `leave_id`: written by approved leave |
+| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks, leave, medical leave | **Unique employee + date.** The site is that of the sheet. `leave_id` / `medical_id`: written by approved leave or medical leave |
 | `attendance_corrections` | person, date, site, old values, requested values, reason, status, asked by, decided by, from a phone | Never edited after a decision. One waiting request per person and date |
 | `offline_sends` | id made on the phone, person, site, date, category, made at (phone), received at, result | The answer a send got, so the same send again gets it again. Not in backups; removed after 30 days |
 | `leave_requests` | person, site of the first day, kind (an attendance status), from, to, days, unpaid days, the days written with what they replaced, reason, status, asked by, decided by, note | The kinds of leave are the attendance statuses meaning paid or unpaid leave: no second list |
 | `leave_adjustments` | person, month, opening balance or change, days, reason, made by | HR's changes to a balance. Never edited: another one sets it right |
-| `medical_leaves` | employee, dates, notified by, status, certificate file, HR comment | Own process |
+| `medical_leaves` | person, site of the first day, from, to, days, paid days, the days written (paid, uses ordinary leave, what they replaced), note, status, reported by, from the phone, certificate, HR comment, decided by | Own process, apart from leave. The certificate is an `employee_files` row of kind `certificate`, so backups carry it; it is not listed with the documents |
 | `notifications` | user, kind, data (site, date, names, copied), link, site, key, made, read at | One row per person. `key` makes it once only (unique per person). No foreign key to the site. Not in backups; a restore empties them |
 | `notification_deliveries` | notification, channel, status (`waiting`, `sent`, `failed`), tries, error, sent at | Only for channels other than the app; one per notification and channel |
 
@@ -184,6 +184,17 @@ register, and HR's adjustments. It starts at the last opening balance HR set, el
 the sheet of each day, starting a draft sheet where there is none, locked sheets too: what it replaced is kept on the request and in the log, and comes back
 when the leave is cancelled. The register line carries `leave_id`; `leave.fixed` says whether the timekeeper may change it (people with Change in Leave
 always may), and a changed line makes the leave shorter by that day.
+
+**Medical leave (P6).** The timekeeper reports it from the phone (English or Urdu) with a photo of the certificate, or HR records it. Reporting needs
+Add in Medical Leave at the person's site; the people who may approve it there are told (`medical.reported`). HR comments (the reporter is told,
+`medical.decided`), approves or refuses; a timekeeper never has `medical.approve`. `medical.approval` says whether somebody must approve (if not, a report
+goes on the register at once, and HR is still told), `own.medical` whether that may be whoever reported it. `medical.certificate` says when a certificate is
+needed: approval waits for it, and where nobody else has to approve, adding it approves. `medical.longest` refuses longer ones. Days count as for leave
+(`leave.holidays`). `medical.pay` with `medical.year` (calendar, financial year from the company setting, or from the joining date) marks which days are
+paid, counting the paid days of other approved medical leave in that year or month (`packages/shared/src/medical.ts`); `medical.usesLeave` marks days that
+also take ordinary paid leave, which the leave balance counts. The days written keep those marks as they were when approved. Approved, it writes the medical
+leave mark like leave does (`medical_id` on the line, `leave.fixed` for the timekeeper, Change in Medical Leave always may change it). Leave and medical leave
+never overlap: HR cancels one first.
 
 ### Payroll (P7, P8)
 
@@ -340,10 +351,11 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Leave needs approval | D | Yes | No |
 | Holidays inside a leave count as leave | D | No, only working days | Only between days of leave; always |
 | Leave approved over days already marked | N | Leave replaces the mark; the log keeps it | Correct those days first |
-| Day of leave fixed on the register for the timekeeper | D | Yes | No: the leave is then shorter by that day |
+| Day of leave or medical leave fixed on the register for the timekeeper | D | Yes | No: the leave is then shorter by that day |
 | Medical leave needs approval | D | Yes | No |
 | Longest medical leave in a row | D | No limit | Any |
 | Medical leave uses ordinary leave | D | No | Yes, or once the medical allowance is used up |
+| "Days a year" of medical leave: which year | D | Calendar year | Financial year; a year from the joining date |
 
 ### Payroll and approvals
 

@@ -9,6 +9,7 @@ import { DEFAULT_STATUSES, MODULES, NAV_GROUPS, NOTIFICATION_KINDS, notification
 import { WORDS } from '../src/lib/register-words';
 import { CORRECTION_WORDS, OVERTIME_WORDS, SHEET_WORDS, countWords, markWords, monthName, pendingWords, weekdayOf } from '../src/lib/attendance';
 import { HOME_WORDS, LIST_WORDS, LOGIN_WORDS, MENU_UR, NOTE_WORDS, SHELL_WORDS, UI_WORDS } from '../src/lib/words';
+import { MEDICAL_STATE, MEDICAL_WORDS } from '../src/lib/medical';
 
 type Row = [key: string, en: string, ur: string];
 const sections: { title: string; file: string; rows: Row[] }[] = [];
@@ -44,11 +45,13 @@ add('Home', 'apps/web/src/lib/words.ts (HOME_WORDS)', HOME_WORDS.en, HOME_WORDS.
 add('Daily Attendance (the register)', 'apps/web/src/lib/register-words.ts (WORDS)', WORDS.en, WORDS.ur);
 add('Attendance History, Pending, Corrections', 'apps/web/src/lib/words.ts (LIST_WORDS)', LIST_WORDS.en, LIST_WORDS.ur);
 add('Notifications page', 'apps/web/src/lib/words.ts (NOTE_WORDS)', NOTE_WORDS.en, NOTE_WORDS.ur);
+add('Medical leave (the phone screen)', 'apps/web/src/lib/medical.ts (MEDICAL_WORDS)', MEDICAL_WORDS.en, MEDICAL_WORDS.ur);
 add('Lists: filter, pages, print buttons', 'apps/web/src/lib/words.ts (UI_WORDS)', UI_WORDS.en, UI_WORDS.ur);
 
 const states: Row[] = [
   ...Object.entries(SHEET_WORDS).map(([k, w]): Row => [`sheet.${k}`, w.text, w.ur]),
   ...Object.entries(CORRECTION_WORDS).map(([k, w]): Row => [`correction.${k}`, w.text, w.ur]),
+  ...Object.entries(MEDICAL_STATE).map(([k, w]): Row => [`medical.${k}`, w.text, w.ur]),
   ...Object.entries(OVERTIME_WORDS).filter(([k]) => k !== 'none').map(([k, w]): Row => [`overtime.${k}`, w.text, w.ur]),
   ['counts', countWords({ present: 8, half: 1, absent: 2, paid_leave: 1, holiday: 1 }), countWords({ present: 8, half: 1, absent: 2, paid_leave: 1, holiday: 1 }, 'ur')],
   ['mark', markWords({ code: 'HD', name: 'Half day', nameUr: 'آدھا دن', hours: 4, overtime: 1, remarks: null }), markWords({ code: 'HD', name: 'Half day', nameUr: 'آدھا دن', hours: 4, overtime: 1, remarks: null }, 'ur')],

@@ -156,8 +156,8 @@ export const RULES: RuleDef[] = [
     { scopes: ALL, help: 'Weekly and public holidays. A holiday that does not count keeps its own mark on the register.' }),
   pickOne('leave.overMarks', 'Leave', 'Leave is approved for days that are already marked: what happens?', [['replace', 'The leave replaces the mark'], ['correct', 'Whoever approves must correct those days first']], 'replace',
     { timing: 'now', help: 'Locked days too. The log keeps the old mark, and whoever approves sees which marks were replaced.' }),
-  yesNo('leave.fixed', 'Leave', 'Is a day of leave fixed on the register for the timekeeper?', true,
-    { help: 'If not, the timekeeper can change it: the leave is then shorter by that day. People who may change leave can always change it.' }),
+  yesNo('leave.fixed', 'Leave', 'Is a day of leave or medical leave fixed on the register for the timekeeper?', true,
+    { help: 'If not, the timekeeper can change it: the leave is then shorter by that day. People who may change leave (or medical leave) can always change it.' }),
 
   // ---- Medical leave ----
   { key: 'medical.pay', section: 'Medical leave', question: 'Is medical leave paid?', timing: 'day', scopes: ALL,
@@ -171,8 +171,10 @@ export const RULES: RuleDef[] = [
   { key: 'medical.longest', section: 'Medical leave', question: 'How long can one medical leave be?', timing: 'day', scopes: ALL,
     fields: [{ key: 'limited', label: 'There is a limit', type: 'yesno' }, { key: 'days', label: 'At most', type: 'number', min: 1, max: 365, unit: 'days in a row', when: { limited: [true] } }],
     start: { limited: false }, say: (v) => (v.limited ? `At most ${days(v.days)} in a row` : 'No limit') },
+  pickOne('medical.year', 'Medical leave', 'For "days a year": which year?', [['calendar', 'The calendar year (January to December)'], ['financial', 'The financial year'], ['joining', 'A year from the joining date']], 'calendar',
+    { scopes: ALL, help: 'The financial year starts in the month set under Company settings.' }),
   pickOne('medical.usesLeave', 'Medical leave', 'Does medical leave use up ordinary paid leave?', [['no', 'No'], ['yes', 'Yes'], ['after', 'Only once the medical leave days are used up']], 'no', { scopes: ALL }),
-  yesNo('medical.approval', 'Medical leave', 'Does medical leave need approval by HR?', true, { help: 'A timekeeper can report it, but never approve it.' }),
+  yesNo('medical.approval', 'Medical leave', 'Does medical leave need approval by HR?', true, { help: 'A timekeeper can report it, but never approve it. If not, a report goes on the register at once, and HR is still told.' }),
 
   // ---- Payroll ----
   { key: 'payroll.rounding', section: 'Payroll', question: 'How is the final pay rounded?', timing: 'period', scopes: PLACES,

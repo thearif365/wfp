@@ -102,6 +102,18 @@ export const openapi = {
     '/api/v1/leave/balances': { get: { ...secured, summary: 'Paid leave of everybody employed in a month (?month=YYYY-MM&siteId=&category=&q=&page=&pageSize=)', responses: ok('page, pageSize, total, month, rows') } },
     '/api/v1/leave/balances/{employeeId}': { get: { ...secured, summary: "One person's months up to ?month=, with HR's adjustments", responses: ok('months, adjustments, mayAdjust') } },
     '/api/v1/leave/adjustments': { post: { ...secured, summary: 'Set the balance at the start of a month, or add or take days ({ employeeId, month, kind: opening | change, days, reason }; Change in Leave)', responses: { 201: { description: 'adjustment' } } } },
+    '/api/v1/medical-leave': {
+      get: { ...secured, summary: 'Medical leave at the sites the reader may see (?status=&siteId=&category=&employeeId=&from=&to=&q=&mine=true&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
+      post: { ...secured, summary: 'Report medical leave ({ employeeId, from, to, note, fromPhone? }; Add in Medical Leave). The people who may approve it are told; approved at once where the rules and rights allow', responses: { 201: { description: 'medical leave' }, 400: { description: 'in plain words: too long, an overlap with leave or medical leave, only holidays' } } },
+    },
+    '/api/v1/medical-leave/preview': { post: { ...secured, summary: 'What a medical leave would be ({ employeeId, from, to }): the days that count, paid days, days that use up ordinary leave, whether a certificate is needed, or the problem', responses: ok('days, counted, paid, usesLeave, certificateNeeded, replaces, problem') } },
+    '/api/v1/medical-leave/decide': { post: { ...secured, summary: 'Approve or refuse medical leave, all or none ({ ids, approve, comment? }; medical.approve). A needed certificate must be there to approve', responses: ok('rows') } },
+    '/api/v1/medical-leave/{id}/comment': { post: { ...secured, summary: "HR's comment ({ comment }; medical.approve). Whoever reported it is told", responses: ok('medical leave') } },
+    '/api/v1/medical-leave/{id}/cancel': { post: { ...secured, summary: 'Withdraw a report that waits, or cancel approved medical leave ({ reason? }): its marks come off the register, replaced marks come back', responses: ok('medical leave') } },
+    '/api/v1/medical-leave/{id}/certificate': {
+      put: { ...secured, summary: 'Add or replace the certificate: the raw bytes of a photo or PDF as the body, ?name= (Add in Medical Leave). Approves it where nobody else has to', responses: ok('medical leave') },
+      get: { ...secured, summary: 'The certificate, for whoever may see the medical leave', responses: { 200: { description: 'the file' }, 404: { description: 'not found' } } },
+    },
     '/api/v1/holidays': {
       get: { ...secured, summary: 'Public holidays of the company and of the places the user may see', responses: ok('today, projects, sites, rows') },
       post: { ...secured, summary: 'Add holidays ({ holidays: [{ name, nameUr, from, to, scope, scopeId, labor, staff, expected }] }), all or none', responses: { 201: { description: 'ids' }, 400: { description: 'the same place already has a holiday on one of the days' } } },

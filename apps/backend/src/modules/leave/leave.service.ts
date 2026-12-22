@@ -2,7 +2,7 @@ import type { AttendanceStatus, Employee, LeaveAdjustment, LeaveRequest, Prisma,
 import {
   addDays, can, countedDates, daysFrom, dayKind, formatDate, hasRight, leaveMonths, monthEnd, monthOf, nextMonth, planPaidLeave, ruleFor, usualHours,
   type AdjustmentKind, type AdjustmentRow, type BalancePage, type BalanceRow, type DatedRule, type EmployeeCategory, type Holiday, type LeaveDate, type LeaveMonthIn,
-  type LeavePage, type LeavePreview, type LeaveRow, type LeaveStatus, type RuleWho, type StatusMeaning,
+  type LeavePage, type LeavePreview, type LeaveRow, type LeaveStatus, type MedicalDate, type RuleWho, type StatusMeaning,
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
@@ -31,21 +31,21 @@ const PAGE_SIZE = 50;
 const MAX_DAYS = 366;
 const WITH = { employee: true, site: true, kind: true } as const;
 type Full = LeaveRequest & { employee: Employee; site: Site; kind: AttendanceStatus };
-type Person = Employee & { assignments: { siteId: string; fromDate: Date; toDate: Date | null; site: Pick<Site, 'id' | 'name' | 'projectId'> }[] };
+export type Person = Employee & { assignments: { siteId: string; fromDate: Date; toDate: Date | null; site: Pick<Site, 'id' | 'name' | 'projectId'> }[] };
 
-interface View extends Context { rules: DatedRule[]; holidays: Holiday[] }
-const look = async (tx: Tx, ctx: AuthCtx): Promise<View> => ({ ...await context(tx, ctx), rules: await loadRules(tx), holidays: await loadHolidays(tx) });
+export interface View extends Context { rules: DatedRule[]; holidays: Holiday[] }
+export const look = async (tx: Tx, ctx: AuthCtx): Promise<View> => ({ ...await context(tx, ctx), rules: await loadRules(tx), holidays: await loadHolidays(tx) });
 
 const sees = (c: Context, siteId: string) => can(c.access, 'leave', 'view', siteId);
 const asks = (c: Context, siteId: string) => can(c.access, 'leave', 'edit', siteId);
 const decides = (c: Context, siteId: string) => sees(c, siteId) && hasRight(c.access, 'leave.approve', siteId);
 const isLeave = (s: AttendanceStatus) => s.meaning === 'paid_leave' || s.meaning === 'unpaid_leave';
-const fits = (s: AttendanceStatus, category: string) => s.isActive && (s.category === 'both' || s.category === category);
+export const fits = (s: AttendanceStatus, category: string) => s.isActive && (s.category === 'both' || s.category === category);
 
-const WITH_SITES = { assignments: { include: { site: { select: { id: true, name: true, projectId: true } } }, orderBy: { fromDate: 'asc' } } } as const;
+export const WITH_SITES = { assignments: { include: { site: { select: { id: true, name: true, projectId: true } } }, orderBy: { fromDate: 'asc' } } } as const;
 /** Where somebody worked on a date. */
-const placeOn = (e: Person, date: string) => e.assignments.find((a) => iso(a.fromDate) <= date && (!a.toDate || iso(a.toDate) >= date));
-const whoOn = (e: Person, date: string): RuleWho & { siteId: string } | null => {
+export const placeOn = (e: Person, date: string) => e.assignments.find((a) => iso(a.fromDate) <= date && (!a.toDate || iso(a.toDate) >= date));
+export const whoOn = (e: Person, date: string): RuleWho & { siteId: string } | null => {
   const a = placeOn(e, date);
   return a ? { category: e.category as EmployeeCategory, employeeId: e.id, siteId: a.siteId, projectId: a.site.projectId } : null;
 };
@@ -68,6 +68,15 @@ async function usedBy(tx: Tx, ids: string[], upTo: string) {
     GROUP BY e.employee_id, month` : [];
   const out = new Map<string, Map<string, number>>();
   for (const r of rows) out.set(r.employee_id, (out.get(r.employee_id) ?? new Map()).set(r.month, r.days));
+  // Medical leave that also uses up ordinary paid leave (medical.usesLeave).
+  const medical = ids.length ? await tx.medicalLeave.findMany({ where: { employeeId: { in: ids }, status: 'approved', fromDate: { lte: toDate(monthEnd(upTo)) } }, select: { employeeId: true, dates: true } }) : [];
+  for (const m of medical) {
+    for (const d of m.dates as unknown as MedicalDate[]) {
+      if (!d.usesLeave || d.date > monthEnd(upTo)) continue;
+      const map = out.get(m.employeeId) ?? new Map<string, number>();
+      out.set(m.employeeId, map.set(monthOf(d.date), (map.get(monthOf(d.date)) ?? 0) + 1));
+    }
+  }
   return out;
 }
 async function factsOf(tx: Tx, ids: string[], upTo: string): Promise<Map<string, Facts>> {
@@ -113,7 +122,7 @@ interface Planned {
   unpaidStatus: AttendanceStatus | null;
 }
 
-async function person(tx: Tx, id: string): Promise<Person | null> {
+export async function person(tx: Tx, id: string): Promise<Person | null> {
   return tx.employee.findUnique({ where: { id }, include: WITH_SITES }) as Promise<Person | null>;
 }
 
@@ -138,6 +147,8 @@ async function plan(tx: Tx, c: View, e: Person, status: AttendanceStatus, from: 
 
   const other = await tx.leaveRequest.findFirst({ where: { employeeId: e.id, status: { in: ['pending', 'approved'] }, fromDate: { lte: toDate(to) }, toDate: { gte: toDate(from) }, ...(ignore ? { id: { not: ignore } } : {}) } });
   if (other) return no(`${e.name} already has leave ${other.status === 'pending' ? 'asked for ' : ''}from ${say(iso(other.fromDate))} to ${say(iso(other.toDate))}.`);
+  const ill = await tx.medicalLeave.findFirst({ where: { employeeId: e.id, status: { in: ['pending', 'approved'] }, fromDate: { lte: toDate(to) }, toDate: { gte: toDate(from) } } });
+  if (ill) return no(`${e.name} has medical leave ${ill.status === 'pending' ? 'reported ' : ''}from ${say(iso(ill.fromDate))} to ${say(iso(ill.toDate))}.`);
   if (!out.counted.length) return no('These are all holidays: there is no day of leave to take.');
 
   const entries = await tx.attendanceEntry.findMany({ where: { employeeId: e.id, date: { in: out.counted.map(toDate) } }, include: { status: true } });
@@ -232,7 +243,7 @@ export async function listLeave(tx: Tx, ctx: AuthCtx, q: LeaveQuery): Promise<Le
 // ---- Asking, deciding, cancelling ----
 
 /** Held until this is saved: two leaves of one person cannot be asked for or approved at the same moment. */
-const lockPerson = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM employees WHERE id = ${id}::uuid FOR UPDATE`;
+export const lockPerson = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM employees WHERE id = ${id}::uuid FOR UPDATE`;
 const keysOf = (e: Person, p: Planned): SheetKey[] => p.counted.map((d) => ({ siteId: p.days.find((x) => x.date === d)!.siteId, date: d, category: e.category as EmployeeCategory }));
 
 /** Writes the leave on the register. Returns the days written, with what they replaced. */

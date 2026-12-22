@@ -73,6 +73,7 @@ model Company {
   corrections   AttendanceCorrection[]
   leaves        LeaveRequest[]
   leaveChanges  LeaveAdjustment[]
+  medicals      MedicalLeave[]
   notifications Notification[]
   deliveries    NotificationDelivery[]
   offlineSends  OfflineSend[]
@@ -153,6 +154,7 @@ model Site {
 
   corrections AttendanceCorrection[]
   leaves      LeaveRequest[]
+  medicals    MedicalLeave[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -328,6 +330,7 @@ model Employee {
   corrections  AttendanceCorrection[]
   leaves       LeaveRequest[]
   leaveChanges LeaveAdjustment[]
+  medicals     MedicalLeave[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -378,7 +381,7 @@ model EmployeeFile {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId   String    @map("tenant_id") @db.Uuid
   employeeId String    @map("employee_id") @db.Uuid
-  /// photo (one at most) | document
+  /// photo (one at most) | document | certificate (of a medical leave; not listed with the documents)
   kind       String
   /// From the list "Employee document types"; null for the photo.
   typeId     String?   @map("type_id") @db.Uuid
@@ -392,9 +395,11 @@ model EmployeeFile {
   addedBy    String    @map("added_by")
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  employee Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
-  type     ListItem? @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  employee Employee       @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  type     ListItem?      @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  medicals MedicalLeave[]
 
+  @@unique([tenantId, id])
   @@index([tenantId, employeeId])
   @@map("employee_files")
 }
@@ -655,11 +660,14 @@ model AttendanceEntry {
   remarks           String?
   /// Written by this approved leave. The register shows the line as leave, and the rule leave.fixed says who may change it.
   leaveId           String?   @map("leave_id") @db.Uuid
+  /// Written by this approved medical leave; leave.fixed counts for it too.
+  medicalId         String?   @map("medical_id") @db.Uuid
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   day      AttendanceDay    @relation(fields: [tenantId, dayId, date], references: [tenantId, id, date], onDelete: Cascade)
   leave    LeaveRequest?    @relation(fields: [tenantId, leaveId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  medical  MedicalLeave?    @relation(fields: [tenantId, medicalId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   employee Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   status   AttendanceStatus @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -667,6 +675,7 @@ model AttendanceEntry {
   @@index([tenantId, dayId])
   @@index([tenantId, statusId])
   @@index([tenantId, leaveId])
+  @@index([tenantId, medicalId])
   @@map("attendance_entries")
 }
 
@@ -779,6 +788,55 @@ model LeaveAdjustment {
 
   @@index([tenantId, employeeId, month])
   @@map("leave_adjustments")
+}
+
+/// Medical leave: a timekeeper reports it (or HR records it), HR comments and decides. Approved, it writes the medical leave mark
+/// on the register; the rules medical.* say which days are paid and whether they use up ordinary paid leave.
+model MedicalLeave {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  /// Where the person worked on the first day: who may see and decide it.
+  siteId        String    @map("site_id") @db.Uuid
+  /// labor | staff
+  category      String
+  fromDate      DateTime  @map("from_date") @db.Date
+  toDate        DateTime  @map("to_date") @db.Date
+  /// The days that count, as the rules said when it was reported or decided.
+  days          Decimal   @db.Decimal(6, 2)
+  /// How many of them are paid (medical.pay); the part paid of a day is read from the rule by payroll.
+  paidDays      Decimal   @default(0) @map("paid_days") @db.Decimal(6, 2)
+  /// Approved: [{ date, code, paid, usesLeave, was }] for every day written on the register, with what it replaced.
+  dates         Json      @default("[]")
+  /// What the timekeeper (or HR) wrote: what is wrong, what the doctor said.
+  note          String
+  /// pending | approved | refused | cancelled
+  status        String
+  reportedBy    String    @map("reported_by")
+  reportedById  String    @map("reported_by_id") @db.Uuid
+  reportedAt    DateTime  @default(now()) @map("reported_at") @db.Timestamptz(3)
+  /// Sent from the timekeeper's phone screen.
+  fromPhone     Boolean   @default(false) @map("from_phone")
+  /// The medical certificate: an employee file of kind certificate.
+  certificateId String?   @map("certificate_id") @db.Uuid
+  /// HR's comment, shown to the timekeeper.
+  comment       String?
+  commentBy     String?   @map("comment_by")
+  decidedBy     String?   @map("decided_by")
+  decidedById   String?   @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
+
+  company     Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee    Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  site        Site              @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  certificate EmployeeFile?     @relation(fields: [tenantId, certificateId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  entries     AttendanceEntry[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, reportedAt])
+  @@index([tenantId, employeeId, fromDate])
+  @@index([tenantId, siteId])
+  @@map("medical_leaves")
 }
 
 /// Marks a phone made without internet, as they arrived. The phone gives each send its own id and may send it again: the second time it

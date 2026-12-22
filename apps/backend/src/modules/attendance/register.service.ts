@@ -11,7 +11,7 @@ import { loadRules } from '../../services/rules';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
-import { leaveShortened, ON_LEAVE } from './leave-lines';
+import { heldBy, leaveShortened, NOT_HELD, ON_LEAVE, type Held } from './leave-lines';
 import { sheetAccepted, sheetReopened, sheetSubmitted } from './notices';
 
 /**
@@ -74,8 +74,8 @@ export async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
     const who = { ...here, employeeId }, most = rule('overtime.most', who);
     return { standard: Number(rule('hours.standard', who).hours), half: rule('attendance.halfDay', who).allowed === true, overtime: rule('overtime.paid', who).yes ? (most.limited ? Number(most.hours) : 24) : 0 };
   };
-  // A day of approved leave: the rule says whether the timekeeper may change it. Whoever may change leave always may.
-  const leaveFixed = (employeeId: string) => rule('leave.fixed', { ...here, employeeId }).yes === true && !can(c.access, 'leave', 'change', k.siteId);
+  // A day of approved leave or medical leave: the rule says whether the timekeeper may change it. Whoever may change that kind of leave always may.
+  const leaveFixed = (employeeId: string, medical: boolean) => rule('leave.fixed', { ...here, employeeId }).yes === true && !can(c.access, medical ? 'medical' : 'leave', 'change', k.siteId);
   const people: SheetPerson[] = employees.map((e) => {
     const pay = e.pay.filter((p) => iso(p.fromDate) <= k.date).at(-1) ?? e.pay[0];
     const m = day?.entries.find((x) => x.employeeId === e.id);
@@ -85,7 +85,7 @@ export async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
       day: dayKind(rules, holidays, { ...here, employeeId: e.id }, k.date), limits: limits(e.id),
       entry: m ? { statusId: m.statusId, hours: Number(m.hours), overtime: Number(m.overtime), overtimeStatus: m.overtimeStatus as OvertimeStatus, ...(m.overtimeNote ? { overtimeNote: m.overtimeNote } : {}), remarks: m.remarks } : null,
       ...(correctionOf(e.id) ? { correction: correctionOf(e.id) } : {}),
-      ...(m?.leaveId ? { leave: { fixed: leaveFixed(e.id) } } : {}),
+      ...(m?.leaveId ? { leave: { fixed: leaveFixed(e.id, false) } } : m?.medicalId ? { leave: { fixed: leaveFixed(e.id, true), medical: true } } : {}),
     };
   });
 
@@ -180,25 +180,25 @@ export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sh
 
   const statuses = new Map((await tx.attendanceStatus.findMany()).map((s) => [s.id, s]));
   const old = new Map((o.day?.entries ?? []).map((e) => [e.employeeId, e]));
-  const wanted = new Map<string, ReturnType<typeof checkMark> & { employeeId: string } & Partial<typeof UNDECIDED> & { leaveId?: null }>();
-  const removed: string[] = [], shortened: { leaveId: string; date: string }[] = [];
+  const wanted = new Map<string, ReturnType<typeof checkMark> & { employeeId: string } & Partial<typeof UNDECIDED> & { leaveId?: null; medicalId?: null }>();
+  const removed: string[] = [], shortened: Held[] = [];
   for (const e of i.entries) {
     const p = o.people.find((x) => x.id === e.employeeId), before = old.get(e.employeeId);
     if (!p) throw badRequest('Someone on this sheet did not work at this site on that date. Reload the page.');
-    const leave = before?.leaveId ? { leaveId: before.leaveId, date: k.date } : null;
+    const leave = heldBy(before, k.date);
     if (!e.statusId) {
-      if (leave && p.leave?.fixed) throw badRequest(ON_LEAVE(p.name));
+      if (leave && p.leave?.fixed) throw badRequest(ON_LEAVE(p.name, p.leave.medical));
       if (leave) shortened.push(leave);
       if (before) removed.push(before.id);
       old.delete(e.employeeId); continue;
     }
     const m = checkMark(o, p, statuses, e, before?.statusId);
     if (leave && differs(before!, m)) {
-      if (p.leave?.fixed) throw badRequest(ON_LEAVE(p.name));
+      if (p.leave?.fixed) throw badRequest(ON_LEAVE(p.name, p.leave.medical));
       shortened.push(leave);
     }
     // A decision about the overtime stands only for the hours it was made for.
-    wanted.set(p.id, { employeeId: p.id, ...m, ...(m.overtime && before && Number(before.overtime) === m.overtime ? {} : UNDECIDED), ...(leave && differs(before!, m) ? { leaveId: null } : {}) });
+    wanted.set(p.id, { employeeId: p.id, ...m, ...(m.overtime && before && Number(before.overtime) === m.overtime ? {} : UNDECIDED), ...(leave && differs(before!, m) ? NOT_HELD : {}) });
   }
   const missing = o.people.filter((p) => !wanted.has(p.id) && !old.has(p.id)).length;
   if (submit && missing) throw badRequest(missing === 1 ? '1 person is not marked yet.' : `${missing} people are not marked yet.`);

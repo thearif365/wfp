@@ -319,6 +319,32 @@ For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Ap
 - **Balances** shows one month for everybody: what came from before, the allowance, your changes, what was used, what waits, and what is left.
   **Change** adds or takes days (write -2 to take two), or sets the balance at the start of the month, for example from the old leave register.
 
+## Medical leave
+
+**Attendance & Leave**, **Medical Leave**. Medical leave has its own steps, apart from ordinary leave.
+
+**On the site (timekeeper, on the phone).** Somebody is ill: press **Report medical leave**, pick who, the first and last day, and write what is wrong
+or what the doctor said. **Take or pick a photo** of the medical certificate if there is one (you can add it later). Press **Send to HR**.
+The screen works in English and Urdu, like the register. It needs a signal: medical leave is not kept on the phone.
+Below, **Reported at your sites** shows every report with what HR decided and wrote. **Add photo** adds a certificate later; **Withdraw** takes back a
+report HR has not decided yet. A timekeeper can never approve medical leave.
+
+**In the office (HR).**
+- HR is told under the bell when a site reports medical leave. The list shows the person, the days, whether they are paid, the note, who reported it
+  (a phone mark when it came from the phone), and the certificate: press it to open the photo or PDF.
+- **Comment** writes to whoever reported it, for example to ask for the certificate. They are told.
+- **Approve** writes the medical leave mark on the register for every day that counts, also on locked days, replacing what was there (the log keeps it).
+  **Refuse** with a comment. **Cancel** takes approved medical leave off the register again and puts back what it replaced.
+- **Record medical leave** is for HR to enter it directly, with the certificate. If you may approve it, it counts at once.
+- When a certificate is needed (the rule says after how many days), **Approve** waits until it is added. Where nobody else has to approve, adding the
+  certificate approves it.
+- On the register the timekeeper sees **On medical leave** and cannot change that line (the same rule as for leave). HR can.
+- Leave and medical leave never overlap: cancel the leave first.
+
+The rules (**HR and payroll rules**, Medical leave): whether it is paid, in part, and how many days a year or a month; which year counts (the calendar
+year, the financial year, or a year from the joining date); when a certificate is needed; the longest medical leave; whether it uses up ordinary paid
+leave (then the leave balance counts those days); whether it needs approval. Days over the paid days of the year stay medical leave, but unpaid.
+
 ## Attendance history
 
 **Attendance & Leave**, **Attendance History** looks back at what was entered. You see only your own sites, also the ones that are switched off by now.

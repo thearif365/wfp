@@ -61,7 +61,7 @@ export const MODULES = [
   },
   {
     key: 'medical', name: 'Medical Leave', phase: 6, group: 'time', icon: 'Stethoscope',
-    pages: [{ path: '/medical-leave', label: 'Medical Leave', icon: 'Stethoscope', need: 'view', keywords: 'sick ill certificate doctor' }],
+    pages: [{ path: '/medical-leave', label: 'Medical Leave', icon: 'Stethoscope', need: 'view', keywords: 'sick ill certificate doctor', built: true }],
   },
   {
     key: 'payroll', name: 'Payroll', phase: 7, group: 'payroll', icon: 'Wallet',

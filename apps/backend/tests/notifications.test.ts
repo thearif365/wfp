@@ -197,8 +197,8 @@ describe('a person\'s own notifications', () => {
 
   it('each person switches off kinds they do not want; kinds they cannot get are not offered', async () => {
     const prefs = async (c: Call) => (await c('get', '/notifications/preferences')).body.data as { key: string; on: boolean }[];
-    expect((await prefs(keeper)).map((k) => k.key)).toEqual(['attendance.overdue', 'attendance.accepted', 'attendance.reopened', 'correction.decided']);
-    expect((await prefs(hr)).map((k) => k.key)).toEqual(['attendance.overdue', 'attendance.submitted', 'attendance.accepted', 'attendance.reopened', 'correction.asked', 'correction.decided']);
+    expect((await prefs(keeper)).map((k) => k.key)).toEqual(['attendance.overdue', 'attendance.accepted', 'attendance.reopened', 'correction.decided', 'medical.decided']);
+    expect((await prefs(hr)).map((k) => k.key)).toEqual(['attendance.overdue', 'attendance.submitted', 'attendance.accepted', 'attendance.reopened', 'correction.asked', 'correction.decided', 'medical.reported', 'medical.decided']);
     const off = await keeper('put', '/notifications/preferences', { off: ['attendance.overdue', 'correction.asked'] });
     expect(off.body.data.find((k: { key: string }) => k.key === 'attendance.overdue').on).toBe(false);
     expect((await admin.user.findUniqueOrThrow({ where: { id: U.keeper } })).notificationsOff).toEqual(['attendance.overdue']);
