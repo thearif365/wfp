@@ -176,6 +176,7 @@ async function demo() {
   await demoNotifications(tenantId);
   await demoMedical(tenantId, sites);
   await demoPayroll(tenantId, sites);
+  await demoStaffPayroll(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
 
@@ -570,6 +571,55 @@ async function demoPayroll(tenantId: string, sites: Record<string, string>) {
   const first = await make(sites.S01!, last.from).catch(skip);
   if (first) await as(officer, (tx, c) => submitRun(tx, c, first.id)).catch(skip);
   await make(sites.S02!, last.from).catch(skip);
+}
+
+/**
+ * Phase 8: staff payroll for last salary month. The staff register of that month is filled where it is missing (the head office by HR),
+ * then the head office's payroll is finalized and paid, the first site's sent for approval, and the second site's calculated.
+ * Through the application, as HR would do it. Only while there is no staff payroll.
+ */
+async function demoStaffPayroll(tenantId: string, sites: Record<string, string>) {
+  if (await db.payrollRun.count({ where: { tenantId, category: 'staff' } })) return;
+  const users = new Map((await db.user.findMany({ where: { tenantId } })).map((u) => [u.loginId, u]));
+  const hr = users.get('demo.hr'), officer = users.get('demo.officer');
+  const status = Object.fromEntries((await db.attendanceStatus.findMany({ where: { tenantId } })).map((s) => [s.code, s.id]));
+  if (!hr || !officer || !status.P || !status.A || !status.H) return;
+  const ctx = (u: { id: string; name: string; loginId: string }) => ({ userId: u.id, tenantId, role: 'user' as const, loginId: u.loginId, name: u.name });
+  const as = <T>(u: { id: string; name: string; loginId: string }, f: (tx: DemoTx, c: ReturnType<typeof ctx>) => Promise<T>) => withContext(ctx(u), (tx) => f(tx, ctx(u)));
+  const skip = (e: unknown) => { console.warn(`demo staff payroll skipped: ${(e as Error).message}`); return null; };
+  const today = todayIn('Asia/Karachi');
+  const month = (await as(hr, (tx, c) => periodOf(tx, c, 'staff', today))).previous;
+
+  for (const [code, login] of [['HO', 'demo.hr'], ['S01', 'demo.keeper1'], ['S02', 'demo.keeper2']] as const) {
+    const by = users.get(login);
+    if (!by || !sites[code]) continue;
+    for (let iso = month.from, k = 0; iso <= month.to; iso = addDays(iso, 1), k += 1) {
+      const date = new Date(iso);
+      if (await db.attendanceDay.findFirst({ where: { tenantId, siteId: sites[code], date, category: 'staff' } })) continue;
+      const people = await db.employee.findMany({ where: { tenantId, category: 'staff', assignments: { some: { siteId: sites[code], fromDate: { lte: date }, OR: [{ toDate: null }, { toDate: { gte: date } }] } } }, orderBy: { number: 'asc' } });
+      if (!people.length) continue;
+      const at = new Date(`${iso}T12:30:00Z`), sunday = date.getUTCDay() === 0;
+      const day = await db.attendanceDay.create({ data: { tenantId, siteId: sites[code]!, date, category: 'staff', status: 'submitted', submittedBy: by.name, submittedById: by.id, submittedAt: at, lockedAt: at } });
+      for (const [i, p] of people.entries()) {
+        const mark = sunday ? 'H' : (i + k) % 13 === 0 ? 'A' : 'P';
+        await db.attendanceEntry.create({ data: { tenantId, dayId: day.id, date, employeeId: p.id, statusId: status[mark]!, hours: mark === 'P' ? 8 : 0 } });
+      }
+      await db.auditLog.create({ data: { tenantId, userId: by.id, siteId: sites[code], action: 'submit', entity: 'attendance', recordId: day.id, createdAt: at, after: { site: code, date: iso, category: 'staff', late: false, people: people.length } } });
+    }
+  }
+
+  const make = (who: typeof hr, siteId: string) => as(who, (tx, c) => createRun(tx, c, { category: 'staff', date: month.from, scope: 'site', siteId }));
+  const office = sites.HO ? await make(hr, sites.HO).catch(skip) : null;
+  if (office) {
+    const done = await as(hr, (tx, c) => submitRun(tx, c, office.id))
+      .then(() => as(hr, (tx, c) => approveRun(tx, c, office.id)))
+      .then(() => as(hr, (tx, c) => finalizeRun(tx, c, office.id))).catch(skip);
+    const paidOn = addDays(month.to, 1) < today ? addDays(month.to, 1) : today;
+    if (done) await as(hr, (tx, c) => markPaid(tx, c, office.id, { all: true, date: paidOn })).catch(skip);
+  }
+  const first = await make(officer, sites.S01!).catch(skip);
+  if (first) await as(officer, (tx, c) => submitRun(tx, c, first.id)).catch(skip);
+  await make(officer, sites.S02!).catch(skip);
 }
 
 /** A one-page PDF that says what it is. */

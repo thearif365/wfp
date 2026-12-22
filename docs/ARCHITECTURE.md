@@ -1,7 +1,7 @@
 # Architecture
 
 How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
-[PHASES.md](PHASES.md). Tables and rules marked P8 to P9 are the design for that phase and do not exist yet. A phase may refine
+[PHASES.md](PHASES.md). Tables and rules marked P9 are the design for that phase and do not exist yet. A phase may refine
 its part, and then updates this file.
 
 1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·
@@ -549,6 +549,14 @@ stateDiagram-v2
   (*staff.holidays*), a holiday between two absences (*staff.betweenAbsences*), and paid leave above the balance of its month. Someone
   who joins or leaves gets salary × days employed ÷ days in the month, or days employed × salary ÷ divisor (*staff.partMonth*). A salary
   changed inside the month pays each salary for its own days. Numbers: SP for the payroll, PS for payslips.
+  `tests/acceptance-staff.test.ts` runs acceptance tests 4, 5 and 8 the same way: paid leave from 4 to 6 days a month (leave is split into
+  paid and unpaid days when it is approved, so a rule change counts for leave entered after it), the divisor from 30 to the days of the
+  month for one site (a company-wide change is refused once a finalized payroll paid those days), and medical leave reported by a
+  timekeeper, approved by HR, paid while *medical.pay* says so and taken off once it says not.
+- **The summary for the accountant** (`GET /payroll/summary`, Payroll History → By site) sums finalized and paid runs whose period ends in
+  the dates, per site and category (labor, staff, or both without a category). Days are counted at the site worked; the rest of a person's
+  pay (allowances, deductions, advances, rounding, and for staff the salary not covered by its days) at the paying site, so every row set adds
+  up to the runs' totals. The Excel file is made in the browser: a line per site and payroll, each project's total, the totals.
 - **Paid leave above the balance** (labor and staff): the leave balance of Phase 6 is read for each month of the period; when more paid
   leave is on the register than the month allows and *leave.extra* does not borrow from next month, the last such days are not paid.
 - **Numbers** come from the sequence service per place and financial year: the site code (LP-S01-…), the project code for a project run,
