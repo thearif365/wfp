@@ -10,14 +10,16 @@ import { PENDING, type PendingPage } from '@/lib/attendance';
 import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
+import { keepMarks, noConnection, refreshKept, sendWaiting, useOutbox, waitingFor, withWaiting } from '@/lib/offline';
 import {
   changed, keepUnsaved, lineProblem, marksOf, readUnsaved, REGISTER, sheetKey, toSend, totals, useLanguage, useRegisterSites, useSheet, useUnsaved, withStatus, WORDS,
-  type Language, type Mark, type Marks, type Words,
+  type Language, type Mark, type Marks, type ShownSheet, type Words,
 } from '@/lib/register';
 import { toast } from '@/lib/toast';
 import { useUrlSite } from '@/lib/workSite';
 import { CorrectionForm } from './CorrectionForm';
 import { MarkButtons, WorkBoxes } from './Mark';
+import { PhoneNotes } from './PhoneNotes';
 
 /**
  * Attendance & Leave → Daily Attendance: everybody at one site on one day, marked with big buttons. Phone first, English or Urdu
@@ -29,21 +31,22 @@ export function RegisterPage() {
   const [lang, setLang] = useLanguage();
   const w = WORDS[lang];
   const [params, setParams] = useSearchParams();
-  const sites = useRegisterSites();
+  const user = me!.user.id;
+  const sites = useRegisterSites(false, user);
   const list = sites.data?.sites ?? [];
   const { siteId, fixed } = useUrlSite(list);
   const today = sites.data?.today ?? fmt.today();
   const asked = params.get('date') ?? '', date = isIsoDate(asked) ? asked : today;
   const category: EmployeeCategory = params.get('category') === 'staff' ? 'staff' : 'labor';
   const go = (p: { site?: string; date?: string; category?: EmployeeCategory }) => setParams((x) => { const n = new URLSearchParams(x); for (const [k, v] of Object.entries(p)) n.set(k, v); return n; }, { replace: true });
-  const sheet = useSheet(siteId, date, category);
-  const user = me!.user.id;
+  const sheet = useSheet(siteId, date, category, user);
+  useOutbox(user);
   const elsewhere = useUnsaved(user).filter((u) => u.siteId !== siteId || u.date !== date || u.category !== category);
   const site = list.find((s) => s.id === siteId), s = sheet.data;
 
   return (
     <div className="report-page register-page" dir={lang === 'ur' ? 'rtl' : undefined} lang={lang}>
-      <PageHeader wideTitle title={w.title} subtitle={site && <bdi>{[site.name, site.project?.name].filter(Boolean).join(', ')}</bdi>} badge={s && <States s={s} w={w} />}
+      <PageHeader wideTitle title={w.title} subtitle={site && <bdi>{[site.name, site.project?.name].filter(Boolean).join(', ')}</bdi>} badge={s && <States s={s} w={w} here={waitingFor(user, { siteId: s.site.id, date: s.date, category: s.category }).some((x) => x.submit)} />}
         actions={<>
           {s && <ExportButtons name={`Attendance ${s.site.code} ${s.date} ${s.category}`} disabled={!s.people.some((p) => p.entry)} rows={() => excel(s, fmt.date(s.date))} />}
           <Segmented<Language> label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
@@ -63,8 +66,9 @@ export function RegisterPage() {
         <button key={`${u.siteId}${u.date}${u.category}`} type="button" className="btn small" onClick={() => go({ site: u.siteId, date: u.date, category: u.category as EmployeeCategory })}>
           {[list.length > 1 && list.find((x) => x.id === u.siteId)?.name, fmt.date(u.date), w[u.category as EmployeeCategory]].filter(Boolean).join(', ')}
         </button>))}</div>}
-      {site?.mayEnter && <StillToSend siteId={siteId} date={date} category={category} w={w} onPick={(d, c) => go({ date: d, category: c })} />}
-      {(sites.error || sheet.error) ? <Failed error={sites.error ?? sheet.error} w={w} /> : !s ? <p className="table-note loading">{w.loading}</p>
+      <PhoneNotes user={user} w={w} kept={s ? s.kept : sites.data?.kept} />
+      {site?.mayEnter && !sites.data?.kept && <StillToSend siteId={siteId} date={date} category={category} w={w} onPick={(d, c) => go({ date: d, category: c })} />}
+      {(sites.error || sheet.error) ? <Failed error={sites.error ?? sheet.error} w={w} notKept /> : !s ? <p className="table-note loading">{w.loading}</p>
         : <Register key={`${s.site.id}${s.date}${s.category}`} sheet={s} user={user} w={w} lang={lang} />}
     </div>
   );
@@ -82,14 +86,14 @@ function StillToSend({ siteId, date, category, w, onPick }: { siteId: string; da
 }
 
 /** What went wrong, in the language of the page where a timekeeper can meet it: no signal, or somebody else on the same sheet. */
-function Failed({ error, w, typed }: { error: unknown; w: Words; typed?: boolean }) {
-  const own = !(error instanceof ApiError) ? (typed ? w.noSignalKept : w.noSignal) : error.code === 'changed' ? w.stale : '';
+function Failed({ error, w, typed, notKept }: { error: unknown; w: Words; typed?: boolean; notKept?: boolean }) {
+  const own = noConnection(error) ? (notKept ? w.notKept : typed ? w.noSignalKept : w.noSignal) : error instanceof ApiError && error.code === 'changed' ? w.stale : '';
   return own ? <div className="alert danger" role="alert">{own}</div> : <div lang="en" dir="ltr"><ErrorText error={error} /></div>;
 }
 
-function States({ s, w }: { s: Sheet; w: Words }) {
+function States({ s, w, here }: { s: Sheet; w: Words; here?: boolean }) {
   return <span className="register-states">
-    <Badge tone={s.state === 'frozen' ? 'ok' : s.state === 'submitted' ? 'neutral' : 'warn'}>{w.state[s.state]}</Badge>
+    {here && s.state !== 'submitted' && s.state !== 'frozen' ? <Badge tone="warn">{w.submittedHere}</Badge> : <Badge tone={s.state === 'frozen' ? 'ok' : s.state === 'submitted' ? 'neutral' : 'warn'}>{w.state[s.state]}</Badge>}
     {s.late && <Badge tone="warn">{w.late}</Badge>}
     {s.approval === 'waiting' && <Badge tone="warn">{w.waiting}</Badge>}
   </span>;
@@ -98,9 +102,14 @@ function States({ s, w }: { s: Sheet; w: Words }) {
 /** The first status of a meaning stands for it on the big buttons; every other one is under "Other". */
 const MAIN: StatusMeaning[] = ['present', 'half', 'absent'];
 
-function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Words; lang: Language }) {
+function Register({ sheet: server, user, w, lang }: { sheet: ShownSheet; user: string; w: Words; lang: Language }) {
   const fmt = useFormat();
   const qc = useQueryClient();
+  useOutbox(user); // shown again when marks wait or are sent
+  // What waits on this phone is shown on the sheet. While anything waits, or the sheet is the copy kept on the phone, new marks wait too,
+  // so they reach the server in the order they were made.
+  const { sheet, waiting, submitted } = withWaiting(user, server);
+  const viaPhone = !!server.kept || waiting.size > 0;
   const here = { user, siteId: sheet.site.id, date: sheet.date, category: sheet.category };
   const kept = readUnsaved(here);
   const [typed, setTyped] = useState<{ marks: Marks; version: number } | null>(kept ? { marks: kept.marks, version: kept.version } : null);
@@ -125,11 +134,24 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
     if (changed(sheet, { ...marksOf(sheet), ...next }).length) keepUnsaved({ ...here, version, marks: next }); else keepUnsaved(here);
   };
   const forget = () => { setTyped(null); keepUnsaved(here); setChecked(false); setStopped(null); };
-  const took = (s: Sheet) => { qc.setQueryData(sheetKey(here.siteId, here.date, here.category), s); for (const k of ['pending', 'days', 'month']) void qc.invalidateQueries({ queryKey: ['attendance', k] }); forget(); setOnly('all'); };
+  const took = (s: Sheet) => { qc.setQueryData(sheetKey(here.siteId, here.date, here.category), s); void refreshKept(user, s); for (const k of ['pending', 'days', 'month']) void qc.invalidateQueries({ queryKey: ['attendance', k] }); forget(); setOnly('all'); };
 
+  const onPhone = async (submit: boolean) => {
+    await keepMarks(user, server, toSend(edited, marks), submit);
+    if (navigator.onLine && !server.kept) void sendWaiting(user);
+    return null;
+  };
   const save = useMutation({
-    mutationFn: (submit: boolean) => put<Sheet>(REGISTER, { siteId: here.siteId, date: here.date, category: here.category, version: typed?.version ?? sheet.version, submit, entries: toSend(edited, marks) }),
-    onSuccess: (s, submit) => { took(s); toast(submit && sheet.state !== 'submitted' ? w.submitted : w.saved); },
+    mutationFn: async (submit: boolean): Promise<Sheet | null> => {
+      if (viaPhone) return onPhone(submit);
+      try {
+        return await put<Sheet>(REGISTER, { siteId: here.siteId, date: here.date, category: here.category, version: typed?.version ?? sheet.version, submit, entries: toSend(edited, marks) });
+      } catch (e) { if (noConnection(e)) return onPhone(submit); throw e; }
+    },
+    onSuccess: (s, submit) => {
+      if (!s) { forget(); setOnly('all'); toast(submit ? w.submittedOnPhone : w.keptOnPhone); return; }
+      took(s); toast(submit && sheet.state !== 'submitted' ? w.submitted : w.saved);
+    },
   });
   const approve = useMutation({ mutationFn: () => post<Sheet>(`${REGISTER}/${sheet.id}/approve`, { version: sheet.version }), onSuccess: (s) => { took(s); toast('Approved.'); } });
   const reopen = useMutation({ mutationFn: (why: string) => post<Sheet>(`${REGISTER}/${sheet.id}/reopen`, { reason: why }), onSuccess: (s) => { took(s); setReason(null); } });
@@ -183,7 +205,7 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
       </div>}
 
       {sheet.people.length > 0 && <ul className="register no-print">
-        {shown.map((p) => <Line key={p.id} p={p} mark={marks[p.id]!} sheet={sheet} open={open} main={main} others={others} w={w} name={name} showDay={!everyoneOff} problem={checked || marks[p.id]!.hours || marks[p.id]!.overtime ? problems.get(p.id) : undefined}
+        {shown.map((p) => <Line key={p.id} p={p} mark={marks[p.id]!} sheet={sheet} open={open} main={main} others={others} w={w} name={name} showDay={!everyoneOff} waits={waiting.has(p.id)} problem={checked || marks[p.id]!.hours || marks[p.id]!.overtime ? problems.get(p.id) : undefined}
           onCorrect={sheet.correct === 'no' || p.correction === 'pending' ? undefined : () => setCorrecting(p.id)} onChange={(m) => write({ ...marks, [p.id]: m })} />)}
       </ul>}
       <div className="no-print"><TableState empty={sheet.people.length > 0 && !shown.length} emptyText={only === 'missing' && !q ? w.missing(0) : w.nobodyFound} /></div>
@@ -199,7 +221,7 @@ function Register({ sheet, user, w, lang }: { sheet: Sheet; user: string; w: Wor
           </>}
         </div>
         {open && edited.length > 0 && <button type="button" className="btn ghost" disabled={busy} onClick={forget}>{w.discard}</button>}
-        {open && (sheet.state === 'submitted'
+        {open && (sheet.state === 'submitted' || submitted
           ? <button type="button" className="btn primary" disabled={busy || !edited.length} onClick={() => void submit()}>{busy ? w.saving : w.saveChanges}</button>
           : <><button type="button" className="btn" disabled={busy || !edited.length} onClick={saveDraft}>{w.save}</button>
             <button type="button" className="btn primary" disabled={busy} onClick={() => void submit()}>{busy ? w.saving : w.submit}</button></>)}
@@ -227,8 +249,8 @@ function about(s: Sheet, w: Words, local: (t: string) => string, moment: (iso: s
 }
 
 type Status = Sheet['statuses'][number];
-function Line({ p, mark, sheet, open, main, others, w, name, showDay, problem, onCorrect, onChange }: {
-  p: SheetPerson; mark: Mark; sheet: Sheet; open: boolean; main: Status[]; others: Status[]; w: Words; name: (s: Status) => string; showDay: boolean; problem?: string; onCorrect?: () => void; onChange: (m: Mark) => void;
+function Line({ p, mark, sheet, open, main, others, w, name, showDay, waits, problem, onCorrect, onChange }: {
+  p: SheetPerson; mark: Mark; sheet: Sheet; open: boolean; main: Status[]; others: Status[]; w: Words; name: (s: Status) => string; showDay: boolean; waits?: boolean; problem?: string; onCorrect?: () => void; onChange: (m: Mark) => void;
 }) {
   const fmt = useFormat();
   const [noting, setNoting] = useState(false);
@@ -241,7 +263,8 @@ function Line({ p, mark, sheet, open, main, others, w, name, showDay, problem, o
         <bdi className="cell-main">{p.name}</bdi>
         <span className="cell-sub"><bdi>{p.number}</bdi> · <bdi>{p.designation}</bdi>{p.wage != null && <> · <bdi title={w.wage}>{fmt.symbol} {fmt.money(p.wage)}</bdi></>}</span>
         {day && <Badge tone="warn">{day}</Badge>}
-        {p.correction && !open && <Badge tone={p.correction === 'pending' ? 'warn' : 'neutral'}>{p.correction === 'pending' ? w.correctWaits : w.corrected}</Badge>}
+        {waits && <Badge tone="warn">{w.notSent}</Badge>}
+        {p.correction && (!open || p.correction === 'pending') && <Badge tone={p.correction === 'pending' ? 'warn' : 'neutral'}>{p.correction === 'pending' ? w.correctWaits : w.corrected}</Badge>}
       </div>
       {open ? <>
         <MarkButtons p={p} mark={mark} main={main} others={others} w={w} name={name} onChange={onChange} />

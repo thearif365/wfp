@@ -205,7 +205,7 @@ Good to know:
 
 - The list shows who worked at that site **on that day**, also after a transfer. One person has one mark a day.
 - On a weekly or public holiday the page says so. Press **All holiday**, then mark who worked as present.
-- If there is no signal, the marks stay on the page. Press the button again when it is back. Do not close the browser before that.
+- If there is no signal, the marks are kept on the phone and sent by themselves when it is back: see **Without internet** below.
 - Marks you did not save stay while you look at another day, under **Not saved yet**.
 - **Still to submit** names the days of this site whose time has passed. Press one to open it.
 - If someone else changed the same sheet first, press **Load it again**.
@@ -223,9 +223,48 @@ Good to know:
 The rules are under **HR and Payroll Rules**, **Attendance and hours**. A transfer or a last day that would cut off attendance already entered
 is refused: pick another date.
 
+## Without internet
+
+Timekeepers can enter attendance on their phone where there is no signal.
+
+**Once, with internet:** open the program on the phone and add it to the home screen (in Chrome: the menu, **Add to Home screen**). Sign in
+and open **Daily Attendance**. From then on the phone keeps the program, and the days that are still open at your sites.
+
+**Without internet:**
+
+1. Open the program from the home screen. The page says **No internet** and from when the phone's copy is.
+2. Mark and submit as usual. The page says **Saved on this phone** or **Submitted on this phone**, and each line shows **Not sent yet**.
+3. When there is a signal again, the phone sends everything by itself. **Send now** sends at once.
+
+What you see afterwards:
+
+- **Sent**: the day is in, as you entered it. Nothing more to do.
+- **Sent to HR as a correction request**: someone at the office changed that person on that day while you had no signal, or the day was locked by
+  then. HR decides, as for any correction. The office's mark stays until then.
+- **Not entered**: the line could not be entered, and the page says why, for example a mark the rules do not allow. Fix it on the register.
+- **Not submitted**: someone had no mark yet. Mark them, then submit again.
+- Press **OK** to put a message away.
+
+Good to know:
+
+- The phone keeps the names, numbers and jobs of the people at your sites, nothing else. Wages are not kept.
+- **Sign out** removes all of it from the phone, except marks that are not sent yet. Those are sent after you sign in again, and only you can send them.
+- Marks are sent once, however often the phone tries. Everything is checked again when it arrives: your rights, the site, who worked there, the rules.
+- Your sign-in lasts 12 hours. If it ends while you have no signal, you can go on entering; the marks are sent after you sign in again.
+- The phone must reach the program over **https** (as it will once it is on the internet). On the office network without https, the marks still
+  wait on an open page, but the program does not open without a signal.
+
+**For the owner:** **Company**, **Business rules**, **Attendance without internet** has three choices:
+
+- **Which days does the phone keep ready?** Days still open (the default), today only, or the last 7 days.
+- **Marks arrive, and someone else changed the same person meanwhile:** a correction request for HR (the default), the phone's marks win, or
+  the office's change stays and the timekeeper is told.
+- **The sign-in ends without internet:** go on entering (the default), or sign in again first.
+
 ## Correcting a locked day
 
-When a sheet is locked and one person's mark is wrong, you do not need to open the whole sheet again.
+When a sheet is locked and one person's mark is wrong, you do not need to open the whole sheet again. Marks from a phone that met another change
+also come here (see **Without internet**); those say **from a phone without internet**.
 
 1. Open the day in **Daily Attendance** and press **Correct** next to the name.
 2. Pick what is right, write why, and press **Send to HR**. The line shows **Correction waits for HR**, and nothing changes yet.

@@ -12,7 +12,7 @@ its part, and then updates this file.
 
 ```mermaid
 flowchart LR
-  phone["Timekeeper's phone<br/>(queue when offline, P5)"] -->|HTTPS| api
+  phone["Timekeeper's phone<br/>(keeps the open days and waiting marks)"] -->|HTTPS| api
   pc["Head Office browser"] -->|HTTPS| api
   subgraph server["Windows server at Head Office"]
     api["API: Express, zod"] -->|"wfp_app role: row-level security applies"| db[("PostgreSQL")]
@@ -167,8 +167,9 @@ one history with two meanings would be easy to misread.
 | Table | Main fields | Notes |
 |---|---|---|
 | `attendance_days` | site, date, category, status, submitted, approved, locked and reopened, version | One sheet per site, date and category |
-| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks | **Unique employee + date.** The site is that of the sheet. A client id for offline entry comes in P5 if it is needed |
-| `attendance_corrections` | person, date, site, old values, requested values, reason, status, asked by, decided by | Never edited after a decision. One waiting request per person and date |
+| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks | **Unique employee + date.** The site is that of the sheet |
+| `attendance_corrections` | person, date, site, old values, requested values, reason, status, asked by, decided by, from a phone | Never edited after a decision. One waiting request per person and date |
+| `offline_sends` | id made on the phone, person, site, date, category, made at (phone), received at, result | The answer a send got, so the same send again gets it again. Not in backups; removed after 30 days |
 | `leave_types`, `leave_requests` | type, dates, days, status, decided by | |
 | `leave_ledger` | employee, type, date, days in or out, source | The balance is the sum, never stored |
 | `medical_leaves` | employee, dates, notified by, status, certificate file, HR comment | Own process |
@@ -373,7 +374,7 @@ stateDiagram-v2
   used when it is paid (`countedOvertime`).
 - **The log** keeps every mark when a sheet is submitted, each change after that, and each reopening. Saving a draft is not logged.
 - **The screen** (`/attendance/daily`, also the first page of a timekeeper at `/`) keeps unsaved marks in memory while somebody looks at another day.
-  Keeping them on the phone without a connection is P5. Urdu covers the register only until P5.
+  Without a connection they wait on the phone instead: see **Without internet** below.
 - **A correction** belongs to a person, a date and a site, not to the sheet's row, so it outlives a sheet that is opened again. It keeps its own copy of
   the old and the new values. Asking needs "Add" at the site, deciding "Approve attendance". Whoever may approve it has done so by asking, unless
   `own.corrections` says no; `attendance.correctionApproval` = No makes every correction count at once. On approval the line must still show the old values
@@ -398,8 +399,23 @@ stateDiagram-v2
 - The correction steps belong to one person's entry, so
   correcting one worker does not reopen the whole site.
 - People on a sheet are those **assigned to that site on that date**, not those assigned today.
-- P5: the server checks lock, rights and assignment again when an offline entry arrives. If the day is closed, the entry becomes
-  a correction request.
+- **Without internet** (`modules/attendance/offline.service.ts`, `web/src/lib/offline.ts`, `web/sw/sw.js`):
+  - The built app has a service worker that keeps every file of the build (listed at build time by a plugin in `vite.config.ts`), so it opens
+    without a connection. It never keeps API answers. Browsers allow a service worker only over https (or on the same computer).
+  - The app keeps, in IndexedDB and per person, `GET /attendance/offline`: the sheets of the open days (company setting `offlineDays`) at the sites
+    where the person may enter attendance, without wages; and their own details, so it opens signed in. It is refreshed every 15 minutes and
+    whenever the server sends a sheet. Sign-out removes all of it except marks that wait.
+  - Marks made without a connection, or while marks of that sheet still wait, go into an outbox: one item per sheet with its own id (made on the
+    phone with `getRandomValues`; `randomUUID` needs https). Each line carries what the phone had for it (`was`). An item that was sent once is
+    never changed; later marks make a new item whose `was` is what the earlier one wanted, so the phone never clashes with itself.
+  - They are sent oldest first, at once, every minute and when the connection comes back; a 401 or no answer leaves them waiting, any other refusal
+    is shown with its reason. The register shows waiting lines as **Not sent yet** and the answers until the person presses OK.
+  - On arrival (`POST /attendance/offline`) everything is checked again: rights, site, the people of that date, the rules. The same id again returns
+    the stored answer, so nothing is entered twice. A line still as the phone had it is entered; a line someone else changed meanwhile follows
+    `offlineClash` (a correction request `from_phone`, which HR may decide while the sheet is still open; the phone's marks; or the other change);
+    on a sheet locked by then every changed line becomes a correction request. Submitting needs everybody marked, also people the phone did not
+    have; otherwise it is kept as a draft and the phone is told how many are missing. Clashes and dropped lines are written to the log.
+  - The answer names lines by their place in the send, never by an id the person cannot see.
 - Each status has a fixed *meaning* (present, half, absent, paid leave, unpaid leave, medical, holiday). HR can rename or add
   statuses, but each maps to one meaning, so payroll never depends on a name.
 - Approved leave writes the entry for that day. Medical leave never turns into ordinary leave or absence unless its rule says so.

@@ -1,3 +1,4 @@
+import { forgetOldSends } from '../attendance/offline.service';
 import { can, mayReceive, NOTIFICATION_KINDS, type NotificationKind, type NotificationRow } from '@wfp/shared';
 import type { Prisma } from '@prisma/client';
 import { withContext, type Tx } from '../../db/prisma';
@@ -67,6 +68,7 @@ export async function sweepCompany(tx: Tx, tenantId: string) {
   const keep = Number((await getSettings(tx, tenantId)).notifyKeepDays) || 90;
   const removed = (await tx.notification.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - keep * 86_400_000) } } })).count;
   const sent = await sendDeliveries(tx, tenantId);
+  await forgetOldSends(tx, tenantId); // the record of marks sent from phones, after a month
   return { made, removed, sent };
 }
 

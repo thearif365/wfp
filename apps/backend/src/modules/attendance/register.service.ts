@@ -119,7 +119,7 @@ export async function getSheet(tx: Tx, ctx: AuthCtx, k: SheetKey) { return show(
 
 // ---- Entering ----
 
-const CLOSED: Record<SheetClosed, string> = {
+export const CLOSED: Record<SheetClosed, string> = {
   view: 'You can only look at attendance here. Ask your administrator to give you Add.',
   future: 'Attendance can be entered for today and earlier days only.',
   frozen: 'This sheet is locked. Ask HR to open it again.',

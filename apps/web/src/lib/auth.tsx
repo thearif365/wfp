@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@wfp/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { PHONE_CODE_EVENT, SIGNED_OUT_EVENT, api, get, getToken, post, setToken } from './api';
+import { forgetPerson, keepMe, keptMe, noConnection, tokenInfo } from './offline';
 import { applyTheme, rememberTheme } from './theme';
 import { applySize, applyView } from './view';
 import type { ThemeTokens } from '@wfp/shared';
@@ -24,7 +25,18 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [token, setTok] = useState(getToken());
-  const meQuery = useQuery({ queryKey: ['me', token], queryFn: () => get<Me>('/api/v1/auth/me'), enabled: !!token, staleTime: 60_000 });
+  // Without a connection the app opens with what it kept of the person (offline.ts); the server checks the sign-in again later.
+  const meQuery = useQuery({
+    queryKey: ['me', token], enabled: !!token, staleTime: 60_000,
+    queryFn: async () => {
+      try { const me = await get<Me>('/api/v1/auth/me'); void keepMe(me); return me; } catch (e) {
+        const who = tokenInfo(token);
+        const kept = noConnection(e) && who ? await keptMe(who.user) : undefined;
+        if (!kept) throw e;
+        return kept;
+      }
+    },
+  });
 
   // The user's theme follows them to every device.
   useEffect(() => {
@@ -54,7 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const who = tokenInfo(getToken());
     try { await api('/api/v1/auth/logout', { method: 'POST' }); } catch { /* already signed out */ }
+    if (who) await forgetPerson(who.user);
     setToken(null); setTok(null); qc.clear();
   }, [qc]);
 

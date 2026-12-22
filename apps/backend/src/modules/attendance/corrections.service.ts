@@ -12,6 +12,8 @@ import { approves, checkMark, enters, lockSheet, open, sees, UNDECIDED, type Ent
 
 /**
  * Corrections: a change of ONE person's line on a locked sheet. The sheet stays locked, and the old and new values are both kept.
+ *  - Marks a phone made without internet also become one when somebody else changed that line meanwhile (`fromPhone`); then the sheet
+ *    may still be open, and HR always decides.
  *  - Asking needs "Add" in Attendance at the site, approving "Approve attendance" there.
  *  - The rule attendance.correctionApproval (as on the day itself) says whether somebody must approve it. Whoever may approve it has done
  *    so by asking, unless own.corrections says no.
@@ -42,7 +44,7 @@ function row(t: Full, c: View, ctx: AuthCtx): CorrectionRow {
   const waits = t.status === 'pending', mayDecide = waits && approves(c, t.siteId);
   return {
     id: t.id, date: iso(t.date), category: t.category as EmployeeCategory, site: { id: t.siteId, name: t.site.name }, employee: { id: t.employeeId, number: t.employee.number, name: t.employee.name },
-    old: oldOf(t), wanted: newOf(t), reason: t.reason, status: t.status as CorrectionStatus,
+    old: oldOf(t), wanted: newOf(t), reason: t.reason, status: t.status as CorrectionStatus, fromPhone: t.fromPhone,
     requestedBy: t.requestedBy, requestedAt: t.requestedAt.toISOString(), decidedBy: t.decidedBy, decidedAt: t.decidedAt?.toISOString() ?? null, note: t.note,
     own: t.status === 'approved' && t.decidedById === t.requestedById,
     mayDecide, needsOther: mayDecide && t.requestedById === ctx.userId && !ownAllowed(c, 'own.corrections', t.category, t.site), mayCancel: waits && enters(c, t.siteId),
@@ -66,12 +68,13 @@ export async function listCorrections(tx: Tx, ctx: AuthCtx, q: AttendanceQuery &
 
 const forLog = (t: Full) => ({ employee: t.employee.number, name: t.employee.name, site: t.site.name, date: iso(t.date), reason: t.reason, requestedBy: t.requestedBy });
 
-/** The sheet of a correction, held until this is saved. The person too: a transfer or a last day saved at the same moment waits. */
-async function lockedSheet(tx: Tx, ctx: AuthCtx, k: SheetKey, employeeId: string) {
+/** The sheet of a correction, held until this is saved. The person too: a transfer or a last day saved at the same moment waits.
+ * `fromPhone`: the sheet may still be open. */
+async function lockedSheet(tx: Tx, ctx: AuthCtx, k: SheetKey, employeeId: string, fromPhone = false) {
   await lockSheet(tx, ctx, k);
   await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId}::uuid FOR SHARE`;
   const o = await open(tx, ctx, k);
-  if (!o.day || o.day.status !== 'submitted' || !o.frozen) throw badRequest('This sheet is not locked. Change it on the register itself.');
+  if (!o.day || (!fromPhone && (o.day.status !== 'submitted' || !o.frozen))) throw badRequest('This sheet is not locked. Change it on the register itself.');
   const p = o.people.find((x) => x.id === employeeId);
   if (!p) throw badRequest('This person did not work at this site on that date. Reload the page.');
   return { o, p, day: o.day, entry: o.day.entries.find((e) => e.employeeId === employeeId) };
@@ -92,7 +95,7 @@ async function write(tx: Tx, ctx: AuthCtx, l: Locked, t: Full, approved: boolean
   await tx.attendanceDay.update({ where: { id: day.id }, data: { version: { increment: 1 } } });
 }
 
-export interface NewCorrection extends SheetKey, EntryInput { statusId: string; reason: string }
+export interface NewCorrection extends SheetKey, EntryInput { statusId: string; reason: string; /** Made from marks a phone sent (offline.service.ts). */ fromPhone?: boolean }
 
 /** Asks for a correction, or makes it at once where the rules and the person's rights allow that. */
 export async function askCorrection(tx: Tx, ctx: AuthCtx, i: NewCorrection): Promise<CorrectionRow> {
@@ -100,16 +103,17 @@ export async function askCorrection(tx: Tx, ctx: AuthCtx, i: NewCorrection): Pro
   if (!sees(c, i.siteId)) throw notFound('Site');
   if (!can(c.access, 'attendance', 'edit', i.siteId)) throw forbidden('You can only look at attendance here. Ask your administrator to give you Add.');
   const k: SheetKey = { siteId: i.siteId, date: i.date, category: i.category };
-  const l = await lockedSheet(tx, ctx, k, i.employeeId), { o, p, entry } = l;
+  const l = await lockedSheet(tx, ctx, k, i.employeeId, i.fromPhone), { o, p, entry } = l;
   if (p.correction === 'pending') throw inUse(`A correction for ${p.name} on this day already waits for HR.`);
   const m = checkMark(o, p, new Map((await tx.attendanceStatus.findMany()).map((s) => [s.id, s])), i, entry?.statusId);
   if (entry && entry.statusId === m.statusId && Number(entry.hours) === m.hours && Number(entry.overtime) === m.overtime && entry.remarks === m.remarks) throw badRequest('Nothing is different from what is on the sheet.');
-  const needs = o.rule('attendance.correctionApproval').yes === true, now = o.correct === 'now';
+  // On a sheet that is still open, the phone's marks clashed with somebody else's: HR decides.
+  const needs = o.rule('attendance.correctionApproval').yes === true, now = o.frozen && o.correct === 'now';
   const t = await tx.attendanceCorrection.create({ data: {
     tenantId: ctx.tenantId!, siteId: k.siteId, employeeId: p.id, date: toDate(k.date), category: k.category,
     ...(entry ? { oldStatusId: entry.statusId, oldHours: entry.hours, oldOvertime: entry.overtime, oldRemarks: entry.remarks } : {}),
     newStatusId: m.statusId, newHours: m.hours, newOvertime: m.overtime, newRemarks: m.remarks, reason: i.reason,
-    status: now ? 'approved' : 'pending', requestedBy: ctx.name, requestedById: ctx.userId, ...(now && needs ? { decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: o.now } : {}),
+    status: now ? 'approved' : 'pending', fromPhone: !!i.fromPhone, requestedBy: ctx.name, requestedById: ctx.userId, ...(now && needs ? { decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: o.now } : {}),
   }, include: WITH });
   if (now) await write(tx, ctx, l, t, o.mayApprove);
   await audit(tx, ctx, {
@@ -149,7 +153,7 @@ export async function decideCorrections(tx: Tx, ctx: AuthCtx, i: { ids: string[]
     const own = t.requestedById === ctx.userId;
     if (i.approve) {
       if (own && !ownAllowed(c, 'own.corrections', t.category, t.site)) throw forbidden(`You asked for the correction of ${t.employee.name} yourself. Someone else must approve it.`);
-      const l = await lockedSheet(tx, ctx, keyOf(t), t.employeeId), e = l.entry;
+      const l = await lockedSheet(tx, ctx, keyOf(t), t.employeeId, t.fromPhone), e = l.entry;
       if ((e?.statusId ?? null) !== t.oldStatusId || (e && (Number(e.hours) !== Number(t.oldHours) || Number(e.overtime) !== Number(t.oldOvertime) || e.remarks !== t.oldRemarks))) {
         throw new AppError(409, 'changed', `The register shows something else for ${t.employee.name} now. Refuse this request and ask for a new one.`);
       }

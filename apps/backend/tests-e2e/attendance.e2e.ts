@@ -73,14 +73,13 @@ describe('the daily register in a browser', () => {
     await keeper.getByText('Not saved yet:').waitFor();
     await keeper.getByRole('button', { name: /, Labor$/ }).click();
     expect(await line(keeper, 'Aslam Khan').getByRole('textbox', { name: 'Note' }).inputValue()).toBe('Night pour');
-    // No signal at the site: it says so, and the marks stay.
+    // The connection drops while saving: the marks wait on the phone, and go as soon as they can.
     await keeper.route('**/api/v1/attendance/register', (x) => x.abort());
     await keeper.getByRole('button', { name: 'Save draft' }).click();
-    await keeper.getByText(/Your marks are still here/).waitFor();
+    await keeper.getByText('Saved on this phone. It is sent when there is a signal.').waitFor();
+    await keeper.getByText('Draft', { exact: true }).first().waitFor();
     await keeper.unroute('**/api/v1/attendance/register');
     app.problems.length = 0; // the browser complains about the lost request, as it should
-    await keeper.getByRole('button', { name: 'Save draft' }).click();
-    await keeper.getByText('Draft', { exact: true }).first().waitFor();
     await keeper.reload();
     await line(keeper, 'Aslam Khan').waitFor();
     expect(await line(keeper, 'Bashir Ahmed').getByRole('button', { name: 'Absent' }).getAttribute('aria-pressed')).toBe('true');

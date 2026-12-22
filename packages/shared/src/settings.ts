@@ -97,6 +97,15 @@ export const SETTINGS: SettingDef[] = [
     help: 'Once per day and site, when its deadline has passed. Timekeepers are those named on the site, or else whoever may enter its attendance.' },
   { key: 'notifyKeepDays', label: 'Keep notifications for how many days?', type: 'number', scope: 'company', group: 'rules', section: 'Notifications', default: 90, min: 7, max: 3650,
     help: 'Older notifications are removed, read or not.' },
+  { key: 'offlineDays', label: 'Which days does a timekeeper\'s phone keep ready for entering without internet?', type: 'select', scope: 'company', group: 'rules', section: 'Attendance without internet', default: 'open',
+    options: [{ value: 'open', label: 'Today and every earlier day whose time to submit has not passed' }, { value: 'today', label: 'Today only' }, { value: 'week', label: 'The last 7 days' }],
+    help: 'For each site where the person may enter attendance. A day past its time follows the rule on late sheets when it arrives.' },
+  { key: 'offlineClash', label: 'Marks from a phone arrive, and someone else has changed the same person on that day since. What happens?', type: 'select', scope: 'company', group: 'rules', section: 'Attendance without internet', default: 'correction',
+    options: [{ value: 'correction', label: 'The other change stays; the phone\'s marks become a correction request for HR' }, { value: 'latest', label: 'The phone\'s marks replace it; the log keeps both' }, { value: 'other', label: 'The other change stays; the phone\'s marks are dropped and the timekeeper is told' }],
+    help: 'Marks for a day that is locked by then always become a correction request.' },
+  { key: 'offlineSignIn', label: 'A timekeeper\'s sign-in ends while the phone has no internet. May they go on entering?', type: 'select', scope: 'company', group: 'rules', section: 'Attendance without internet', default: 'yes',
+    options: [{ value: 'yes', label: 'Yes; the marks are sent after they sign in again' }, { value: 'no', label: 'No; they must sign in again first. Marks already made still wait' }],
+    help: 'Only the same person can send marks made on their sign-in.' },
 ];
 
 export const settingDef = (key: string) => SETTINGS.find((s) => s.key === key);

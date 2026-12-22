@@ -129,7 +129,7 @@ export interface MarkShown { code: string; name: string; hours: number; overtime
 interface Listed { id: string; date: string; category: EmployeeCategory; site: { id: string; name: string }; employee: { id: string; number: string; name: string } }
 export interface CorrectionRow extends Listed {
   /** null = the person was not marked. */
-  old: MarkShown | null; wanted: MarkShown; reason: string; status: CorrectionStatus;
+  old: MarkShown | null; wanted: MarkShown; reason: string; status: CorrectionStatus; /** Made from marks a phone sent without internet. */ fromPhone: boolean;
   requestedBy: string; requestedAt: string; decidedBy: string | null; decidedAt: string | null; note: string | null;
   /** Asked for and approved by the same person. */
   own: boolean; mayDecide: boolean; /** The rule wants somebody else to approve it. */ needsOther: boolean; mayCancel: boolean;
@@ -181,3 +181,37 @@ export interface PendingRow {
 }
 
 export interface SheetSite { id: string; code: string; name: string; project: { id: string; name: string } | null; isActive: boolean; mayEnter: boolean }
+
+// ---- Without internet: what the phone keeps, sends and is told ----
+
+/** A line as the phone last had it from the server. */
+export interface LineValues { statusId: string; hours: number; overtime: number; remarks: string | null }
+/** GET /attendance/offline: what a phone keeps to enter attendance without internet. Wages are left out. */
+export interface OfflinePack {
+  madeAt: string; today: string; timezone: string; userId: string;
+  /** offlineSignIn: may they go on entering after the sign-in has ended? */
+  afterSignIn: boolean;
+  sites: SheetSite[]; sheets: Sheet[];
+}
+/** POST /attendance/offline: the marks of one sheet, made on the phone. `id` is made on the phone; sent again, it gets the same answer. */
+export interface PhoneSend {
+  id: string; siteId: string; date: string; category: EmployeeCategory; madeAt: string; submit: boolean;
+  entries: { employeeId: string; statusId: string | null; hours?: number; overtime?: number; remarks?: string | null; /** What the phone had for this line; null = not marked. */ was: LineValues | null }[];
+}
+/** Why one line of a send was not entered. */
+export type DroppedWhy = 'notHere' | 'wrong' | 'clash' | 'locked' | 'waits';
+export interface SendResult {
+  /** Lines entered as sent. */
+  saved: number;
+  /** Lines that became a correction request for HR. */
+  /** `line`: its place in the send's entries. */
+  corrections: { line: number; name: string }[];
+  dropped: { line: number; name: string; why: DroppedWhy; message?: string }[];
+  /** The sheet was submitted (or was already). */
+  submitted: boolean;
+  /** Submitting was asked, but this many people have no mark: saved as a draft. */
+  notSubmitted?: number;
+  /** The sheet came in after its deadline and is marked late. */
+  late?: boolean;
+  receivedAt: string;
+}

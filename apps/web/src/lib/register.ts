@@ -1,14 +1,41 @@
 import { useQuery } from '@tanstack/react-query';
-import { atWork, entryProblem, usualHours, type EntryLimits, type EntryProblem, type Sheet, type SheetClosed, type SheetPerson, type SheetSite } from '@wfp/shared';
+import { atWork, entryProblem, todayIn, usualHours, type EntryLimits, type EntryProblem, type Sheet, type SheetClosed, type SheetPerson, type SheetSite } from '@wfp/shared';
 import { useState, useSyncExternalStore } from 'react';
 import { get } from './api';
+import { keptSheet, noConnection, packOf, ready, refreshKept } from './offline';
 
 export const REGISTER = '/api/v1/attendance/register';
 export const sheetKey = (siteId: string, date: string, category: string) => ['attendance', 'sheet', siteId, date, category];
-/** `all`: also sites that are switched off, to look back. */
-export const useRegisterSites = (all = false) => useQuery({ queryKey: ['attendance', 'sites', all], queryFn: () => get<{ today: string; sites: SheetSite[] }>(`/api/v1/attendance/sites${all ? '?all=1' : ''}`) });
-export const useSheet = (siteId: string, date: string, category: string) => useQuery({
-  queryKey: sheetKey(siteId, date, category), enabled: !!siteId, queryFn: () => get<Sheet>(`${REGISTER}?siteId=${siteId}&date=${date}&category=${category}`),
+/** A sheet, and when it is the copy kept on the phone (no connection): when that was made. */
+export type ShownSheet = Sheet & { kept?: string };
+/** No connection: what the phone kept, if anything. */
+async function orKept<T>(load: () => Promise<T>, kept: () => T | undefined): Promise<T> {
+  try { return await load(); } catch (e) {
+    if (!noConnection(e)) throw e;
+    await ready();
+    const k = kept();
+    if (k === undefined) throw e;
+    return k;
+  }
+}
+/** `all`: also sites that are switched off, to look back. Without a connection: the sites kept on the phone. */
+export const useRegisterSites = (all = false, user?: string) => useQuery({
+  queryKey: ['attendance', 'sites', all],
+  queryFn: () => orKept(() => get<{ today: string; sites: SheetSite[]; kept?: string }>(`/api/v1/attendance/sites${all ? '?all=1' : ''}`), () => {
+    const p = user ? packOf(user) : undefined;
+    return p && { today: todayIn(p.timezone), sites: p.sites, kept: p.madeAt };
+  }),
+});
+export const useSheet = (siteId: string, date: string, category: string, user?: string) => useQuery({
+  queryKey: sheetKey(siteId, date, category), enabled: !!siteId,
+  queryFn: () => orKept<ShownSheet>(async () => {
+    const s = await get<Sheet>(`${REGISTER}?siteId=${siteId}&date=${date}&category=${category}`);
+    if (user) void refreshKept(user, s);
+    return s;
+  }, () => {
+    const s = user ? keptSheet(user, siteId, date, category) : undefined;
+    return s && { ...s, kept: packOf(user!)!.madeAt };
+  }),
 });
 
 // ---- One person's line while it is being entered ----
@@ -111,6 +138,15 @@ const en = {
   correct: 'Correct', correctTitle: 'Correct this line', correctWas: 'On the sheet', correctNone: 'Not marked', correctReason: 'Why?', correctAsk: 'HR looks at it first. Until then the sheet stays as it is.', correctSend: 'Send to HR', correctNow: 'Correct now',
   correctSent: 'Sent to HR.', correctDone: 'Corrected.', correctPick: 'Pick what is right.', correctSame: 'Nothing is different yet.', correctWhy: 'Write why it must change.', correctWaits: 'Correction waits for HR', corrected: 'Corrected',
   alsoUnsaved: 'Not saved yet:', stillToSend: 'Still to submit:', allOfThem: 'See all', nobodyFound: 'No one found.', loading: 'Loading…',
+  keptCopy: (at: string) => `No internet. This is the attendance the phone kept at ${at}. What you enter is sent when there is a signal.`,
+  notKept: 'No internet, and this day is not kept on the phone. Open it when there is a signal.',
+  keptOnPhone: 'Saved on this phone. It is sent when there is a signal.', submittedOnPhone: 'Submitted on this phone. It is sent when there is a signal.',
+  notSent: 'Not sent yet', submittedHere: 'Submitted on this phone', waitingSheets: (n: number) => (n === 1 ? '1 sheet is not sent yet.' : `${n} sheets are not sent yet.`), sendNow: 'Send now', sendingNow: 'Sending…',
+  sentNote: (what: string) => `Sent: ${what}.`, toHr: (names: string) => `${names}: sent to HR as a correction request.`,
+  dropped: (name: string, why: string) => `${name || 'Someone'}: not entered, ${why}.`,
+  droppedWhy: { notHere: 'not at this site on that day', wrong: 'the mark is not allowed', clash: 'someone else had changed it', locked: 'the sheet was locked', waits: 'a correction for this person already waits for HR' },
+  notSubmittedNote: (n: number) => `Not submitted: ${people(n)} not marked yet. Mark them, then submit again.`, lateNote: 'It arrived after the time to submit, so it is marked late.',
+  problemNote: (what: string) => `Could not be entered: ${what}.`, ok: 'OK',
   problem: {
     notNumber: () => 'Enter a number, like 8 or 1.5.', noHalf: () => 'A half day is not allowed here.', notAtWork: () => 'No hours for someone who was not at work.', noHours: () => 'Enter the hours worked.',
     tooManyHours: (l: EntryLimits) => `A full day is ${l.standard} hours. Enter the rest as overtime.`, noOvertime: () => 'Overtime is not paid here.', tooMuchOvertime: (l: EntryLimits) => `At most ${l.overtime} hours of overtime.`, longDay: () => 'A day has only 24 hours.',
@@ -138,6 +174,15 @@ const ur: Words = {
   correct: 'درست کریں', correctTitle: 'حاضری درست کریں', correctWas: 'اس وقت لکھا ہے', correctNone: 'حاضری نہیں لگی', correctReason: 'وجہ؟', correctAsk: 'پہلے ایچ آر اسے دیکھے گا۔ تب تک حاضری ویسی ہی رہے گی۔', correctSend: 'ایچ آر کو بھیجیں', correctNow: 'ابھی درست کریں',
   correctSent: 'ایچ آر کو بھیج دیا گیا۔', correctDone: 'درست ہو گیا۔', correctPick: 'صحیح حاضری چنیں۔', correctSame: 'ابھی کچھ نہیں بدلا۔', correctWhy: 'تبدیلی کی وجہ لکھیں۔', correctWaits: 'ایچ آر کی منظوری باقی', corrected: 'درست کی گئی',
   alsoUnsaved: 'ابھی محفوظ نہیں:', stillToSend: 'ابھی جمع کرانی ہے:', allOfThem: 'سب دیکھیں', nobodyFound: 'کوئی نہیں ملا۔', loading: 'کھل رہا ہے…',
+  keptCopy: (at) => `انٹرنیٹ نہیں ہے۔ یہ وہ حاضری ہے جو فون میں ${at} پر رکھی گئی تھی۔ جو آپ لگائیں گے وہ سگنل آنے پر بھیج دی جائے گی۔`,
+  notKept: 'انٹرنیٹ نہیں ہے، اور یہ دن فون میں موجود نہیں۔ سگنل آنے پر کھولیں۔',
+  keptOnPhone: 'فون میں محفوظ ہو گیا۔ سگنل آنے پر بھیج دیا جائے گا۔', submittedOnPhone: 'فون میں جمع ہو گئی۔ سگنل آنے پر بھیج دی جائے گی۔',
+  notSent: 'ابھی نہیں بھیجی', submittedHere: 'فون میں جمع شدہ', waitingSheets: (n) => `${n} حاضری شیٹ ابھی نہیں بھیجی گئی۔`, sendNow: 'ابھی بھیجیں', sendingNow: 'بھیجی جا رہی ہے…',
+  sentNote: (what) => `بھیج دی گئی: ${what}۔`, toHr: (names) => `${names}: درستگی کی درخواست کے طور پر ایچ آر کو بھیج دی گئی۔`,
+  dropped: (name, why) => `${name || 'ایک فرد'}: درج نہیں ہوئی، ${why}۔`,
+  droppedWhy: { notHere: 'اس دن اس سائٹ پر نہیں تھا', wrong: 'یہ حاضری نہیں لگ سکتی', clash: 'کسی اور نے اسے بدل دیا تھا', locked: 'حاضری بند ہو چکی تھی', waits: 'اس فرد کی ایک درستگی پہلے ہی ایچ آر کے پاس ہے' },
+  notSubmittedNote: (n) => `جمع نہیں ہوئی: ${n} افراد کی حاضری باقی ہے۔ ان کی حاضری لگا کر دوبارہ جمع کرائیں۔`, lateNote: 'یہ وقت گزرنے کے بعد پہنچی، اس لیے اس پر "دیر سے" لکھا گیا۔',
+  problemNote: (what) => `درج نہیں ہو سکی: ${what}۔`, ok: 'ٹھیک ہے',
   problem: {
     notNumber: () => 'نمبر لکھیں، جیسے 8 یا 1.5', noHalf: () => 'یہاں آدھا دن نہیں لگ سکتا۔', notAtWork: () => 'جو کام پر نہیں تھا اس کے گھنٹے نہیں ہوتے۔', noHours: () => 'کام کے گھنٹے لکھیں۔',
     tooManyHours: (l) => `پورا دن ${l.standard} گھنٹے کا ہے۔ باقی اوور ٹائم میں لکھیں۔`, noOvertime: () => 'یہاں اوور ٹائم نہیں ملتا۔', tooMuchOvertime: (l) => `اوور ٹائم زیادہ سے زیادہ ${l.overtime} گھنٹے۔`, longDay: () => 'دن میں صرف 24 گھنٹے ہیں۔',

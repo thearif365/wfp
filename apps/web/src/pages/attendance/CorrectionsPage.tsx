@@ -69,7 +69,7 @@ export function CorrectionsPage() {
 
   return (
     <div className="report-page">
-      <ListHeader title="Corrections" subtitle={<>Changes to days that are already locked. To ask for one, open the day in <Link to="/attendance/daily">Daily Attendance</Link> and press Correct.</>} search={typed} onSearch={setTyped}
+      <ListHeader title="Corrections" subtitle={<>Changes to days that are already locked, and marks from a phone without internet that met another change. To ask for one, open the day in <Link to="/attendance/daily">Daily Attendance</Link> and press Correct.</>} search={typed} onSearch={setTyped}
         tools={<ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />}
         filters={<>
           <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value as Status); setPage(1); }}>{(['all', ...CORRECTION_STATUSES] as const).map((s) => <option key={s} value={s}>{SHOW[s]}</option>)}</select>
@@ -94,7 +94,7 @@ export function CorrectionsPage() {
                 <td data-label="Was">{markWords(r.old)}</td>
                 <td data-label="Should be"><strong>{markWords(r.wanted)}</strong></td>
                 <td data-label="Reason">{r.reason}</td>
-                <td data-label="Asked by">{r.requestedBy}<div className="cell-sub">{fmt.dayOf(r.requestedAt)}</div></td>
+                <td data-label="Asked by">{r.requestedBy}<div className="cell-sub">{fmt.dayOf(r.requestedAt)}{r.fromPhone && <>, from a phone without internet</>}</div></td>
                 <td data-label="Status">
                   <Badge tone={s.tone}>{s.text}</Badge>{r.decidedBy && <div className="cell-sub">{r.own ? 'asked and approved by the same person' : `by ${r.decidedBy}`}</div>}
                   {r.note && <div className="cell-sub">{r.note}</div>}{r.needsOther && <div className="cell-sub">Someone else must approve it</div>}

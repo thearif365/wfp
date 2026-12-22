@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SitePicker } from '@/components/SitePicker';
 import { TodayTag } from '@/components/TodayTag';
 import { NotificationBell } from '@/components/NotificationBell';
+import { OfflineKeeper } from '@/components/OfflineKeeper';
 import { CreateMenu } from '@/components/CreateMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { TopNav } from '@/components/TopNav';
@@ -175,6 +176,7 @@ export function Shell() {
           <TodayTag />
           <SitePicker />
           <NotificationBell />
+          <OfflineKeeper />
         </header>
         <main className="page">
           <Outlet />

@@ -35,3 +35,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+// The app keeps itself on the phone, so it opens without internet (sw/sw.js). Only in the built app, and only where the browser allows it
+// (https, or this computer).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => undefined); });
+}

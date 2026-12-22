@@ -27,7 +27,7 @@ export const BACKUP_KINDS: BackupKind[] = ['manual', 'auto', 'safety'];
  * Tables with tenant_id that are not copied: audit_logs is append-only; users are merged, not replaced. Notifications point at
  * records a restore replaces: a restore empties them instead.
  */
-const NOT_REPLACED = new Set(['audit_logs', 'users', 'notifications', 'notification_deliveries']);
+const NOT_REPLACED = new Set(['audit_logs', 'users', 'notifications', 'notification_deliveries', 'offline_sends']);
 /** Company profile fields restored from the file. Status and modules stay as the platform owner set them. */
 const PROFILE = ['name', 'address', 'phone', 'email'] as const;
 

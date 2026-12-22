@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MODULE_KEYS, permissionsFor, rolePermissions } from '@wfp/shared';
@@ -140,6 +141,12 @@ Object.assign(SITE, {
   'put /attendance/register': [0, 1].map((i) => ({ // the hidden sheet, and the hidden worker on my own sheet
     path: () => '/attendance/register', status: i ? 400 : 404,
     body: () => ({ siteId: i ? w.mine : w.hidden, date: '2026-06-02', category: 'labor', version: 0, entries: [{ employeeId: w.worker, statusId: w.present }] }),
+  })),
+  // What a phone keeps for working without internet, and the marks it sends: the hidden site, and the hidden worker on my own sheet.
+  'get /attendance/offline': [{ path: () => '/attendance/offline', status: 200 }],
+  'post /attendance/offline': [0, 1].map((i) => ({
+    path: () => '/attendance/offline', status: i ? 201 : 404,
+    body: () => ({ id: randomUUID(), madeAt: new Date().toISOString(), siteId: i ? w.mine : w.hidden, date: '2026-06-02', category: 'labor', entries: [{ employeeId: w.worker, statusId: w.present, was: null }] }),
   })),
   'post /attendance/register/:id/approve': [{ path: () => `/attendance/register/${w.sheet}/approve`, body: () => ({ version: 1 }), status: 404 }],
   'post /attendance/register/:id/reopen': [{ path: () => `/attendance/register/${w.sheet}/reopen`, body: () => ({ reason: 'x' }), status: 404 }],

@@ -94,7 +94,7 @@ export function createApp() {
   const web = process.env.WEB_DIR || env.WEB_DIR;
   const webDir = web && path.resolve(web);
   if (webDir && fs.existsSync(path.join(webDir, 'index.html'))) {
-    app.use(express.static(webDir, { index: false, maxAge: '1h', setHeaders: (res, file) => { if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
+    app.use(express.static(webDir, { index: false, maxAge: '1h', setHeaders: (res, file) => { if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); else if (/[\\/]sw\.js$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); } }));
     app.get(/^\/(?!api\/|health\/).*/, (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(webDir, 'index.html')); });
   }
 

@@ -73,6 +73,7 @@ model Company {
   corrections   AttendanceCorrection[]
   notifications Notification[]
   deliveries    NotificationDelivery[]
+  offlineSends  OfflineSend[]
 
   @@map("companies")
 }
@@ -688,6 +689,8 @@ model AttendanceCorrection {
   decidedById   String?   @map("decided_by_id") @db.Uuid
   decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
   note          String?
+  /// Made from marks sent by a phone that was offline, when someone else had changed the line meanwhile. The sheet may still be open.
+  fromPhone     Boolean   @default(false) @map("from_phone")
 
   company   Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   site      Site              @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
@@ -699,6 +702,30 @@ model AttendanceCorrection {
   @@index([tenantId, siteId, date])
   @@index([tenantId, employeeId, date])
   @@map("attendance_corrections")
+}
+
+/// Marks a phone made without internet, as they arrived. The phone gives each send its own id and may send it again: the second time it
+/// gets the same answer, so nothing is entered twice. Not kept in backups; removed after 30 days.
+model OfflineSend {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  /// Made on the phone.
+  id         String   @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  siteId     String   @map("site_id") @db.Uuid
+  date       DateTime @db.Date
+  /// labor | staff
+  category   String
+  /// When the phone made the marks (the phone's clock).
+  madeAt     DateTime @map("made_at") @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  /// What came of it, as the phone was told.
+  result     Json
+
+  company Company @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, id])
+  @@index([tenantId, receivedAt])
+  @@map("offline_sends")
 }
 
 /// Something one person should know, shown in the app. The words are made from `data` (packages/shared/src/notifications.ts).
