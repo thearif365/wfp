@@ -23,7 +23,7 @@ import { RegisterPage } from './pages/attendance/RegisterPage';
 import { LeavePage } from './pages/leave/LeavePage';
 import { MedicalPage } from './pages/medical/MedicalPage';
 import { AdvancesPage } from './pages/payroll/AdvancesPage';
-import { LaborPayrollPage } from './pages/payroll/LaborPayrollPage';
+import { PayrollListPage } from './pages/payroll/PayrollListPage';
 import { PayrollRunPage } from './pages/payroll/PayrollRunPage';
 import { PayrollApprovalPage } from './pages/payroll/PayrollApprovalPage';
 import { PayrollPrintPage } from './pages/payroll/PayrollPrintPage';
@@ -101,11 +101,14 @@ export function App() {
         <Route path="leave" element={<Allowed module="leave"><LeavePage /></Allowed>} />
         <Route path="medical-leave" element={<Allowed module="medical"><MedicalPage /></Allowed>} />
         <Route path="payroll/advances" element={<Allowed module="payroll"><AdvancesPage /></Allowed>} />
-        <Route path="payroll/labor" element={<Allowed module="payroll"><LaborPayrollPage /></Allowed>} />
+        <Route path="payroll/labor" element={<Allowed module="payroll"><PayrollListPage key="labor" /></Allowed>} />
         <Route path="payroll/labor/:id" element={<Allowed module="payroll"><PayrollRunPage /></Allowed>} />
         <Route path="payroll/approval" element={<Allowed module="payroll"><PayrollApprovalPage /></Allowed>} />
         <Route path="payroll/labor/:id/print/:kind" element={<Allowed module="payroll"><PayrollPrintPage /></Allowed>} />
         <Route path="payroll/history" element={<Allowed module="payroll"><PayrollHistoryPage /></Allowed>} />
+        <Route path="payroll/staff" element={<Allowed module="payroll"><PayrollListPage key="staff" /></Allowed>} />
+        <Route path="payroll/staff/:id" element={<Allowed module="payroll"><PayrollRunPage key="staff" /></Allowed>} />
+        <Route path="payroll/staff/:id/print/:kind" element={<Allowed module="payroll"><PayrollPrintPage key="staff" /></Allowed>} />
         <Route path="rules" element={<Rules><RulesPage /></Rules>} />
         <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
         <Route path="which-rule" element={<Rules><WhichRulePage /></Rules>} />

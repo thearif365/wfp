@@ -83,7 +83,7 @@ payrollRouter.get('/payroll/period', h(async (req, res) => {
 }));
 payrollRouter.get('/payroll/runs', h(async (req, res) => {
   const q = z.object({
-    category, status: z.enum([...RUN_STATUSES, 'open', 'done', 'all']).optional(), q: z.string().trim().max(100).optional(),
+    category: category.optional(), status: z.enum([...RUN_STATUSES, 'open', 'done', 'all']).optional(), q: z.string().trim().max(100).optional(),
     from: day.optional(), to: day.optional(), siteId: uuid.optional(),
     page: z.coerce.number().int().min(1).max(100000).optional(), pageSize: z.coerce.number().int().min(1).max(500).optional(),
   }).parse(given(req.query));

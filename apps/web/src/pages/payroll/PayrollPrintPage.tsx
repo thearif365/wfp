@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { RUN_WORDS, type PayrollPrint, type PayrollPrintItem } from '@wfp/shared';
+import { RUN_WORDS, type EmployeeCategory, type PayrollPrint, type PayrollPrintItem } from '@wfp/shared';
 import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/BrandMark';
@@ -10,14 +10,19 @@ import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFormat } from '@/lib/format';
 import { PAYROLL_RUNS } from '@/lib/payroll';
-import { LINE_UR, SLIP } from '@/lib/slip-words';
-import { placeOf } from './LaborPayrollPage';
+import { PAY, people, runPath, useCategory } from '@/lib/payroll-words';
+import { LINE_UR, slipWords } from '@/lib/slip-words';
+import { placeOf } from './PayrollListPage';
 
 export type PrintKind = 'register' | 'slips' | 'payments';
-export const PRINTS: Record<PrintKind, { title: string; icon: string; about: string }> = {
-  register: { title: 'Wage register', icon: 'Table', about: 'Every worker with days, pay and a box to sign.' },
-  slips: { title: 'Wage slips', icon: 'Receipt', about: 'One slip a worker, English and Urdu, two to a page.' },
-  payments: { title: 'Payment register', icon: 'Banknote', about: 'What each worker is paid, how, and when.' },
+/** The three prints of a payroll, named for labor or staff. */
+export const printsFor = (category: EmployeeCategory): Record<PrintKind, { title: string; icon: string; about: string }> => {
+  const w = PAY[category];
+  return {
+    register: { title: w.register, icon: 'Table', about: `Every ${w.one} with days, pay and a box to sign.` },
+    slips: { title: w.slips, icon: 'Receipt', about: `One ${w.slip.toLowerCase()} a ${w.one}, English and Urdu, two to a page.` },
+    payments: { title: 'Payment register', icon: 'Banknote', about: `What each ${w.one} is paid, how, and when.` },
+  };
 };
 const DONE = ['finalized', 'paid'];
 const num = (n: number) => String(Math.round(n * 100) / 100);
@@ -28,10 +33,11 @@ export function PayrollPrintPage() {
   const [params] = useSearchParams();
   const only = params.get('item');
   const fmt = useFormat();
+  const cat = useCategory(), w = PAY[cat], PRINTS = printsFor(cat);
   const q = useQuery({ queryKey: ['payroll', 'run', id, 'print'], queryFn: () => get<PayrollPrint>(`${PAYROLL_RUNS}/${id}/print`) });
   const what = (kind in PRINTS ? kind : 'register') as PrintKind;
   const p = q.data;
-  const back = <Link to={`/payroll/labor/${id}`} className="back-link no-print"><Icon name="ArrowLeft" size={16} />{p ? `Payroll ${p.run.number}` : 'Payroll'}</Link>;
+  const back = <Link to={runPath(cat, id)} className="back-link no-print"><Icon name="ArrowLeft" size={16} />{p ? `Payroll ${p.run.number}` : 'Payroll'}</Link>;
   if (!p) return <div className="report-page">{back}<TableState loading={q.isLoading} error={q.error} /></div>;
 
   // A reversed payroll prints as it was, marked so; otherwise only the people it still pays.
@@ -48,7 +54,7 @@ export function PayrollPrintPage() {
       ? [['Slip number', 'Employee number', 'Name', 'Line', 'Quantity', 'Rate', 'Amount'],
         ...items.flatMap((i) => [...i.lines.map((l) => [i.slipNumber ?? '', i.employee.number, i.employee.name, l.label, l.quantity ?? '', l.rate ?? '', signed(l.kind, l.amount)]),
           [i.slipNumber ?? '', i.employee.number, i.employee.name, 'Net to pay', '', '', i.net]])]
-      : [['Employee number', 'Name', "Father's name", 'Designation', 'Site', 'Days paid', 'Overtime hours', 'Basic', 'Overtime', 'Allowances', 'Gross', 'Deductions', 'Advances', 'Rounding', 'Net'],
+      : [['Employee number', 'Name', "Father's name", 'Designation', 'Site', 'Days paid', 'Overtime hours', w.basic, 'Overtime', 'Allowances', 'Gross', 'Deductions', 'Advances', 'Rounding', 'Net'],
         ...items.map((i) => [i.employee.number, i.employee.name, i.fatherName ?? '', i.designation, i.site, i.daysPaid, i.overtimeHours, i.basic, i.overtime, i.allowances, i.gross, i.deductions, i.advances, i.rounding, i.net])];
 
   return (
@@ -57,7 +63,7 @@ export function PayrollPrintPage() {
       <PageHeader title={title} badge={<Badge tone={RUN_WORDS[p.run.status].tone}>{RUN_WORDS[p.run.status].text}</Badge>}
         subtitle={<>{placeOf(p.run)} · {period}</>} actions={<ExportButtons name={title} disabled={!items.length} rows={excel} />} />
       <nav className="segmented print-tabs no-print" aria-label="Print">
-        {(Object.keys(PRINTS) as PrintKind[]).map((k) => <Link key={k} to={`/payroll/labor/${id}/print/${k}${only ? `?item=${only}` : ''}`} className={k === what ? 'on' : ''} aria-current={k === what ? 'page' : undefined}>{PRINTS[k].title}</Link>)}
+        {(Object.keys(PRINTS) as PrintKind[]).map((k) => <Link key={k} to={`${runPath(cat, id)}/print/${k}${only ? `?item=${only}` : ''}`} className={k === what ? 'on' : ''} aria-current={k === what ? 'page' : undefined}>{PRINTS[k].title}</Link>)}
       </nav>
       {draft && <div className="alert warn" role="status">This payroll is not finalized yet: the figures can still change{what === 'slips' ? ', and the slips have no number' : ''}.</div>}
       {p.run.status === 'reversed' && <div className="alert danger" role="status">Reversed{p.run.reverseReason ? `: ${p.run.reverseReason}` : ''}. Printed only for the record.</div>}
@@ -66,7 +72,7 @@ export function PayrollPrintPage() {
       {what === 'register' && <div className="table-wrap table-scroll">
         <table className="grid register-print">
           <thead><tr><th className="num">#</th><th>Name</th><th>Father&apos;s name</th><th>Designation</th>{many && <th>Site</th>}<th className="num">Days</th><th className="num">OT h</th>
-            <th className="num">Basic</th><th className="num">Overtime</th><th className="num">Allowances</th><th className="num">Gross</th><th className="num">Deductions</th><th className="num">Advances</th><th className="num">Net</th><th className="sign-cell">Signature or thumb</th></tr></thead>
+            <th className="num">{w.basic}</th><th className="num">Overtime</th><th className="num">Allowances</th><th className="num">Gross</th><th className="num">Deductions</th><th className="num">Advances</th><th className="num">Net</th><th className="sign-cell">Signature or thumb</th></tr></thead>
           <tbody>{items.map((i, k) => (
             <tr key={i.id}>
               <td className="num">{k + 1}</td>
@@ -78,7 +84,7 @@ export function PayrollPrintPage() {
               <td className="num nowrap"><strong>{fmt.money(i.net)}</strong></td><td className="sign-cell" />
             </tr>
           ))}</tbody>
-          <tfoot><tr><th colSpan={many ? 5 : 4}>Total, {items.length === 1 ? '1 worker' : `${items.length} workers`}</th>
+          <tfoot><tr><th colSpan={many ? 5 : 4}>Total, {people(cat, items.length)}</th>
             <td className="num">{num(total('daysPaid'))}</td><td className="num">{num(total('overtimeHours'))}</td>
             {(['basic', 'overtime', 'allowances', 'gross', 'deductions', 'advances'] as const).map((k) => <td key={k} className="num nowrap">{fmt.money(total(k))}</td>)}
             <td className="num nowrap"><strong>{fmt.money(total('net'))}</strong></td><td /></tr></tfoot>
@@ -101,14 +107,14 @@ export function PayrollPrintPage() {
               <td className="sign-cell" />
             </tr>
           ))}</tbody>
-          <tfoot><tr><th colSpan={many ? 6 : 5}>Total, {items.length === 1 ? '1 worker' : `${items.length} workers`}; paid {fmt.money(items.filter((i) => i.paidOn).reduce((s, i) => s + i.net, 0))}, not yet {fmt.money(items.filter((i) => !i.paidOn).reduce((s, i) => s + i.net, 0))}</th>
+          <tfoot><tr><th colSpan={many ? 6 : 5}>Total, {people(cat, items.length)}; paid {fmt.money(items.filter((i) => i.paidOn).reduce((s, i) => s + i.net, 0))}, not yet {fmt.money(items.filter((i) => !i.paidOn).reduce((s, i) => s + i.net, 0))}</th>
             <td className="num nowrap"><strong>{fmt.money(total('net'))}</strong></td><td /><td /></tr></tfoot>
         </table>
-        {items.some((i) => !i.payment) && <p className="muted no-print">How workers are paid is shown only to people who may see wages.</p>}
+        {items.some((i) => !i.payment) && <p className="muted no-print">How {w.many} are paid is shown only to people who may see wages.</p>}
         <Signatures run={p.run} />
       </div>}
 
-      {what === 'slips' && <div className="slip-sheet">{items.map((i) => <Slip key={i.id} i={i} p={p} draft={draft} />)}</div>}
+      {what === 'slips' && <div className="slip-sheet">{items.map((i) => <Slip key={i.id} i={i} p={p} draft={draft} category={cat} />)}</div>}
       <TableState empty={!items.length} emptyText="Nobody is paid in this payroll." />
     </div>
   );
@@ -129,7 +135,8 @@ function Signatures({ run }: { run: PayrollPrint['run'] }) {
 /** Both languages in one box: "Name / نام". */
 const Both = ({ w }: { w: readonly [string, string] }) => <>{w[0]} <span lang="ur" dir="rtl">{w[1]}</span></>;
 
-function Slip({ i, p, draft }: { i: PayrollPrintItem; p: PayrollPrint; draft: boolean }) {
+function Slip({ i, p, draft, category }: { i: PayrollPrintItem; p: PayrollPrint; draft: boolean; category: EmployeeCategory }) {
+  const SLIP = slipWords(category);
   const fmt = useFormat();
   const { me } = useAuth();
   const sign = (k: string) => (k === 'deduction' || k === 'advance' ? '−' : '');

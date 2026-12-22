@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { can, RUN_WORDS, type PayrollRunPage, type PayrollRunRow, type PayrollSiteSum, type PayrollSummary } from '@wfp/shared';
+import { can, RUN_WORDS, type EmployeeCategory, type PayrollRunPage, type PayrollRunRow, type PayrollSiteSum, type PayrollSummary } from '@wfp/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
@@ -10,7 +10,8 @@ import { useFormat } from '@/lib/format';
 import { PAYROLL_RUNS, PAYROLL_SUMMARY } from '@/lib/payroll';
 import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
-import { placeOf } from './LaborPayrollPage';
+import { placeOf } from './PayrollListPage';
+import { PAY, runPath } from '@/lib/payroll-words';
 
 type Tab = 'runs' | 'sites';
 /** The first day of the month two months back: three months of payroll to start with. */
@@ -22,6 +23,8 @@ export function PayrollHistoryPage() {
   const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'sites' ? 'sites' : 'runs';
+  const category: EmployeeCategory = params.get('category') === 'staff' ? 'staff' : 'labor';
+  const go = (t: Tab, c: EmployeeCategory) => setParams({ ...(t === 'runs' ? {} : { tab: t }), ...(c === 'labor' ? {} : { category: c }) });
   const [work] = useWorkSite();
   const sites = me!.sites.filter((s) => can(me!, 'payroll', 'view', s.id));
   const scoped = filterSite(sites, work);
@@ -30,7 +33,10 @@ export function PayrollHistoryPage() {
   const site = scoped || siteId;
   const siteName = sites.find((s) => s.id === site)?.name;
   const dates = from && to ? `${fmt.date(from)} to ${fmt.date(to)}` : '';
-  const tabs = <Segmented<Tab> label="Show" value={tab} onChange={(t) => setParams(t === 'runs' ? {} : { tab: t })} options={[{ value: 'runs', label: 'Payrolls' }, { value: 'sites', label: 'By site' }]} />;
+  const tabs = <>
+    <Segmented<EmployeeCategory> label="Payroll" value={category} onChange={(c) => go(tab, c)} options={[{ value: 'labor', label: 'Labor' }, { value: 'staff', label: 'Staff' }]} />
+    <Segmented<Tab> label="Show" value={tab} onChange={(t) => go(t, category)} options={[{ value: 'runs', label: 'Payrolls' }, { value: 'sites', label: 'By site' }]} />
+  </>;
   const filters = <>
     {tabs}
     {!scoped && sites.length > 1 && <select aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">All sites</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
@@ -39,20 +45,20 @@ export function PayrollHistoryPage() {
   </>;
   return (
     <div className="report-page">
-      {tab === 'sites' ? <BySite filters={filters} from={from} to={to} site={site} details={[siteName, dates]} /> : <Runs filters={filters} from={from} to={to} site={site} details={[siteName, dates]} />}
+      {tab === 'sites' ? <BySite key={category} category={category} filters={filters} from={from} to={to} site={site} details={[PAY[category].title, siteName, dates]} /> : <Runs key={category} category={category} filters={filters} from={from} to={to} site={site} details={[PAY[category].title, siteName, dates]} />}
     </div>
   );
 }
 
-interface TabProps { filters: ReactNode; from: string; to: string; site: string; details: (string | undefined)[] }
+interface TabProps { category: EmployeeCategory; filters: ReactNode; from: string; to: string; site: string; details: (string | undefined)[] }
 
-function Runs({ filters, from, to, site, details }: TabProps) {
+function Runs({ category, filters, from, to, site, details }: TabProps) {
   const fmt = useFormat();
   const [typed, setTyped] = useState(''), [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
   useEffect(() => setPage(1), [q, from, to, site]);
-  const key = new URLSearchParams({ category: 'labor', status: 'done', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(site ? { siteId: site } : {}), ...(q ? { q } : {}) }).toString();
+  const key = new URLSearchParams({ category, status: 'done', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(site ? { siteId: site } : {}), ...(q ? { q } : {}) }).toString();
   const load = (p: number, size = '') => get<PayrollRunPage>(`${PAYROLL_RUNS}?${key}&page=${p}${size && `&pageSize=${size}`}`);
   const data = useQuery({ queryKey: ['payroll', 'runs', key, page], queryFn: () => load(page), placeholderData: keepPreviousData });
   const { all, rows, pages, loadAll } = useWholeList<PayrollRunRow>(key, data, load);
@@ -63,7 +69,7 @@ function Runs({ filters, from, to, site, details }: TabProps) {
   ];
   const counted = rows.filter((r) => r.status !== 'reversed');
   return <>
-    <ListHeader title="Payroll History" subtitle="Payrolls that were finalized, paid or reversed. Open one for its registers and wage slips." search={typed} onSearch={setTyped}
+    <ListHeader title="Payroll History" subtitle="Payrolls that were finalized, paid or reversed. Open one for its registers and slips." search={typed} onSearch={setTyped}
       tools={<ExportButtons name="Payroll history" disabled={!rows.length} rows={excel} prepare={loadAll} />} filters={filters} />
     <PrintHead title="Payroll history" details={[...details, q && `Filter: ${q}`, !all && pages > 1 && `page ${page} of ${pages}`]} />
     <div className="table-wrap table-scroll">
@@ -71,7 +77,7 @@ function Runs({ filters, from, to, site, details }: TabProps) {
         <thead><tr><th>Payroll</th><th>Period</th><th>For</th><th className="num">People</th><th className="num">Gross</th><th className="num">Net</th><th>Status</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.id} className={r.status === 'reversed' ? 'muted' : undefined}>
-            <td className="card-title"><Link to={`/payroll/labor/${r.id}`} className="cell-main"><span className="code">{r.number}</span></Link></td>
+            <td className="card-title"><Link to={runPath(category, r.id)} className="cell-main"><span className="code">{r.number}</span></Link></td>
             <td data-label="Period" className="nowrap">{fmt.date(r.from)} – {fmt.date(r.to)}</td>
             <td data-label="For">{placeOf(r)}</td>
             <td data-label="People" className="num">{r.people}</td>
@@ -98,10 +104,10 @@ const add = (rows: PayrollSiteSum[]): Totals => {
   return t;
 };
 
-function BySite({ filters, from, to, site, details }: TabProps) {
+function BySite({ category, filters, from, to, site, details }: TabProps) {
   const fmt = useFormat();
   const ready = !!from && !!to && from <= to;
-  const data = useQuery({ queryKey: ['payroll', 'summary', from, to], queryFn: () => get<PayrollSummary>(`${PAYROLL_SUMMARY}?category=labor&from=${from}&to=${to}`), enabled: ready, placeholderData: keepPreviousData });
+  const data = useQuery({ queryKey: ['payroll', 'summary', category, from, to], queryFn: () => get<PayrollSummary>(`${PAYROLL_SUMMARY}?category=${category}&from=${from}&to=${to}`), enabled: ready, placeholderData: keepPreviousData });
   const [typed, setTyped] = useState('');
   const words = typed.trim().toLowerCase();
   const rows = (data.data?.rows ?? []).filter((r) => (!site || r.site.id === site) && (!words || [r.site.name, r.site.code, r.project?.name ?? '', r.project?.code ?? ''].some((t) => t.toLowerCase().includes(words))));
@@ -118,7 +124,7 @@ function BySite({ filters, from, to, site, details }: TabProps) {
     ['', 'Total', '', '', total.people, total.days, total.overtimeHours, ...SUMS.map((k) => total[k])],
   ];
   return <>
-    <ListHeader title="Payroll History" subtitle="What finalized payroll cost per site and project. Days count at the site worked; allowances, deductions and advances at the site that paid the worker."
+    <ListHeader title="Payroll History" subtitle="What finalized payroll cost per site and project. Days count at the site worked; allowances, deductions and advances at the site that paid the person."
       search={typed} onSearch={setTyped}
       tools={<ExportButtons name="Payroll by site" disabled={!rows.length} rows={excel} />} filters={filters} />
     <PrintHead title="Payroll by site" details={[...details, words && `Filter: ${typed.trim()}`, data.data && `${data.data.runs} payrolls`]} />

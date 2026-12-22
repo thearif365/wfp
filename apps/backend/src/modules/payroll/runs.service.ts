@@ -63,7 +63,7 @@ export async function periodOf(tx: Tx, ctx: AuthCtx, category: EmployeeCategory,
 }
 
 /** done = finalized, paid or reversed (Payroll History). from/to: the period touches these days. siteId: the run pays at that site. */
-export interface RunQuery { category: EmployeeCategory; status?: RunStatus | 'open' | 'done' | 'all'; q?: string; from?: string; to?: string; siteId?: string; page?: number; pageSize?: number }
+export interface RunQuery { /** Leave out for both. */ category?: EmployeeCategory; status?: RunStatus | 'open' | 'done' | 'all'; q?: string; from?: string; to?: string; siteId?: string; page?: number; pageSize?: number }
 
 export async function listRuns(tx: Tx, ctx: AuthCtx, q: RunQuery): Promise<PayrollRunPage> {
   const c = await context(tx, ctx);
@@ -71,7 +71,7 @@ export async function listRuns(tx: Tx, ctx: AuthCtx, q: RunQuery): Promise<Payro
   const status = q.status === 'open' ? { in: OPEN } : q.status === 'done' ? { in: ['finalized', 'paid', 'reversed'] } : q.status && q.status !== 'all' ? q.status : undefined;
   const runs = await tx.payrollRun.findMany({
     where: {
-      category: q.category, ...(status ? { status } : {}),
+      ...(q.category ? { category: q.category } : {}), ...(status ? { status } : {}),
       ...(q.to ? { periodFrom: { lte: toDate(q.to) } } : {}), ...(q.from ? { periodTo: { gte: toDate(q.from) } } : {}),
       ...(q.q ? { OR: [{ number: { contains: q.q, mode: 'insensitive' as const } }, { site: { name: { contains: q.q, mode: 'insensitive' as const } } }, { project: { name: { contains: q.q, mode: 'insensitive' as const } } }] } : {}),
     },

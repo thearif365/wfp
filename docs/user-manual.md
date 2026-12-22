@@ -387,7 +387,7 @@ is optional. Once a payroll has taken it, it cannot be removed: add an opposite 
 
 **Payroll**, **Labor Payroll** lists the payrolls made, the newest period first: number, period, for which site, people, gross, net and status.
 A red line under the status says how many problems hold it up. Filter by status, or type a number or a site name. Print, PDF, Excel and Email as on every list.
-This is the pay of workers paid by the day. Monthly salaries of staff come under **Staff Payroll**, which is not built yet (its menu item says P8).
+This is the pay of workers paid by the day. Monthly salaries of staff come under **Staff Payroll** (see below).
 
 **New payroll**: give any day of the pay period (it starts at the last period that has ended, and shows the period it falls in, from the
 *labor.schedule* rule), then whom it is for: **One site**, **A project** (all its sites) or **Whole company**. A payroll for a project or the
@@ -462,9 +462,32 @@ figures can still change. A reversed payroll still prints, marked reversed, for 
 - **Payment register**: every worker with CNIC, how they are paid (method, bank, account), net, the day marked paid and by whom, and a box to sign;
   the foot says how much is paid and how much is not yet. How workers are paid shows only to people with the *See wages* right.
 
+## Staff payroll
+
+**Payroll**, **Staff Payroll** works like Labor Payroll, for staff paid by the month. Everything above (who is in it, holds up, to look at,
+calculate again, the steps from calculated to paid, approval, reversal, corrections paid in the next payroll) is the same. What differs:
+
+- **New payroll**: give a day in the **salary month** (from the *staff.schedule* rule, "When does the salary month start?"), then one site,
+  a project or the whole company. Its number is like SP-S01-25-00001.
+- **The pay starts from the monthly salary** and takes off what is not paid, with the salary of one day:
+  - absent days, unpaid leave, the unpaid half of a half day, unpaid medical leave, and unpaid holidays (when *staff.holidays* says a holiday is not paid);
+  - **paid leave above the allowance** (*leave.monthly*, 4 days to start with) is unpaid, as the leave rules say.
+  Overtime, allowances, deductions, one-off amounts and advances are added and taken as for labor.
+- **Salary of one day** = salary ÷ the divisor of rule *staff.divisor*: **30** (the starting value), the days in the month, the working days in the month,
+  or another number. A salary of 60,000 with 2 absent days and divisor 30: 60,000 − 2 × 2,000 = **56,000**.
+- **Joining or leaving in the month** (rule *staff.partMonth*): salary × days employed ÷ days in the month (the starting value), or days employed × the
+  salary of one day.
+- **Rule** *staff.noSheet*, a working day with nothing entered: **It waits until the day is entered** (the starting value: the day holds the payroll up),
+  or **It counts the day as present** (for Head Office staff whose attendance is not entered every day; only absences and leave are taken off).
+- **Rule** *staff.betweenAbsences*, a holiday between two absent days: **No, the holiday stays paid** (the starting value), or **Yes, it is deducted too**.
+- Click a name to see each line (salary, each day taken off with its rate) and each day.
+
+**Papers**: the **Salary register**, **Payslips** (English and Urdu together, numbered like PS-S01-25-00001 when the payroll is finalized) and the
+**Payment register**, as for labor. **Payroll Approval** lists labor and staff payrolls together; **Payroll History** has a **Labor** and a **Staff** tab.
+
 ## Payroll History
 
-**Payroll**, **Payroll History** lists the payrolls that were finalized, paid or reversed, for the dates picked (three months to start with) and,
+**Payroll**, **Payroll History** lists the labor or staff payrolls (pick the tab) that were finalized, paid or reversed, for the dates picked (three months to start with) and,
 if you work at several sites, one site. A payroll is listed when its period touches those dates. The total at the foot leaves out reversed payrolls.
 
 **By site** sums finalized and paid payrolls whose period **ends** in those dates, one line per site, grouped by project, with a total: people,

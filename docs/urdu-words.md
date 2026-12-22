@@ -4,7 +4,7 @@ For an Urdu reader at the company to check. Each line gives the English, then th
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 495 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 508 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -507,7 +507,7 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 495 
 | day.6 | Friday | <span dir="rtl">جمعہ</span> | |
 | day.7 | Saturday | <span dir="rtl">ہفتہ</span> | |
 
-## Wage slip (printed in English and Urdu together)
+## Wage slip and payslip (printed in English and Urdu together; payslip lines are only where the payslip differs)
 
 *apps/web/src/lib/slip-words.ts*
 
@@ -535,6 +535,12 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 495 
 | paidOn | Paid on | <span dir="rtl">ادائیگی کی تاریخ</span> | |
 | notPaid | Not paid yet | <span dir="rtl">ابھی ادا نہیں ہوئی</span> | |
 | sign | Signature or thumb | <span dir="rtl">دستخط یا انگوٹھا</span> | |
+| payslip.title | Payslip | <span dir="rtl">تنخواہ کی پرچی</span> | |
+| payslip.draft | Draft: this payroll is not finalized yet | <span dir="rtl">مسودہ: یہ تنخواہ ابھی حتمی نہیں ہوئی</span> | |
+| payslip.reversed | Reversed: this payroll was taken back | <span dir="rtl">منسوخ: یہ تنخواہ واپس لے لی گئی</span> | |
+| payslip.period | Salary month | <span dir="rtl">تنخواہ کا مہینہ</span> | |
+| payslip.gross | Gross salary | <span dir="rtl">کل تنخواہ</span> | |
+| payslip.sign | Signature | <span dir="rtl">دستخط</span> | |
 | line.days | days | <span dir="rtl">کام کے دن</span> | |
 | line.holidays | holidays | <span dir="rtl">تنخواہ والی چھٹیاں</span> | |
 | line.leave | leave | <span dir="rtl">تنخواہ والی رخصت</span> | |
@@ -546,6 +552,13 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 495 
 | line.adjustment | adjustment | <span dir="rtl">دیگر رقم</span> | |
 | line.advance | advance | <span dir="rtl">ایڈوانس کی واپسی</span> | |
 | line.rounding | rounding | <span dir="rtl">رقم پوری کرنا</span> | |
+| line.salary | salary | <span dir="rtl">تنخواہ</span> | |
+| line.absence | absence | <span dir="rtl">غیر حاضری کے دن</span> | |
+| line.unpaidLeave | unpaidLeave | <span dir="rtl">بلا تنخواہ رخصت</span> | |
+| line.extraLeave | extraLeave | <span dir="rtl">حد سے زیادہ رخصت</span> | |
+| line.half | half | <span dir="rtl">آدھے دن کا بلا تنخواہ حصہ</span> | |
+| line.unpaidMedical | unpaidMedical | <span dir="rtl">بلا تنخواہ طبی رخصت</span> | |
+| line.unpaidHolidays | unpaidHolidays | <span dir="rtl">بلا تنخواہ چھٹیاں</span> | |
 
 ## Attendance statuses (the starting list; each company can change them under Attendance Statuses)
 

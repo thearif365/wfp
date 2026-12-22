@@ -127,8 +127,8 @@ export const openapi = {
     '/api/v1/pay-adjustments/{id}': { delete: { ...secured, summary: 'Remove one no payroll has taken (Change in Payroll)', responses: ok('id') } },
     '/api/v1/payroll/period': { get: { ...secured, summary: 'The pay period that holds a date, from the pay schedule rule (?category=labor|staff&date=)', responses: ok('from, to, previous, today') } },
     '/api/v1/payroll/runs': {
-      get: { ...secured, summary: 'Payrolls the reader may see: every site of the run in Payroll (?category=&status=open|done|all|calculated|…&from=&to=&siteId=&q=&page=&pageSize=; done = finalized, paid or reversed)', responses: ok('page, pageSize, total, rows') },
-      post: { ...secured, summary: 'Make and calculate a payroll ({ category, date, scope: site | project | company, siteId?, projectId? }; Add in Payroll at every site of it). Numbered from the series LP', responses: { 201: { description: 'run with items and problems' } } },
+      get: { ...secured, summary: 'Payrolls the reader may see: every site of the run in Payroll (?category= (labor, staff, or leave out for both)&status=open|done|all|calculated|…&from=&to=&siteId=&q=&page=&pageSize=; done = finalized, paid or reversed)', responses: ok('page, pageSize, total, rows') },
+      post: { ...secured, summary: 'Make and calculate a payroll ({ category, date, scope: site | project | company, siteId?, projectId? }; Add in Payroll at every site of it). Numbered from the series LP (labor) or SP (staff)', responses: { 201: { description: 'run with items and problems' } } },
     },
     '/api/v1/payroll/runs/{id}': {
       get: { ...secured, summary: 'A payroll: totals, problems (missing, draft and noWage hold it up), one row per person', responses: ok('run') },
