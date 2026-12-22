@@ -8,9 +8,10 @@ import type { AuthCtx } from '../../middleware/auth';
 import { assertCan } from '../../services/access';
 import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
-import { AppError, badRequest, forbidden, notFound } from '../../utils/errors';
+import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
+import { usedDay } from '../payroll/locks';
 import { heldBy, leaveShortened, NOT_HELD, ON_LEAVE, type Held } from './leave-lines';
 import { sheetAccepted, sheetReopened, sheetSubmitted } from './notices';
 
@@ -22,7 +23,7 @@ import { sheetAccepted, sheetReopened, sheetSubmitted } from './notices';
  *  - A submitted sheet is frozen from `lockedAt` on. Only people with "Approve attendance" can approve a sheet or open it again.
  *  - The log keeps every mark of a sheet each time it is submitted or opened again.
  *  - After that one person's line is changed by a correction (corrections.service.ts), which leaves the sheet locked.
- * PHASE 7: refuse to open a sheet again when a finalized payroll has used it.
+ * A sheet an approved payroll has used is not opened again (payroll/locks.ts): a correction changes one line, and the difference goes into the next payroll.
  */
 export interface SheetKey { siteId: string; date: string; category: EmployeeCategory }
 export interface EntryInput { employeeId: string; /** null = not marked. */ statusId: string | null; hours?: number; overtime?: number; remarks?: string | null }
@@ -278,6 +279,8 @@ export async function approveSheet(tx: Tx, ctx: AuthCtx, id: string, version: nu
 export async function reopenSheet(tx: Tx, ctx: AuthCtx, id: string, reason: string): Promise<Sheet> {
   const { k, o, day } = await sheetFor(tx, ctx, id);
   if (day.status !== 'submitted') throw badRequest('This sheet is open already. Reload the page.');
+  const used = await usedDay(tx, { from: k.date, to: k.date, siteId: k.siteId, category: k.category });
+  if (used) throw inUse(`Payroll ${used.number} has paid this day. It cannot be opened again: ask for a correction of the person instead; the difference goes into the next payroll.`);
   await tx.attendanceDay.update({ where: { id }, data: {
     status: 'draft', submittedBy: null, submittedById: null, submittedAt: null, approval: 'none', approvedBy: null, approvedById: null, approvedAt: null, lockedAt: null, reopenedAt: o.now, version: { increment: 1 },
   } });

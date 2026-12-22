@@ -1,6 +1,6 @@
 import { Prisma, type Assignment, type Employee, type EmployeeFile, type EmployeePay, type ListItem, type Site, type Transfer } from '@prisma/client';
 import {
-  addDays, can, CATEGORY_LABELS, cnicDigits, employeeNumber, employeeStatus, hasRight, isIsoDate, PAY_LABELS, todayIn,
+  addDays, can, CATEGORY_LABELS, formatDate, cnicDigits, employeeNumber, employeeStatus, hasRight, isIsoDate, PAY_LABELS, todayIn,
   type AccessInfo, type EmployeeCategory, type ExtraPermission, type ModuleKey, type PermissionAction,
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
@@ -11,6 +11,7 @@ import { getSettings } from '../../services/settings';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { keepAttendance } from '../attendance/register.service';
 import { dropPending } from './transfers.service';
+import { paidThrough, refusePaidPeriod } from '../payroll/locks';
 
 /**
  * Employees (labor and staff), their dated pay and the sites they work at.
@@ -377,6 +378,7 @@ export async function addPay(tx: Tx, ctx: AuthCtx, id: string, i: { fromDate: st
   // The first wage may start on the joining date, whenever that was.
   if (e.pay.length) needBackdate(c, i.fromDate, siteId);
   if (e.pay.some((p) => iso(p.fromDate) === i.fromDate)) throw badRequest(`There is already a ${label.toLowerCase()} from this date. Remove it first, or pick another date.`);
+  await refusePaidPeriod(tx, id, i.fromDate, (d) => formatDate(d, String(c.settings.dateFormat)), `A new ${label.toLowerCase()}`);
   const amount = checkAmount(i.amount, e.category as EmployeeCategory);
   if (e.pay.length && !i.reason) throw badRequest('Enter the reason for the change.');
   const before = payOn(e.pay, i.fromDate);
@@ -389,12 +391,14 @@ export async function addPay(tx: Tx, ctx: AuthCtx, id: string, i: { fromDate: st
   return again(tx, c, id);
 }
 
-/** Takes out a wage entered by mistake. PHASE 7: refuse when a payroll has used it. */
+/** Takes out a wage entered by mistake; refused when an approved payroll has used it. */
 export async function removePay(tx: Tx, ctx: AuthCtx, id: string, payId: string) {
   const { e, c, siteId } = await payFor(tx, ctx, id);
   const p = e.pay.find((x) => x.id === payId);
   if (!p) throw notFound('Wage');
   needBackdate(c, iso(p.fromDate), siteId);
+  const paid = await paidThrough(tx, id);
+  if (paid && iso(p.fromDate) <= paid.to) throw inUse(`Payroll ${paid.number} has paid with this ${PAY_LABELS[e.category as EmployeeCategory].toLowerCase()}. It cannot be removed; give a new one from a later day instead.`);
   await tx.employeePay.delete({ where: { id: payId } });
   await audit(tx, ctx, { action: 'delete', entity: 'employee_pay', recordId: id, siteId, before: { employee: e.number, ...payRow(p) } });
   return again(tx, c, id);

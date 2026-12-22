@@ -7,11 +7,12 @@ import { AppError, badRequest, forbidden, notFound } from '../../utils/errors';
 import { checkDate, iso, toDate, type Context } from '../employees/employees.service';
 import { lockSheets, lookAtAttendance, named, ownAllowed, shown, sitesOf, type AttendanceQuery } from './corrections.service';
 import { approves, sees } from './register.service';
+import { followUpCorrections } from '../payroll/follow-up';
 
 /**
  * Overtime waits on each submitted line until somebody with "Approve attendance" at the site says yes or no. Only approved hours are paid.
  * A decision can be turned round later. The rule own.overtime says whether whoever entered the hours may approve them.
- * PHASE 7: not for a day inside a finalized payroll.
+ * Decided after a payroll paid that day: the difference goes into the next payroll as a one-off amount (payroll/follow-up.ts).
  */
 const PAGE_SIZE = 50;
 const WITH = { employee: true, status: true, day: { include: { site: true } } } as const;
@@ -63,6 +64,7 @@ export async function decideOvertime(tx: Tx, ctx: AuthCtx, i: { items: { id: str
     if (i.approve && needsOther(e, c, ctx)) throw forbidden(`${who}: you entered this overtime yourself. Someone else must approve it.`);
   }
   await tx.attendanceEntry.updateMany({ where, data: { overtimeStatus: status, overtimeBy: ctx.name, overtimeAt: now, overtimeNote: i.note ?? null } });
+  await followUpCorrections(tx, ctx, [...new Set(rows.map((e) => e.employeeId))]);
   // One line in the log for each sheet.
   for (const dayId of new Set(rows.map((e) => e.dayId))) {
     const mine = rows.filter((e) => e.dayId === dayId), { day } = mine[0]!;

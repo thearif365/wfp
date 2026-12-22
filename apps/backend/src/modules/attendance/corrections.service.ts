@@ -10,6 +10,7 @@ import { context, iso, toDate, type Context } from '../employees/employees.servi
 import { heldBy, leaveShortened, NOT_HELD, ON_LEAVE } from './leave-lines';
 import { correctionAsked, correctionDecided } from './notices';
 import { approves, checkMark, enters, lockSheet, open, sees, UNDECIDED, type EntryInput, type SheetKey } from './register.service';
+import { followUpCorrections } from '../payroll/follow-up';
 
 /**
  * Corrections: a change of ONE person's line on a locked sheet. The sheet stays locked, and the old and new values are both kept.
@@ -19,7 +20,7 @@ import { approves, checkMark, enters, lockSheet, open, sees, UNDECIDED, type Ent
  *  - The rule attendance.correctionApproval (as on the day itself) says whether somebody must approve it. Whoever may approve it has done
  *    so by asking, unless own.corrections says no.
  *  - Approving a correction that changes the overtime also approves that overtime: the hours were in front of whoever approved.
- * PHASE 7: for a day inside a finalized payroll, the difference becomes an adjustment in the next one.
+ * For a day a finalized payroll paid, the difference becomes a one-off amount in the next one (payroll/follow-up.ts).
  */
 const PAGE_SIZE = 50;
 const WITH = { employee: true, site: true, oldStatus: true, newStatus: true } as const;
@@ -96,6 +97,8 @@ async function write(tx: Tx, ctx: AuthCtx, l: Locked, t: Full, approved: boolean
   const held = heldBy(entry, o.k.date);
   if (held) await leaveShortened(tx, ctx, [held], 'corrected');
   await tx.attendanceDay.update({ where: { id: day.id }, data: { version: { increment: 1 } } });
+  // A day a finalized payroll paid: the difference goes into the next payroll.
+  await followUpCorrections(tx, ctx, [t.employeeId]);
 }
 
 export interface NewCorrection extends SheetKey, EntryInput { statusId: string; reason: string; /** Made from marks a phone sent (offline.service.ts). */ fromPhone?: boolean }

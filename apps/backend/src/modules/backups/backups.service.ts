@@ -3,7 +3,7 @@ import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { toScreenSize } from '@wfp/shared';
 import { env, repoRoot } from '../../config/env';
-import { withContext, type DbCtx, type Tx } from '../../db/prisma';
+import { unlockPayroll, withContext, type DbCtx, type Tx } from '../../db/prisma';
 import { audit } from '../../services/audit';
 import { provisionCompany } from '../../services/company-setup';
 import { companyFiles, copyMissing, sweepFiles } from '../../services/files';
@@ -228,6 +228,7 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
   if (!before) throw notFound('Company');
 
   // 1. Empty the company's tables, children first.
+  await unlockPayroll(tx);
   await tx.notification.deleteMany({ where: { tenantId: companyId } });
   for (const t of [...tables].reverse()) await tx.$executeRawUnsafe(`DELETE FROM ${q(t.name)} WHERE tenant_id = $1::uuid`, companyId);
 

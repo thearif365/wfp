@@ -410,10 +410,43 @@ Each day uses the wage and the rules of that day: a wage or an overtime multipli
 the new one. The payroll keeps its own copy of the days, the wages, the rules and the holidays it used.
 **Calculate again** works everything out anew from today's attendance, wages, allowances and rules, as long as the payroll is not approved.
 **Delete** removes a payroll that is not approved yet; you can make it again. A second payroll for the same site and period is refused: open the first one.
-Approval, payment, wage slips and the registers come in the next parts of Phase 7.
+Wage slips and the registers come in the next part of Phase 7.
 
 **Rule** *payroll.drafts*, "A day is still a draft (not submitted)": **It waits until the day is submitted** (the starting value: the draft holds the payroll up),
 **It counts the day as entered**, or **It leaves the day out**; a day left out is shown so, unpaid, and paid later as an adjustment.
+
+### From calculated to paid
+
+| Status | What it means | Who moves it on |
+|---|---|---|
+| Calculated | Made, or calculated again | HR: **Send for approval** |
+| Waiting for approval | Sent. Calculating it again puts it back to Calculated, to be sent again | An approver: **Approve** or **Send back** (with a note) |
+| Under review | Sent back with a note; calculate again, then send it again | HR |
+| Approved | Frozen: nobody can change its figures, not even directly in the database | **Finalize**, or **Take approval back** (with a note) |
+| Finalized | Advances are recovered and one-off amounts used by it; this never changes again | Whoever pays: **Mark paid** |
+| Paid | Every worker is marked paid | (**Take paid mark off** puts it back to Finalized) |
+| Reversed | Taken back with a reason; it stays as it was, for the record | |
+
+- **Approve** needs the *Approve payroll* right. The rule *own.payroll* says whether whoever prepared a payroll may approve it; when not, the page says
+  "Someone else must approve it". The rule *payroll.steps* can skip sending: **It is approved at once** lets an approver approve a calculated payroll.
+- A payroll that **holds up** (see above) or is **out of date** cannot be sent, approved or finalized. Out of date means attendance, wages, allowances or
+  rules changed after it was calculated; a yellow line says so. Press **Calculate again** (an approved payroll: take the approval back first).
+- **Mark paid** needs the *Mark payroll paid* right. Give the day paid (not in the future, not before the period), tick the workers, press **Mark paid**;
+  or **All paid** for everybody not marked yet. Tick a paid worker and press **Take paid mark off** to undo it.
+- **Steps** at the foot of the page lists who did what and when, with the notes.
+- **Payroll**, **Payroll Approval** lists the payrolls waiting for a step: waiting for approval, not sent yet, approved (to finalize), finalized (to pay).
+
+**Notifications.** Approvers hear when a payroll is sent; whoever prepared it hears when it is approved or sent back; whoever pays hears when it is finalized.
+
+**After a payroll has paid a day** (approved, finalized or paid), these are refused for that day, with a message naming the payroll: a wage from a day it paid,
+an allowance starting or ending inside it, a rule change from a day it paid, a public holiday on it, and opening that day's register again.
+Start the change on the day after the period instead. An attendance correction, leave, medical leave or overtime approved afterwards *is* allowed:
+the difference is worked out with that day's wage and rules, and paid or taken in the **next** payroll as a one-off amount
+"Correction of payroll LP-…: dates" (it waits until that payroll is made). It cannot be deleted by hand; correcting the day again changes it.
+
+**Reverse** (finalized or paid only; a paid one also needs the *Mark payroll paid* right) asks for a reason. The advances it recovered and the one-off
+amounts it used are given back; what was already paid to each worker is taken in their next payroll for the period ("Already paid by payroll …, which
+was reversed"). Then make a new payroll for the same period: it pays the right amount less what was paid.
 
 ## Attendance history
 
@@ -457,6 +490,9 @@ then marked read. **See all notifications** opens the whole list, where you can 
 | Medical leave reported | The people who approve medical leave at that site, also when it needed no approval |
 | Medical leave decided | Whoever reported it: approved, refused, or a comment from HR |
 | Leave shortened on the register | The people who approve leave (or medical leave) at that site, when a day of approved leave was changed on the register |
+| Payroll waiting for approval | The people who may approve payroll at its sites |
+| Payroll approved or sent back | Whoever may make payroll at its sites |
+| Payroll finalized | The people who may mark payroll paid at its sites |
 
 - Nobody is told about what they did themselves, and nobody sees another person's notifications.
 - **Timekeepers** are the people named as timekeeper on the site. If nobody is named, everybody who may enter its attendance and does not approve it.

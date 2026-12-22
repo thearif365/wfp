@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BLOCKING, can, RUN_WORDS, type PayrollItemDetail, type PayrollRunDetail, type RunProblem } from '@wfp/shared';
+import { BLOCKING, can, RUN_STEP_WORDS, RUN_WORDS, type PayrollItemDetail, type PayrollRunDetail, type RunProblem } from '@wfp/shared';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, ErrorText, FormDialog, PageHeader, TableState } from '@/components/ui';
+import { Badge, ErrorText, Field, FormDialog, PageHeader, TableState } from '@/components/ui';
 import { api, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { confirmDelete } from '@/lib/confirm';
+import { askConfirm, confirmDelete } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
 import { PAYROLL_RUNS } from '@/lib/payroll';
 import { toast } from '@/lib/toast';
@@ -15,8 +15,17 @@ import { placeOf } from './LaborPayrollPage';
 
 const STATE_WORDS: Record<string, string> = { submitted: '', draft: 'Draft, not submitted', left: 'Draft, left out', missing: 'Nothing entered', none: '' };
 const KIND_WORDS: Record<string, string> = { weekly: 'Weekly holiday', public: 'Public holiday', work: '' };
+const PAID_SHOWN = ['finalized', 'paid', 'reversed'];
 
-/** One payroll: totals, what holds it up, and every worker's pay. */
+/** The steps that need a note: what the box asks, the button, and what is said when done. */
+const NOTED = {
+  'send-back': { title: 'Send the payroll back', label: 'What should be looked at again?', ok: 'Send back', done: 'Sent back to HR.' },
+  unapprove: { title: 'Take the approval back', label: 'Why is the approval taken back?', ok: 'Take approval back', done: 'Approval taken back.' },
+  reverse: { title: 'Reverse the payroll', label: 'Why is it reversed?', ok: 'Reverse', done: 'Payroll reversed.' },
+} as const;
+type Noted = keyof typeof NOTED;
+
+/** One payroll: totals, what holds it up, its steps, and every worker's pay. */
 export function PayrollRunPage() {
   const { id = '' } = useParams();
   const fmt = useFormat();
@@ -24,10 +33,18 @@ export function PayrollRunPage() {
   const navigate = useNavigate();
   const { me } = useAuth();
   const [itemId, setItemId] = useState<string | null>(null);
+  const [noting, setNoting] = useState<Noted | null>(null), [noteKey, setNoteKey] = useState(0);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [paidOn, setPaidOn] = useState(() => fmt.today());
   const run = useQuery({ queryKey: ['payroll', 'run', id], queryFn: () => get<PayrollRunDetail>(`${PAYROLL_RUNS}/${id}`) });
+  const done = (r: PayrollRunDetail) => { qc.setQueryData(['payroll', 'run', id], r); void qc.invalidateQueries({ queryKey: ['payroll'] }); void qc.invalidateQueries({ queryKey: ['notifications'] }); };
   const again = useMutation({
     mutationFn: () => post<PayrollRunDetail>(`${PAYROLL_RUNS}/${id}/calculate`, {}),
-    onSuccess: (r) => { qc.setQueryData(['payroll', 'run', id], r); void qc.invalidateQueries({ queryKey: ['payroll'] }); toast('Calculated again.'); },
+    onSuccess: (r) => { done(r); toast('Calculated again.'); },
+  });
+  const step = useMutation({
+    mutationFn: ({ path, body = {} }: { path: string; body?: object; said?: string }) => post<PayrollRunDetail>(`${PAYROLL_RUNS}/${id}/${path}`, body),
+    onSuccess: (r, v) => { done(r); setPicked(new Set()); if (v.said) toast(v.said); },
   });
   const remove = useMutation({
     mutationFn: () => api(`${PAYROLL_RUNS}/${id}`, { method: 'DELETE' }),
@@ -40,9 +57,23 @@ export function PayrollRunPage() {
   const holding = r.problems.filter((p) => (BLOCKING as string[]).includes(p.kind));
   const notes = r.problems.filter((p) => !(BLOCKING as string[]).includes(p.kind));
   const many = new Set(r.items.map((i) => i.site)).size > 1;
+  const showPaid = PAID_SHOWN.includes(r.status);
+  const notReady = holding.length ? 'Put right what holds the payroll up first.' : r.outOfDate ? 'Calculate the payroll again first.' : '';
+  const ask = (k: Noted) => { setNoteKey((n) => n + 1); setNoting(k); };
+  const finalize = async () => {
+    if (await askConfirm({ title: 'Finalize the payroll', text: `Finalize payroll ${r.number}? Its figures can then no longer change: a later correction is paid or taken in the next payroll, or the whole payroll is reversed.`, ok: 'Finalize' }))
+      step.mutate({ path: 'finalize', said: 'Payroll finalized.' });
+  };
+  const allPaid = async () => {
+    if (await askConfirm({ title: 'Mark all paid', text: `Mark every worker of payroll ${r.number} paid on ${fmt.date(paidOn)}?`, ok: 'All paid' }))
+      step.mutate({ path: 'paid', body: { all: true, date: paidOn }, said: 'All marked paid.' });
+  };
+  const pickedPaid = r.items.filter((i) => picked.has(i.id) && i.paidOn).map((i) => i.id), pickedOpen = r.items.filter((i) => picked.has(i.id) && !i.paidOn).map((i) => i.id);
+  const toggle = (itemId: string) => setPicked((s) => { const n = new Set(s); if (n.has(itemId)) n.delete(itemId); else n.add(itemId); return n; });
   const excel = () => [
-    ['Employee number', 'Name', 'Designation', 'Site', 'Days paid', 'Overtime hours', 'Basic', 'Overtime', 'Allowances', 'Gross', 'Deductions', 'Advances', 'Rounding', 'Net', 'Not covered'],
-    ...r.items.map((i) => [i.employee.number, i.employee.name, i.designation, i.site, i.daysPaid, i.overtimeHours, i.basic, i.overtime, i.allowances, i.gross, i.deductions, i.advances, i.rounding, i.net, i.short]),
+    ['Employee number', 'Name', 'Designation', 'Site', 'Days paid', 'Overtime hours', 'Basic', 'Overtime', 'Allowances', 'Gross', 'Deductions', 'Advances', 'Rounding', 'Net', 'Not covered', ...(showPaid ? ['Paid on', 'Paid by'] : [])],
+    ...r.items.map((i) => [i.employee.number, i.employee.name, i.designation, i.site, i.daysPaid, i.overtimeHours, i.basic, i.overtime, i.allowances, i.gross, i.deductions, i.advances, i.rounding, i.net, i.short,
+      ...(showPaid ? [i.paidOn ? fmt.date(i.paidOn) : '', i.paidBy ?? ''] : [])]),
   ];
 
   return (
@@ -54,9 +85,22 @@ export function PayrollRunPage() {
           <ExportButtons name={`Payroll ${r.number}`} disabled={!r.items.length} rows={excel} />
           {r.mayCalculate && <button type="button" className="btn no-print" disabled={again.isPending} onClick={() => again.mutate()}><Icon name="RefreshCw" size={16} />Calculate again</button>}
           {r.mayDelete && <button type="button" className="btn no-print" onClick={() => void confirmDelete(`Delete payroll ${r.number}? Nothing is paid by it; you can make it again.`, () => remove.mutateAsync(), 'Payroll deleted.')}><Icon name="Trash2" size={16} />Delete</button>}
+          {r.may.sendBack && <button type="button" className="btn no-print" onClick={() => ask('send-back')}><Icon name="Undo2" size={16} />Send back</button>}
+          {r.may.unapprove && <button type="button" className="btn no-print" onClick={() => ask('unapprove')}><Icon name="Undo2" size={16} />Take approval back</button>}
+          {r.may.reverse && <button type="button" className="btn danger no-print" onClick={() => ask('reverse')}><Icon name="RotateCcw" size={16} />Reverse</button>}
+          {r.may.submit && <button type="button" className="btn primary no-print" disabled={!!notReady || step.isPending} title={notReady || undefined}
+            onClick={() => step.mutate({ path: 'submit', said: 'Sent for approval.' })}><Icon name="Send" size={16} />Send for approval</button>}
+          {r.may.approve && <button type="button" className="btn primary no-print" disabled={!!notReady || step.isPending} title={notReady || undefined}
+            onClick={() => step.mutate({ path: 'approve', said: 'Payroll approved.' })}><Icon name="Check" size={16} />Approve</button>}
+          {r.may.finalize && <button type="button" className="btn primary no-print" disabled={r.outOfDate || step.isPending} title={r.outOfDate ? 'Take the approval back and calculate again first.' : undefined}
+            onClick={() => void finalize()}><Icon name="Lock" size={16} />Finalize</button>}
         </>} />
       <PrintHead title={`Labor payroll ${r.number}`} details={[placeOf(r), period, RUN_WORDS[r.status].text]} />
-      <ErrorText error={again.error ?? remove.error} />
+      <ErrorText error={again.error ?? remove.error ?? (noting ? null : step.error)} />
+      {r.outOfDate && <div className="alert warn no-print" role="status">
+        Attendance, wages or payroll rules have changed since this payroll was calculated. {r.status === 'approved' ? 'Take the approval back, then press Calculate again.' : 'Press Calculate again before it goes further.'}</div>}
+      {r.needsOther && <div className="alert ok no-print" role="status">You prepared this payroll. Someone else must approve it.</div>}
+      {r.status === 'reversed' && <div className="alert danger" role="status">Reversed{r.reverseReason ? `: ${r.reverseReason}` : ''}. What was paid by it is taken in the next payroll of these workers for this period.</div>}
 
       <dl className="month-sums">
         <div><dt>People</dt><dd>{r.people}</dd></div>
@@ -76,13 +120,26 @@ export function PayrollRunPage() {
         <Problems list={notes} fmt={fmt} people={false} />
       </section>}
 
+      {r.may.pay && <div className="paid-bar no-print">
+        <label className="paid-date">Paid on <input type="date" value={paidOn} max={fmt.today()} min={r.from} onChange={(e) => setPaidOn(e.target.value)} /></label>
+        <button type="button" className="btn" disabled={!pickedOpen.length || !paidOn || step.isPending}
+          onClick={() => step.mutate({ path: 'paid', body: { itemIds: pickedOpen, date: paidOn }, said: pickedOpen.length === 1 ? 'Marked paid.' : `${pickedOpen.length} marked paid.` })}>
+          <Icon name="Check" size={16} />Mark paid{pickedOpen.length ? ` (${pickedOpen.length})` : ''}</button>
+        <button type="button" className="btn" disabled={r.items.every((i) => i.paidOn) || !paidOn || step.isPending} onClick={() => void allPaid()}><Icon name="CheckCheck" size={16} />All paid</button>
+        {pickedPaid.length > 0 && <button type="button" className="btn" disabled={step.isPending}
+          onClick={() => step.mutate({ path: 'unpaid', body: { itemIds: pickedPaid }, said: 'Paid mark taken off.' })}><Icon name="X" size={16} />Take paid mark off ({pickedPaid.length})</button>}
+        <span className="muted">{r.items.filter((i) => i.paidOn).length} of {r.items.length} paid</span>
+      </div>}
+
       <div className="table-wrap table-scroll">
-        <table className="grid phone-cards phone-list">
-          <thead><tr><th>Name</th>{many && <th>Site</th>}<th className="num">Days</th><th className="num">OT hours</th><th className="num">Basic</th><th className="num">Overtime</th><th className="num">Allowances</th>
-            <th className="num">Gross</th><th className="num">Deductions</th><th className="num">Advances</th><th className="num">Net</th></tr></thead>
+        <table className="grid phone-cards phone-list pay-table">
+          <thead><tr>
+            <th>{r.may.pay && <input type="checkbox" className="pick no-print" aria-label="Pick every worker" checked={!!r.items.length && picked.size === r.items.length}
+              onChange={(e) => setPicked(e.target.checked ? new Set(r.items.map((i) => i.id)) : new Set())} />}Name</th>{many && <th>Site</th>}<th className="num">Days</th><th className="num">OT hours</th><th className="num">Basic</th><th className="num">Overtime</th><th className="num">Allowances</th>
+            <th className="num">Gross</th><th className="num">Deductions</th><th className="num">Advances</th><th className="num">Net</th>{showPaid && <th>Paid</th>}</tr></thead>
           <tbody>{r.items.map((i) => (
             <tr key={i.id}>
-              <td className="card-title"><button type="button" className="link cell-main" onClick={() => setItemId(i.id)}>{i.employee.name}</button>
+              <td className="card-title">{r.may.pay && <input type="checkbox" className="pick no-print" aria-label={`Pick ${i.employee.name}`} checked={picked.has(i.id)} onChange={() => toggle(i.id)} />}<button type="button" className="link cell-main" onClick={() => setItemId(i.id)}>{i.employee.name}</button>
                 <div className="cell-sub"><span className="code">{i.employee.number}</span> · {i.designation}{i.problems > 0 && <span className="text-danger no-print"> · {i.problems === 1 ? '1 problem' : `${i.problems} problems`}</span>}</div></td>
               {many && <td data-label="Site">{i.site}</td>}
               <td data-label="Days" className="num">{num(i.daysPaid)}</td>
@@ -94,13 +151,44 @@ export function PayrollRunPage() {
               <td data-label="Deductions" className="num nowrap">{fmt.money(i.deductions)}</td>
               <td data-label="Advances" className="num nowrap">{fmt.money(i.advances)}</td>
               <td data-label="Net" className="num nowrap"><strong>{fmt.money(i.net)}</strong>{i.short > 0 && <div className="cell-sub text-danger">{fmt.money(i.short)} not covered</div>}</td>
+              {showPaid && <td data-label="Paid" className="nowrap">{i.paidOn ? <>{fmt.date(i.paidOn)}<div className="cell-sub">{i.paidBy}</div></> : <span className="muted">Not yet</span>}</td>}
             </tr>
           ))}</tbody>
         </table>
         <TableState empty={!r.items.length} emptyText="Nobody is paid in this payroll. Check that the workers have a wage and attendance for the period." />
       </div>
+
+      {r.steps.length > 0 && <section className="panel no-print">
+        <div className="section-row"><h2>Steps</h2></div>
+        <ul className="plain-list">{r.steps.map((s, k) => (
+          <li key={k}><span className="nowrap">{fmt.dateTime(s.at)}</span>: <strong>{RUN_STEP_WORDS[s.step]}</strong> by {s.by}{s.note && <> · <span dir="auto">{s.note}</span></>}</li>
+        ))}</ul>
+      </section>}
       <ItemDialog runId={r.id} itemId={itemId} onClose={() => setItemId(null)} />
+      <NoteDialog key={noteKey} kind={noting} number={r.number} onClose={() => setNoting(null)}
+        onSend={(note) => step.mutateAsync({ path: noting!, body: noting === 'reverse' ? { reason: note } : { note } })} />
     </div>
+  );
+}
+
+/** Send back, take the approval back, or reverse: each needs a few words of why. */
+function NoteDialog({ kind, number, onClose, onSend }: { kind: Noted | null; number: string; onClose: () => void; onSend: (note: string) => Promise<unknown> }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState<unknown>(null);
+  const [shown, setShown] = useState<Noted | null>(kind);
+  if (kind && kind !== shown) setShown(kind);
+  const w = NOTED[shown ?? 'send-back'];
+  const send = async () => {
+    setBusy(true); setError(null);
+    try { await onSend(note.trim()); onClose(); } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  return (
+    <FormDialog open={!!kind} onClose={onClose} onSubmit={() => void send()} busy={busy} error={error} title={w.title} subtitle={`Payroll ${number}`} submitLabel={w.ok} doneText={w.done}>
+      <Field label={w.label} span="full" needed>
+        <textarea rows={3} value={note} maxLength={500} dir="auto" required onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      {shown === 'reverse' && <p className="muted" style={{ gridColumn: '1 / -1' }}>Advances and one-off amounts it used are given back. What was already paid is taken in the next payroll of these workers.</p>}
+    </FormDialog>
   );
 }
 

@@ -37,3 +37,6 @@ export async function setContext(tx: Tx, ctx: DbCtx) {
                             set_config('app.tenant_id', ${ctx.tenantId ?? ''}, true),
                             set_config('app.platform', ${ctx.platform ? 'on' : ''}, true)`;
 }
+
+/** For this transaction only, lets whole-company work (deleting a company, restoring a backup) remove approved payrolls (004_payroll_guard.sql). */
+export const unlockPayroll = (tx: Tx) => tx.$queryRaw`SELECT set_config('app.payroll_unlock', 'on', true)`;

@@ -7,8 +7,9 @@ import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { loadRules, toDated } from '../../services/rules';
-import { badRequest, forbidden, notFound } from '../../utils/errors';
+import { badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { checkDate, context, homeOf, iso, toDate, type Context } from '../employees/employees.service';
+import { usedDay } from '../payroll/locks';
 
 /**
  * HR and payroll rules: dated values for the whole company, or for one project, site or person.
@@ -16,7 +17,7 @@ import { checkDate, context, homeOf, iso, toDate, type Context } from '../employ
  *  - A row in force is never rewritten. A new value ends the old one the day before; with a last day, the old value comes back after it.
  *  - Rules that contradict each other are refused, for every place and kind of worker the change touches.
  *  - Where the company asks for approval, requests.service.ts keeps the change until somebody says yes, then calls the same functions.
- * PHASE 7: refuse a first day inside a finalized pay period of anyone the rule counts for (checkStart).
+ * A change cannot start on a day an approved payroll paid for anyone the rule counts for (checkStart, payroll/locks.ts).
  */
 export interface Place { scope: RuleScope; id: string | null; name: string; mayChange: boolean; mayApprove: boolean; maySee: boolean; backdate: boolean; covered: string[] }
 /** Who asked for a change and who approved it. `approving`: the rights of the person approving count, not those of the one who asked. */
@@ -104,10 +105,14 @@ function needRight(p: Place, deed: Deed) {
   }
   if (!p.mayChange) throw forbidden(p.scope === 'company' ? 'A rule for the whole company needs the right Change HR rules at every site.' : `You cannot change HR rules for ${p.name}.`);
 }
-function checkStart(v: View, p: Place, date: string, deed: Deed) {
+async function checkStart(tx: Tx, v: View, p: Place, date: string, deed: Deed, d: RuleDef, category: string | null) {
   if (date < v.c.today && !p.backdate) {
     throw forbidden(deed.approving ? 'The first day has passed, so only people with Back-dating can approve this.' : 'You cannot change a rule for days before today. Ask your administrator to give you Back-dating.');
   }
+  if (d.timing === 'now') return; // read on the day somebody decides: no payroll was worked out with it
+  const place = p.scope === 'site' ? { siteId: p.id } : p.scope === 'project' ? { projectId: p.id } : p.scope === 'employee' ? { employeeIds: [p.id!] } : {};
+  const used = await usedDay(tx, { from: date, ...place, ...(category ?? d.category ? { category: (category ?? d.category)! } : {}) });
+  if (used) throw inUse(`Payroll ${used.number} has paid ${day(v.c, used.date)} with the rule as it was. Pick a first day after the days approved payrolls have paid.`);
 }
 const where = (key: string, p: Place, category: string | null): Prisma.RuleWhereInput => ({
   key, category, projectId: p.scope === 'project' ? p.id : null, siteId: p.scope === 'site' ? p.id : null, employeeId: p.scope === 'employee' ? p.id : null,
@@ -185,7 +190,7 @@ export async function setRule(tx: Tx, ctx: AuthCtx, v: View, i: NewRule, deed: D
     checkDate(i.to, 'the last day');
     if (i.to < i.from) throw badRequest('The last day is before the first day.');
   }
-  checkStart(v, place, i.from, deed);
+  await checkStart(tx, v, place, i.from, deed, d, category);
 
   const before = await loadRules(tx);
   const rows = (await tx.rule.findMany({ where: { ...where(i.key, place, category), status: 'active' }, orderBy: { fromDate: 'asc' } }));
@@ -244,7 +249,7 @@ export async function endRule(tx: Tx, ctx: AuthCtx, v: View, id: string, i: { la
   checkDate(i.lastDay, 'the last day');
   if (i.lastDay < iso(r.fromDate)) throw badRequest(`This rule starts on ${day(v.c, iso(r.fromDate))}. Remove it, or pick a later last day.`);
   if (r.toDate && i.lastDay >= iso(r.toDate)) throw badRequest(`This rule already ends on ${day(v.c, iso(r.toDate))}.`);
-  checkStart(v, place, addDays(i.lastDay, 1), deed);
+  await checkStart(tx, v, place, addDays(i.lastDay, 1), deed, d, r.category);
   const saved = await tx.rule.update({ where: { id }, data: { toDate: toDate(i.lastDay), note: i.reason } });
   const back = r.toDate && await tx.rule.findFirst({ where: { status: 'active', cutId: id, resumesId: { not: null }, fromDate: toDate(addDays(iso(r.toDate), 1)) } });
   if (back) await tx.rule.update({ where: { id: back.id }, data: { fromDate: toDate(addDays(i.lastDay, 1)) } });

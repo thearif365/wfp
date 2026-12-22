@@ -1064,6 +1064,8 @@ model PayrollAdjustment {
   source        String   @default("hr")
   /// The payroll that used it.
   payrollItemId String?  @map("payroll_item_id") @db.Uuid
+  /// source correction: the finalized payroll item it corrects.
+  correctsItemId String? @map("corrects_item_id") @db.Uuid
   madeBy        String   @map("made_by")
   madeById      String   @map("made_by_id") @db.Uuid
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1105,6 +1107,16 @@ model PayrollRun {
   createdBy      String   @map("created_by")
   createdById    String   @map("created_by_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// A fingerprint of everything it was worked out from: when today's facts give another, it is out of date.
+  inputHash      String   @default("") @map("input_hash")
+  /// Each step taken: [{ step, by, byId, at, note? }] (submit, return, approve, unapprove, finalize, paid, unpaid, reverse).
+  steps          Json     @default("[]")
+  submittedById  String?  @map("submitted_by_id") @db.Uuid
+  approvedBy     String?  @map("approved_by")
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(3)
+  finalizedAt    DateTime? @map("finalized_at") @db.Timestamptz(3)
+  reversedAt     DateTime? @map("reversed_at") @db.Timestamptz(3)
+  reverseReason  String?  @map("reverse_reason")
 
   company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   site     Site?            @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1144,6 +1156,11 @@ model PayrollItem {
   /// Deductions the pay could not cover (the net stops at zero).
   short          Decimal  @default(0) @db.Decimal(19, 4)
   problems       Json     @default("[]")
+  /// What laborPay was given (days with their rules, wage and entry; allowances; advances): a later correction is worked out from it.
+  input          Json     @default("{}")
+  paidOn         DateTime? @map("paid_on") @db.Date
+  paidBy         String?  @map("paid_by")
+  paidById       String?  @map("paid_by_id") @db.Uuid
 
   company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run      PayrollRun       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)

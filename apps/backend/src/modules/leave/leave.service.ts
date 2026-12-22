@@ -14,6 +14,7 @@ import { named, lockSheets } from '../attendance/corrections.service';
 import { UNDECIDED, type SheetKey } from '../attendance/register.service';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, homeOf, iso, toDate, type Context } from '../employees/employees.service';
+import { followUpCorrections } from '../payroll/follow-up';
 
 /**
  * Leave: paid and unpaid leave for whole days, asked for by HR for one person (people on the sites do not sign in).
@@ -25,7 +26,7 @@ import { checkDate, context, homeOf, iso, toDate, type Context } from '../employ
  *  - Approved, it writes its mark on the register for every day that counts, on the sheet of the site of that day (a sheet is started where
  *    there is none), locked sheets too. Marks already there are replaced or refused as leave.overMarks says; the old ones are kept.
  *  - Cancelling approved leave takes its marks off the register again and puts back what they replaced.
- * PHASE 7: payroll reads the marks; a day of leave inside a finalized payroll becomes an adjustment in the next one.
+ * Payroll reads the marks; a day of leave changed after a finalized payroll paid it becomes a one-off amount in the next one.
  */
 const PAGE_SIZE = 50;
 const MAX_DAYS = 366;
@@ -276,6 +277,7 @@ async function write(tx: Tx, ctx: AuthCtx, c: View, t: Full, e: Person): Promise
     out.push({ date: d, code: s.code, paid: s.meaning === 'paid_leave', was: m && m.statusId !== s.id ? { statusId: m.statusId, code: m.code, hours: m.hours, overtime: m.overtime, remarks: m.remarks } : null });
   }
   await tx.leaveRequest.update({ where: { id: t.id }, data: { dates: out as never, days: out.length, unpaidDays: t.kind.meaning === 'paid_leave' ? p.unpaid.length : 0 } });
+  await followUpCorrections(tx, ctx, [t.employeeId]);
   return out;
 }
 const replaced = (dates: LeaveDate[]) => dates.filter((d) => d.was).map((d) => `${d.date}: ${[d.was!.code, d.was!.hours ? `${d.was!.hours} h` : '', d.was!.overtime ? `overtime ${d.was!.overtime} h` : ''].filter(Boolean).join(', ')}`);
@@ -369,6 +371,7 @@ export async function cancelLeave(tx: Tx, ctx: AuthCtx, id: string, reason?: str
       else await tx.attendanceDay.update({ where: { id: x.dayId }, data: { version: { increment: 1 } } });
     }
   }
+  await followUpCorrections(tx, ctx, [t.employeeId]);
   const saved = await tx.leaveRequest.update({ where: { id }, data: { status: 'cancelled', decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: new Date(), ...(reason ? { note: reason } : {}) }, include: WITH });
   await audit(tx, ctx, {
     action: 'cancel', entity: 'leave', recordId: id, siteId: t.siteId, before: { status: t.status },

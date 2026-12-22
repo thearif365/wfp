@@ -1,6 +1,6 @@
 import argon2 from 'argon2';
 import { withCoreModules, MODULE_KEYS, THEME_TOKEN_KEYS, THEME_OPTIONAL_TOKEN_KEYS, normalizeLoginId, passwordProblem, LOGIN_ID_PATTERN } from '@wfp/shared';
-import { setContext, type Tx } from '../../db/prisma';
+import { setContext, unlockPayroll, type Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit, OWN_ACCOUNT_ACTIONS } from '../../services/audit';
 import { PHONE_CODE_OFF } from '../auth/phone-code.service';
@@ -125,6 +125,7 @@ export async function deleteCompany(tx: Tx, ctx: AuthCtx, id: string) {
   await tx.employee.deleteMany({ where: { tenantId: id } }); // before the sites they point to
   await tx.numberSequence.deleteMany({ where: { tenantId: id } });
   await asPlatform(tx, ctx);
+  await unlockPayroll(tx);
   await tx.company.delete({ where: { id } }); // sites, users, lists and settings go with it
   await audit(tx, ctx, { action: 'delete', entity: 'company', recordId: id, before: company });
 }

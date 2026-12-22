@@ -194,7 +194,10 @@ describe('one-off amounts', () => {
     const mess = (await add({ kind: 'deduction', itemId: L.MESS, amount: 300 })).body.data as PayAdjustmentRow;
     expect(mess.item?.name).toBe('Mess charges');
     expect(((await hr.get(`/pay-adjustments?employeeId=${p}`)).body.data as PayAdjustmentRow[])).toHaveLength(2);
-    await admin.payrollAdjustment.update({ where: { id: mess.id }, data: { payrollItemId: a.id } }); // as if a payroll had taken it
+    // As if a payroll had taken it.
+    const run = await admin.payrollRun.create({ data: { tenantId, number: 'LP-TEST-1', category: 'labor', periodFrom: new Date('2026-03-01'), periodTo: new Date('2026-03-15'), scope: 'site', siteId: A, calculatedAt: new Date(), calculatedBy: 'Test', calculatedById: tenantId, createdBy: 'Test', createdById: tenantId } });
+    const taker = await admin.payrollItem.create({ data: { tenantId, runId: run.id, employeeId: p, siteId: A, periodFrom: run.periodFrom, periodTo: run.periodTo, employeeNumber: 'x', employeeName: 'x', designation: 'x', siteName: 'x' } });
+    await admin.payrollAdjustment.update({ where: { id: mess.id }, data: { payrollItemId: taker.id } });
     expect(((await hr.get('/pay-adjustments?open=true')).body.data as PayAdjustmentRow[]).map((x) => x.id)).toEqual([a.id]);
     const taken = await hr.del(`/pay-adjustments/${mess.id}`);
     expect([taken.status, message(taken)]).toEqual([409, 'A payroll has taken this amount already. Add an opposite one instead.']);

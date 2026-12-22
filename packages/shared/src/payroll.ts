@@ -48,7 +48,7 @@ export interface PayAdjustmentRow {
   employee: { id: string; number: string; name: string; category: EmployeeCategory };
   item: { id: string; name: string } | null;
   kind: 'earning' | 'deduction'; amount: number; forDate: string; reason: string;
-  source: 'hr' | 'correction';
+  source: 'hr' | 'correction' | 'reversal';
   /** A payroll has taken it. */ used: boolean;
   madeBy: string; createdAt: string;
   mayRemove: boolean;
@@ -102,9 +102,16 @@ export interface PayrollItemRow {
   id: string; employee: { id: string; number: string; name: string }; designation: string; site: string;
   daysPaid: number; overtimeHours: number; basic: number; overtime: number; allowances: number;
   gross: number; deductions: number; advances: number; rounding: number; net: number; short: number; problems: number;
+  /** Marked paid (a day), and by whom. */ paidOn: string | null; paidBy: string | null;
 }
 export interface PayrollRunDetail extends PayrollRunRow {
   problems: RunProblem[]; items: PayrollItemRow[];
+  steps: RunStep[];
+  /** payroll.steps for this period: review = submit, then approve; approve = approved at once. */ stepRule: 'review' | 'approve';
+  /** Today's attendance, wages or rules give other figures: calculate it again (only looked at before finalize). */ outOfDate: boolean;
+  /** What the reader may do now. */ may: { submit: boolean; sendBack: boolean; approve: boolean; unapprove: boolean; finalize: boolean; pay: boolean; reverse: boolean };
+  /** The reader prepared it and own.payroll says someone else must approve it. */ needsOther: boolean;
+  reverseReason: string | null;
   mayCalculate: boolean; mayDelete: boolean;
 }
 
@@ -114,3 +121,10 @@ export interface PayrollDayRow {
   code: string | null; hours: number; overtime: number; wage: number | null; part: number; pay: number; overtimePay: number; note: string | null;
 }
 export interface PayrollItemDetail extends PayrollItemRow { run: { id: string; number: string; from: string; to: string }; lines: PayrollLineRow[]; days: PayrollDayRow[]; itemProblems: RunProblem[] }
+
+export type RunStepKind = 'submit' | 'return' | 'approve' | 'unapprove' | 'finalize' | 'paid' | 'unpaid' | 'reverse';
+export interface RunStep { step: RunStepKind; by: string; at: string; note?: string | null }
+export const RUN_STEP_WORDS: Record<RunStepKind, string> = {
+  submit: 'Sent for approval', return: 'Sent back', approve: 'Approved', unapprove: 'Approval taken back', finalize: 'Finalized',
+  paid: 'Marked paid', unpaid: 'Paid mark taken off', reverse: 'Reversed',
+};

@@ -16,6 +16,9 @@ export const NOTIFICATION_KINDS = [
   { key: 'medical.reported', name: 'Medical leave reported', about: 'Somebody reported medical leave at your site. It may wait for your decision.' },
   { key: 'medical.decided', name: 'Medical leave decided', about: 'HR approved, refused or commented on medical leave you reported.' },
   { key: 'leave.shortened', name: 'Leave shortened on the register', about: 'Somebody changed a day of approved leave or medical leave on the register, so it became shorter.' },
+  { key: 'payroll.pending', name: 'Payroll waits for approval', about: 'A payroll was sent for approval, or is ready to be approved, and you may approve it.' },
+  { key: 'payroll.decided', name: 'Payroll approved or sent back', about: 'A payroll you prepared was approved, or sent back with a note.' },
+  { key: 'payroll.finalized', name: 'Payroll ready to pay', about: 'A payroll was finalized: its wages can be paid.' },
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]['key'];
 export const NOTIFICATION_KEYS = NOTIFICATION_KINDS.map((k) => k.key) as NotificationKind[];
@@ -27,6 +30,9 @@ export function mayReceive(a: AccessInfo, kind: NotificationKind): boolean {
   if (kind === 'medical.reported') return can(a, 'medical', 'view') && hasRight(a, 'medical.approve');
   if (kind === 'medical.decided') return can(a, 'medical', 'edit');
   if (kind === 'leave.shortened') return (can(a, 'leave', 'view') && hasRight(a, 'leave.approve')) || (can(a, 'medical', 'view') && hasRight(a, 'medical.approve'));
+  if (kind === 'payroll.pending') return can(a, 'payroll', 'view') && hasRight(a, 'payroll.approve');
+  if (kind === 'payroll.decided') return can(a, 'payroll', 'edit');
+  if (kind === 'payroll.finalized') return can(a, 'payroll', 'view') && hasRight(a, 'payroll.pay');
   if (kind === 'attendance.overdue') return approves || enters;
   if (kind === 'attendance.submitted' || kind === 'correction.asked') return approves;
   return enters;
@@ -55,6 +61,9 @@ export interface NotificationData {
   approved?: boolean;
   reason?: string | null;
   note?: string | null;
+  /** payroll.*: its number, and what it is for (a site, a project or the whole company). */
+  number?: string;
+  place?: string;
 }
 
 export interface NotificationRow {
@@ -114,6 +123,23 @@ export function notificationText(kind: NotificationKind, d: NotificationData, la
       const days = (d.dates ?? []).map(date).join(sep);
       if (ur) return { title: d.medical ? 'بیماری کی چھٹی کم ہو گئی' : 'چھٹی کم ہو گئی', body: `${d.employee}${sep}${d.site}: ${days} رجسٹر پر ${by} نے بدلا۔ دیکھ لیں کہ یہ درست ہے۔` };
       return { title: d.medical ? 'Medical leave shortened' : 'Leave shortened', body: `${d.employee}, ${d.site}: ${days} changed on the register by ${by}. Check that this is right.` };
+    }
+    case 'payroll.pending': {
+      const what = `${d.number}${sep}${d.place}${sep}${day}${ur ? ' سے ' : ' to '}${d.to ? date(d.to) : ''}`;
+      return ur
+        ? { title: 'تنخواہ منظوری کی منتظر', body: `${what}: ${by} نے منظوری کے لیے بھیجی۔ دیکھ کر منظور کریں یا واپس بھیجیں۔` }
+        : { title: 'Payroll waits for approval', body: `${what}: sent by ${by}. Check it, then approve it or send it back.` };
+    }
+    case 'payroll.decided': {
+      const what = `${d.number}${sep}${d.place}`;
+      if (ur) return { title: d.approved ? 'تنخواہ منظور' : 'تنخواہ واپس بھیجی گئی', body: `${what}: ${by} نے ${d.approved ? 'منظور کی' : 'واپس بھیجی'}۔${extra('نوٹ', d.note)}` };
+      return { title: d.approved ? 'Payroll approved' : 'Payroll sent back', body: `${what}: ${d.approved ? 'approved' : 'sent back'} by ${by}.${extra('Note', d.note)}${d.approved ? '' : ' Put it right and send it again.'}` };
+    }
+    case 'payroll.finalized': {
+      const what = `${d.number}${sep}${d.place}`;
+      return ur
+        ? { title: 'تنخواہ ادائیگی کے لیے تیار', body: `${what}: ${by} نے حتمی کر دی۔ اجرت ادا کر کے ادا شدہ لگائیں۔` }
+        : { title: 'Payroll ready to pay', body: `${what}: finalized by ${by}. Pay the wages, then mark them paid.` };
     }
   }
 }

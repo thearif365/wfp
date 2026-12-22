@@ -6,6 +6,7 @@ import { h, inCtx } from '../../utils/http';
 import * as adv from './advances.service';
 import * as items from './pay-items.service';
 import * as runs from './runs.service';
+import * as steps from './steps.service';
 
 /**
  * Payroll. A person's allowances and deductions follow the wage: "See wages" and "Change wages". Advances and one-off amounts:
@@ -101,4 +102,36 @@ payrollRouter.get('/payroll/runs/:id/items/:itemId', h(async (req, res) => {
 }));
 payrollRouter.delete('/payroll/runs/:id', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => runs.deleteRun(tx, req.ctx!, uuid.parse(req.params.id))) });
+}));
+
+// ---- The steps after calculation ----
+const runId = (req: { params: { id?: string } }) => uuid.parse(req.params.id);
+payrollRouter.post('/payroll/runs/:id/submit', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => steps.submitRun(tx, req.ctx!, runId(req))) });
+}));
+payrollRouter.post('/payroll/runs/:id/send-back', h(async (req, res) => {
+  const body = z.object({ note: text('what must be put right') }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => steps.sendBackRun(tx, req.ctx!, runId(req), body.note)) });
+}));
+payrollRouter.post('/payroll/runs/:id/approve', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => steps.approveRun(tx, req.ctx!, runId(req))) });
+}));
+payrollRouter.post('/payroll/runs/:id/unapprove', h(async (req, res) => {
+  const body = z.object({ note: text('the reason') }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => steps.unapproveRun(tx, req.ctx!, runId(req), body.note)) });
+}));
+payrollRouter.post('/payroll/runs/:id/finalize', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => steps.finalizeRun(tx, req.ctx!, runId(req))) });
+}));
+payrollRouter.post('/payroll/runs/:id/paid', h(async (req, res) => {
+  const body = z.object({ itemIds: z.array(uuid).max(5000).optional(), all: z.boolean().optional(), date: day }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => steps.markPaid(tx, req.ctx!, runId(req), body)) });
+}));
+payrollRouter.post('/payroll/runs/:id/unpaid', h(async (req, res) => {
+  const body = z.object({ itemIds: z.array(uuid).min(1).max(5000) }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => steps.markUnpaid(tx, req.ctx!, runId(req), body.itemIds)) });
+}));
+payrollRouter.post('/payroll/runs/:id/reverse', h(async (req, res) => {
+  const body = z.object({ reason: text('the reason') }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => steps.reverseRun(tx, req.ctx!, runId(req), body.reason)) });
 }));

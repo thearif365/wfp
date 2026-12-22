@@ -17,6 +17,8 @@ export async function makeCompany(code: string, enabledModules: string[] = []) {
 export async function dropCompany(code: string) {
   const c = await admin.company.findUnique({ where: { code } });
   if (!c) return;
+  await admin.advanceRecovery.deleteMany({ where: { tenantId: c.id } });
+  await admin.payrollAdjustment.deleteMany({ where: { tenantId: c.id } });
   await admin.payrollRun.deleteMany({ where: { tenantId: c.id } });
   await admin.attendanceDay.deleteMany({ where: { tenantId: c.id } });
   await admin.employee.deleteMany({ where: { tenantId: c.id } });

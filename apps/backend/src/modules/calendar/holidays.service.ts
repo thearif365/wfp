@@ -3,7 +3,8 @@ import { formatDate, type Holiday, type HolidayPay } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { badRequest, forbidden, notFound } from '../../utils/errors';
+import { badRequest, forbidden, inUse, notFound } from '../../utils/errors';
+import { usedDay } from '../payroll/locks';
 import { checkDate, iso, toDate } from '../employees/employees.service';
 import { lockRules, placesOf, type Place } from '../rules/rules.service';
 
@@ -11,7 +12,7 @@ import { lockRules, placesOf, type Place } from '../rules/rules.service';
  * Public holidays, for the whole company, a project or a site. The closest one counts (shared/holidays.ts).
  * See: whoever sees attendance, payroll or the rules, for the places of their own sites. Change: "Change HR rules" at every site it counts for;
  * a day before today also needs "Back-dating".
- * PHASE 7: refuse a change to a day inside a finalized pay period.
+ * A holiday on a day an approved payroll paid at that place cannot be added, changed or removed (payroll/locks.ts).
  */
 export interface HolidayInput { name: string; nameUr?: string | null; from: string; to: string; scope: 'company' | 'project' | 'site'; scopeId?: string | null; labor: HolidayPay; staff: HolidayPay; expected: boolean }
 
@@ -62,6 +63,11 @@ async function free(tx: Tx, v: View, i: HolidayInput, p: Place, id?: string) {
   const other = await tx.publicHoliday.findFirst({ where: { ...ids(p), ...(id ? { id: { not: id } } : {}), fromDate: { lte: toDate(i.to) }, toDate: { gte: toDate(i.from) } } });
   if (other) throw badRequest(`${i.name}: ${other.name} is already on ${formatDate(iso(other.fromDate), String(v.c.settings.dateFormat))} for the same place. Change that one instead.`);
 }
+/** Refused when an approved payroll paid any day of it at the place. */
+async function notPaid(tx: Tx, v: View, from: string, to: string, p: Place) {
+  const used = await usedDay(tx, { from, to, ...(p.scope === 'site' ? { siteId: p.id } : p.scope === 'project' ? { projectId: p.id } : {}) });
+  if (used) throw inUse(`Payroll ${used.number} has paid ${formatDate(used.date, String(v.c.settings.dateFormat))} already. A holiday cannot change a day that is paid.`);
+}
 const data = (i: HolidayInput, p: Place) => ({ name: i.name, nameUr: i.nameUr || null, fromDate: toDate(i.from), toDate: toDate(i.to), ...ids(p), labor: i.labor, staff: i.staff, expected: i.expected });
 const forLog = (h: Holiday, p: Place) => ({ name: h.name, nameUr: h.nameUr, for: p.name, from: h.from, to: h.to, labor: h.labor, staff: h.staff, expected: h.expected });
 const logSite = (p: Place) => (p.scope === 'site' ? p.id! : undefined);
@@ -74,6 +80,7 @@ export async function addHolidays(tx: Tx, ctx: AuthCtx, list: HolidayInput[]) {
   for (const i of list) {
     const p = check(v, i);
     await free(tx, v, i, p);
+    await notPaid(tx, v, i.from, i.to, p);
     const row = toHoliday(await tx.publicHoliday.create({ data: { tenantId: ctx.tenantId!, ...data(i, p) } }));
     await audit(tx, ctx, { action: 'create', entity: 'public_holiday', recordId: row.id, siteId: logSite(p), after: forLog(row, p) });
     made.push(row.id);
@@ -96,13 +103,17 @@ export async function changeHoliday(tx: Tx, ctx: AuthCtx, id: string, i: Holiday
   const { v, before, place } = await open(tx, ctx, id);
   const p = check(v, i);
   await free(tx, v, i, p, id);
+  // Only its name changes: the payrolls are not touched.
+  const sameDays = before.from === i.from && before.to === i.to && place.id === p.id && before.labor === i.labor && before.staff === i.staff && before.expected === i.expected;
+  if (!sameDays) { await notPaid(tx, v, before.from, before.to, place); await notPaid(tx, v, i.from, i.to, p); }
   const row = toHoliday(await tx.publicHoliday.update({ where: { id }, data: data(i, p) }));
   await audit(tx, ctx, { action: 'update', entity: 'public_holiday', recordId: id, siteId: logSite(place), before: forLog(before, place), after: forLog(row, p) });
   return { id };
 }
 
 export async function removeHoliday(tx: Tx, ctx: AuthCtx, id: string) {
-  const { before, place } = await open(tx, ctx, id);
+  const { v, before, place } = await open(tx, ctx, id);
+  await notPaid(tx, v, before.from, before.to, place);
   await tx.publicHoliday.delete({ where: { id } });
   await audit(tx, ctx, { action: 'delete', entity: 'public_holiday', recordId: id, siteId: logSite(place), before: forLog(before, place) });
 }

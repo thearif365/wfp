@@ -510,17 +510,20 @@ Example: 60,000 ÷ 30 = 2,000; 6 leave days, 4 paid, 2 × 2,000 = 4,000; net **5
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Draft
-  Draft --> Calculated
-  Calculated --> UnderReview
-  UnderReview --> Calculated: recalculate
-  UnderReview --> PendingApproval: HR submits
-  PendingApproval --> UnderReview: sent back
-  PendingApproval --> Approved
+  [*] --> Calculated
+  Calculated --> Calculated: calculate again
+  Calculated --> Pending: submit (payroll.steps = review)
+  Pending --> Review: sent back, with a note
+  Review --> Pending: submit again
+  Pending --> Calculated: calculate again
+  Pending --> Approved: approve
+  Calculated --> Approved: approve (payroll.steps = approve)
+  Approved --> Pending: approval taken back
   Approved --> Finalized
-  Finalized --> Paid
-  Finalized --> Reversed
-  Paid --> Reversed: reason and right needed
+  Finalized --> Paid: every worker marked paid
+  Paid --> Finalized: a paid mark taken off
+  Finalized --> Reversed: reason
+  Paid --> Reversed: reason, and the right to pay
 ```
 
 - A run is for one category and period, and for a site, a project or the whole company.
@@ -541,13 +544,29 @@ stateDiagram-v2
 - Calculation writes nothing outside the run: advance recoveries and the link from a one-off amount to the item that took it are written at
   finalize. Until then a run can be calculated again or deleted freely.
 - Visibility: a run is seen by whoever may view payroll at every site of its scope, and changed by whoever may change payroll at all of them.
-- From *Approved*, nothing recalculates. A database trigger refuses changes to items, lines and days of an approved run;
-  only the status may move on.
-- Before approval, a change to attendance, pay or rules marks the run "out of date", and it must be calculated again.
-- A correction to a day already in a finalized run creates an adjustment for the next one: new amount minus paid amount,
-  worked out with the rules in the original snapshot.
-- Reversal keeps the old run, gives back its advance recoveries, and frees the period for a new run. If the run was paid, the
-  amount already paid is carried into the new run as a deduction.
+- **Steps** (`modules/payroll/steps.service.ts`), each appended to `payroll_runs.steps` (step, by, at, note) and audited:
+  submit (calculated or review → pending, only under *payroll.steps = review*), send back with a note (pending → review), approve (pending, or any
+  open status under *payroll.steps = approve*; *own.payroll* may forbid whoever prepared it), undo approval with a note (approved → pending or
+  calculated), finalize, mark paid per item or all (finalized → paid once all are), take a paid mark off, reverse with a reason.
+  Calculating again (any open status) puts the run back to *calculated*.
+- **The lock is in the database** (`database/policies/004_payroll_guard.sql`). Once a run is approved, finalized, paid or reversed, triggers refuse
+  any change to its lines, days and snapshot, new or deleted items, and any item column except the paid marks and `active`; on the run only the
+  step columns may move, and a reversed run never changes. Messages start with `payroll_frozen:`. Restoring a backup and deleting a whole company
+  set `app.payroll_unlock` for their transaction (`unlockPayroll`), and the migrator role is always allowed.
+- **Out of date**: calculation keeps each item's input to `laborPay` (`payroll_items.input`) and a sha256 of all inputs (`payroll_runs.input_hash`).
+  Reading the run gathers the inputs again without writing and compares the hash. Submit, approve and finalize refuse an out-of-date run.
+- **Finalize** writes the advance recoveries (dated the period's last day, linked to the item) and links the one-off amounts the items used; a
+  mismatch in their count refuses it (something changed since calculation).
+- **Corrections after finalize** (`follow-up.ts`): whenever an entry of a person in a finalized run may have changed (correction, overtime decision,
+  leave, medical leave) and before every calculation, each such item's stored input is run again with today's entries. The difference less
+  corrections already used becomes one waiting one-off amount, source `correction`, `corrects_item_id` set, dated the day after the period, so the
+  next run takes it. It is recalculated, never added twice, and cannot be removed by hand.
+- **Refused once a day is paid** (`locks.ts`, a day of an approved, finalized or paid run): a wage from that day, an allowance starting or ending
+  inside it, a rule (except timing *now*) starting on it in the same scope and category, a public holiday on it, reopening its register sheet.
+- **Reversal** keeps the run as it was, deletes its recoveries, unlinks its one-off amounts, removes its waiting corrections, marks its items
+  inactive (so the period is free), and adds `reversal` deductions: each worker's net if paid, and the reverse of corrections it had settled.
+- Foreign keys from recoveries and adjustments to items are plain NO ACTION (checked at the end of the statement), so deleting a whole
+  company cascades without a RESTRICT error.
 - **Daily cost is an estimate** worked out from attendance when asked for, never stored, and never added to payroll. Staff daily
   cost = salary ÷ days in the month. Totals for payable and paid come only from finalized runs.
 

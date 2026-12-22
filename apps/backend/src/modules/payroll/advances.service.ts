@@ -168,8 +168,8 @@ type AdjFull = Prisma.PayrollAdjustmentGetPayload<{ include: { employee: { inclu
 const adjRow = (c: Context, a: AdjFull): PayAdjustmentRow => ({
   id: a.id, employee: { id: a.employee.id, number: a.employee.number, name: a.employee.name, category: a.employee.category as EmployeeCategory },
   item: a.item && { id: a.item.id, name: a.item.name }, kind: a.kind as 'earning' | 'deduction', amount: Number(a.amount), forDate: iso(a.forDate), reason: a.reason,
-  source: a.source as 'hr' | 'correction', used: !!a.payrollItemId, madeBy: a.madeBy, createdAt: a.createdAt.toISOString(),
-  mayRemove: !a.payrollItemId && can(c.access, 'payroll', 'change', hereNow(c, a.employee as Full['employee'])),
+  source: a.source as 'hr' | 'correction' | 'reversal', used: !!a.payrollItemId, madeBy: a.madeBy, createdAt: a.createdAt.toISOString(),
+  mayRemove: !a.payrollItemId && a.source === 'hr' && can(c.access, 'payroll', 'change', hereNow(c, a.employee as Full['employee'])),
 });
 
 export async function listPayAdjustments(tx: Tx, ctx: AuthCtx, q: { employeeId?: string; siteId?: string; open?: boolean }): Promise<PayAdjustmentRow[]> {
@@ -212,6 +212,7 @@ export async function removePayAdjustment(tx: Tx, ctx: AuthCtx, id: string): Pro
   if (!a || !siteId || !sees(c, siteId)) throw notFound('One-off amount');
   assertCan(c.access, 'payroll', 'change', siteId);
   if (a.payrollItemId) throw inUse('A payroll has taken this amount already. Add an opposite one instead.');
+  if (a.source !== 'hr') throw badRequest('This amount was made by the program (a correction or a reversal). It goes away by itself when no longer needed.');
   await tx.payrollAdjustment.delete({ where: { id } });
   await audit(tx, ctx, { action: 'delete', entity: 'pay_adjustment', recordId: id, siteId, before: { employee: a.employee.number, kind: a.kind, amount: Number(a.amount), for: iso(a.forDate), reason: a.reason } });
   return { id };

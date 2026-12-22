@@ -3,13 +3,14 @@ import { addDays, formatDate, hasRight, type PayBasis, type PayItemKind, type Pa
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { badRequest, notFound } from '../../utils/errors';
+import { badRequest, inUse, notFound } from '../../utils/errors';
+import { paidThrough, refusePaidPeriod } from './locks';
 import { checkDate, employeeFor, iso, needBackdate, needRight, toDate } from '../employees/employees.service';
 
 /**
  * A person's allowances and deductions: each an entry of the list "pay_item", an amount for every day paid or once a pay period,
  * from a date (to a date). Like the wage itself: seeing them needs "See wages", changing them "Change wages", at the person's site.
- * A new amount for the same item ends the open one the day before. PHASE 7 (calculation): refuse changes inside a finalized payroll.
+ * A new amount for the same item ends the open one the day before. No change counts on a day an approved payroll paid (payroll/locks.ts).
  */
 type Row = PayComponent & { item: ListItem };
 
@@ -51,6 +52,7 @@ export async function addPayItem(tx: Tx, ctx: AuthCtx, id: string, i: NewPayItem
   if (e.leavingDate && i.from > iso(e.leavingDate)) throw badRequest('The start date is after their last day.');
   if (i.to && i.to < i.from) throw badRequest('The last day is before the start.');
   needBackdate(c, i.from, siteId);
+  await refusePaidPeriod(tx, id, i.from, say, 'It');
 
   const same = (await rowsOf(tx, id)).filter((p) => p.itemId === item.id);
   // An open one that started earlier ends the day before; any other overlap is refused.
@@ -79,6 +81,8 @@ export async function endPayItem(tx: Tx, ctx: AuthCtx, id: string, rowId: string
   if (lastDay < iso(p.fromDate)) throw badRequest('The last day is before it started. Remove it instead.');
   if (p.toDate && lastDay > iso(p.toDate)) throw badRequest('It already ends before that day.');
   needBackdate(c, lastDay, siteId);
+  const paid = await paidThrough(tx, id);
+  if (paid && lastDay < paid.to) throw inUse(`Payroll ${paid.number} has paid it up to ${formatDate(paid.to, String(c.settings.dateFormat ?? 'DD/MM/YYYY'))}. The last day can be that day or later.`);
   await tx.payComponent.update({ where: { id: p.id }, data: { toDate: toDate(lastDay) } });
   await audit(tx, ctx, { action: 'change', entity: 'pay_item', recordId: p.id, siteId, before: { employee: e.number, item: p.item.name, to: p.toDate ? iso(p.toDate) : null }, after: { employee: e.number, item: p.item.name, to: lastDay } });
   return listPayItems(tx, ctx, id);
@@ -90,6 +94,8 @@ export async function removePayItem(tx: Tx, ctx: AuthCtx, id: string, rowId: str
   const p = await tx.payComponent.findFirst({ where: { id: rowId, employeeId: id }, include: { item: true } });
   if (!p) throw notFound('Allowance or deduction');
   needBackdate(c, iso(p.fromDate), siteId);
+  const paid = await paidThrough(tx, id);
+  if (paid && iso(p.fromDate) <= paid.to) throw inUse(`Payroll ${paid.number} has paid it. It cannot be removed; give it a last day instead.`);
   await tx.payComponent.delete({ where: { id: p.id } });
   await audit(tx, ctx, { action: 'delete', entity: 'pay_item', recordId: p.id, siteId, before: { employee: e.number, item: p.item.name, amount: Number(p.amount), basis: p.basis, from: iso(p.fromDate), to: p.toDate ? iso(p.toDate) : null } });
   return listPayItems(tx, ctx, id);

@@ -14,6 +14,7 @@ import { lockSheets, named } from '../attendance/corrections.service';
 import { UNDECIDED, type SheetKey } from '../attendance/register.service';
 import { checkDate, homeOf, iso, toDate } from '../employees/employees.service';
 import { checkPeriod, fits, lockPerson, look, person, placeOn, whoOn, type Person, type View } from '../leave/leave.service';
+import { followUpCorrections } from '../payroll/follow-up';
 
 /**
  * Medical leave (REQUIREMENTS 9): its own workflow, apart from ordinary leave.
@@ -26,7 +27,8 @@ import { checkPeriod, fits, lockPerson, look, person, placeOn, whoOn, type Perso
  *    sheets too, replacing what was there (the old marks are kept, and come back when it is cancelled).
  *  - medical.pay (with medical.year) says which days are paid; medical.usesLeave whether a day also takes a day of ordinary paid
  *    leave, which the leave balance then counts.
- * PHASE 7: payroll reads the marks and dates[].paid; the part paid of a day (medical.pay "in part") is read from the rule.
+ * Payroll reads the marks and dates[].paid (the part paid of a day, medical.pay "in part", comes from the rule); a day changed after a
+ * finalized payroll paid it becomes a one-off amount in the next one.
  */
 const PAGE_SIZE = 50;
 const MAX_DAYS = 366;
@@ -202,6 +204,7 @@ async function write(tx: Tx, ctx: AuthCtx, c: View, t: Full): Promise<MedicalDat
     out.push({ date: d, code: s.code, paid: x.paid, usesLeave: x.usesLeave, was: m && m.statusId !== s.id ? { statusId: m.statusId, code: m.code, hours: m.hours, overtime: m.overtime, remarks: m.remarks } : null });
   }
   await tx.medicalLeave.update({ where: { id: t.id }, data: { dates: out as never, days: out.length, paidDays: out.filter((d) => d.paid).length } });
+  await followUpCorrections(tx, ctx, [t.employeeId]);
   return out;
 }
 const replaced = (dates: MedicalDate[]) => dates.filter((d) => d.was).map((d) => `${d.date}: ${[d.was!.code, d.was!.hours ? `${d.was!.hours} h` : '', d.was!.overtime ? `overtime ${d.was!.overtime} h` : ''].filter(Boolean).join(', ')}`);
@@ -327,6 +330,7 @@ export async function cancelMedical(tx: Tx, ctx: AuthCtx, id: string, reason?: s
       else await tx.attendanceDay.update({ where: { id: x.dayId }, data: { version: { increment: 1 } } });
     }
   }
+  await followUpCorrections(tx, ctx, [t.employeeId]);
   await tx.medicalLeave.update({ where: { id }, data: { status: 'cancelled', decidedBy: ctx.name, decidedById: ctx.userId, decidedAt: new Date(), ...(reason ? { comment: reason, commentBy: ctx.name } : {}) } });
   await audit(tx, ctx, {
     action: 'cancel', entity: 'medical', recordId: id, siteId: t.siteId, before: { status: t.status },
