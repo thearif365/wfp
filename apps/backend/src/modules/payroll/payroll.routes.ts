@@ -7,6 +7,7 @@ import * as adv from './advances.service';
 import * as items from './pay-items.service';
 import * as runs from './runs.service';
 import * as steps from './steps.service';
+import * as prints from './prints.service';
 
 /**
  * Payroll. A person's allowances and deductions follow the wage: "See wages" and "Change wages". Advances and one-off amounts:
@@ -82,7 +83,8 @@ payrollRouter.get('/payroll/period', h(async (req, res) => {
 }));
 payrollRouter.get('/payroll/runs', h(async (req, res) => {
   const q = z.object({
-    category, status: z.enum([...RUN_STATUSES, 'open', 'all']).optional(), q: z.string().trim().max(100).optional(),
+    category, status: z.enum([...RUN_STATUSES, 'open', 'done', 'all']).optional(), q: z.string().trim().max(100).optional(),
+    from: day.optional(), to: day.optional(), siteId: uuid.optional(),
     page: z.coerce.number().int().min(1).max(100000).optional(), pageSize: z.coerce.number().int().min(1).max(500).optional(),
   }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => runs.listRuns(tx, req.ctx!, q)) });
@@ -134,4 +136,13 @@ payrollRouter.post('/payroll/runs/:id/unpaid', h(async (req, res) => {
 payrollRouter.post('/payroll/runs/:id/reverse', h(async (req, res) => {
   const body = z.object({ reason: text('the reason') }).parse(req.body);
   res.json({ data: await inCtx(req, (tx) => steps.reverseRun(tx, req.ctx!, runId(req), body.reason)) });
+}));
+
+// ---- Prints and the summary for the accountant ----
+payrollRouter.get('/payroll/runs/:id/print', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => prints.printRun(tx, req.ctx!, uuid.parse(req.params.id))) });
+}));
+payrollRouter.get('/payroll/summary', h(async (req, res) => {
+  const q = z.object({ category, from: day, to: day }).parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => prints.payrollSummary(tx, req.ctx!, q)) });
 }));

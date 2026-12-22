@@ -12,6 +12,7 @@ import { useFormat } from '@/lib/format';
 import { PAYROLL_RUNS } from '@/lib/payroll';
 import { toast } from '@/lib/toast';
 import { placeOf } from './LaborPayrollPage';
+import { PRINTS, type PrintKind } from './PayrollPrintPage';
 
 const STATE_WORDS: Record<string, string> = { submitted: '', draft: 'Draft, not submitted', left: 'Draft, left out', missing: 'Nothing entered', none: '' };
 const KIND_WORDS: Record<string, string> = { weekly: 'Weekly holiday', public: 'Public holiday', work: '' };
@@ -102,6 +103,10 @@ export function PayrollRunPage() {
       {r.needsOther && <div className="alert ok no-print" role="status">You prepared this payroll. Someone else must approve it.</div>}
       {r.status === 'reversed' && <div className="alert danger" role="status">Reversed{r.reverseReason ? `: ${r.reverseReason}` : ''}. What was paid by it is taken in the next payroll of these workers for this period.</div>}
 
+      {r.items.length > 0 && <div className="print-links no-print" role="group" aria-label="Prints">
+        <span className="muted">Print:</span>
+        {(Object.keys(PRINTS) as PrintKind[]).map((k) => <Link key={k} className="btn" to={`/payroll/labor/${r.id}/print/${k}`}><Icon name={PRINTS[k].icon} size={16} />{PRINTS[k].title}</Link>)}
+      </div>}
       <dl className="month-sums">
         <div><dt>People</dt><dd>{r.people}</dd></div>
         <div><dt>Gross</dt><dd>{fmt.money(r.gross)}</dd></div>
@@ -209,6 +214,7 @@ function ItemDialog({ runId, itemId, onClose }: { runId: string; itemId: string 
   const sign = (k: string) => (k === 'deduction' || k === 'advance' ? '−' : '');
   return (
     <FormDialog open={!!itemId} onClose={onClose} size="xl" readOnly onSubmit={onClose} title={i ? i.employee.name : 'Pay'}
+      extraButtons={i && <Link className="btn" to={`/payroll/labor/${runId}/print/slips?item=${i.id}`}><Icon name="Receipt" size={16} />Wage slip</Link>}
       subtitle={i && <><span className="code">{i.employee.number}</span> · {i.designation} · {i.site} · {fmt.date(i.run.from)} to {fmt.date(i.run.to)}</>}>
       <div style={{ gridColumn: '1 / -1' }}>
         <TableState loading={item.isLoading} error={item.error} />

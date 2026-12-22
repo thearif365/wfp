@@ -1376,3 +1376,45 @@ tr.row-opened > td { background: var(--hover); }
 .paid-bar .paid-date input { width: auto; }
 .grid input.pick { width: auto; height: auto; margin: 0 8px 0 0; vertical-align: -2px; }
 .pay-table .card-title { white-space: nowrap; }
+
+/* ---- Payroll prints: wage register, payment register, wage slips ---- */
+.print-tabs { margin: 0 0 12px; }
+.print-tabs a { display: inline-flex; align-items: center; padding: 0 12px; height: 100%; color: inherit; text-decoration: none; }
+.print-tabs a.on { background: var(--surface); font-weight: 600; }
+.register-print .sign-cell { min-width: 120px; }
+.register-print tbody td.sign-cell { border-bottom: 1px solid var(--border); }
+.register-print tfoot th, .register-print tfoot td { font-weight: 600; border-top: 2px solid var(--border-strong, var(--border)); }
+.sign-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 36px 0 8px; }
+.sign-row > div { border-top: 1px solid var(--text); padding-top: 6px; display: flex; flex-direction: column; gap: 2px; font-size: .85rem; }
+.sign-row span { color: var(--muted); }
+
+.slip-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+.slip { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; background: var(--surface); break-inside: avoid; font-size: .85rem; }
+.slip-head { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; border-bottom: 2px solid var(--text); padding-bottom: 8px; margin-bottom: 8px; }
+.slip-head .brand-logo { max-height: 34px; width: auto; }
+.slip-company { font-family: var(--font-sign); font-weight: 700; font-size: 1rem; }
+.slip-title { font-weight: 600; }
+.slip-number { text-align: end; display: flex; flex-direction: column; font-size: .8rem; }
+.slip-note { margin: 0 0 6px; font-weight: 600; }
+.slip-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 0 0 8px; }
+.slip-facts > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--border); padding: 2px 0; }
+.slip-facts dt { color: var(--muted); }
+.slip-facts dd { margin: 0; text-align: end; }
+.slip-lines { font-size: .8rem; }
+.slip-lines th, .slip-lines td { padding: 4px 6px; }
+.slip-net th, .slip-net td { border-top: 2px solid var(--text); font-size: .95rem; }
+.slip-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 10px; }
+.slip-sign { border-top: 1px solid var(--text); padding-top: 4px; min-width: 45%; text-align: center; margin-top: 28px; }
+.slip-watermark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 4.5rem; font-weight: 800; color: var(--danger); opacity: .08; transform: rotate(-20deg); pointer-events: none; }
+@media print {
+  .slip-sheet { display: block; }
+  .slip { border-color: var(--text); margin: 0 0 6mm; height: 136mm; page-break-inside: avoid; }
+  .slip:nth-child(2n) { break-after: page; }
+  .sign-row { break-inside: avoid; }
+  .register-print tbody td.sign-cell { height: 9mm; }
+}
+.print-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.grid tbody tr.subtotal th, .grid tbody tr.subtotal td { font-weight: 600; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.slip-paid { display: flex; flex-direction: column; gap: 2px; }
+.register-print .cell-main, .register-print td:nth-child(3) { white-space: nowrap; }
+@media print { .slip { background: none; } }

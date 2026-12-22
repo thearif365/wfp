@@ -10,6 +10,7 @@ import { WORDS } from '../src/lib/register-words';
 import { CORRECTION_WORDS, OVERTIME_WORDS, SHEET_WORDS, countWords, markWords, monthName, pendingWords, weekdayOf } from '../src/lib/attendance';
 import { HOME_WORDS, LIST_WORDS, LOGIN_WORDS, MENU_UR, NOTE_WORDS, SHELL_WORDS, UI_WORDS } from '../src/lib/words';
 import { MEDICAL_STATE, MEDICAL_WORDS } from '../src/lib/medical';
+import { LINE_UR, SLIP } from '../src/lib/slip-words';
 
 type Row = [key: string, en: string, ur: string];
 const sections: { title: string; file: string; rows: Row[] }[] = [];
@@ -61,6 +62,10 @@ const states: Row[] = [
   ...Array.from({ length: 7 }, (_, i): Row => { const d = `2026-12-${String(20 + i).padStart(2, '0')}`; return [`day.${i + 1}`, weekdayOf(d), weekdayOf(d, 'ur')]; }),
 ];
 sections.push({ title: 'States, counts, months and days', file: 'apps/web/src/lib/attendance.ts', rows: states });
+sections.push({ title: 'Wage slip (printed in English and Urdu together)', file: 'apps/web/src/lib/slip-words.ts', rows: [
+  ...Object.entries(SLIP).map(([k, [e, u]]): Row => [k, e, u]),
+  ...Object.entries(LINE_UR).map(([k, u]): Row => [`line.${k}`, k, u]),
+] });
 sections.push({ title: 'Attendance statuses (the starting list; each company can change them under Attendance Statuses)', file: 'packages/shared/src/attendance.ts (DEFAULT_STATUSES)', rows: DEFAULT_STATUSES.map((s): Row => [s.code, s.name, s.nameUr ?? '']) });
 
 const sample = new Proxy({}, { get: (_t, k) => (k === 'category' ? 'labor' : k === 'date' ? '2026-12-22' : k === 'dates' ? ['2026-12-22'] : typeof k === 'string' ? `{${k}}` : undefined) }) as never;
@@ -75,7 +80,7 @@ sections.push({
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const total = sections.reduce((n, s) => n + s.rows.length, 0);
 const out = [
-  '# Urdu words of the timekeeper screens',
+  '# Urdu words of the timekeeper screens and the wage slip',
   '',
   'For an Urdu reader at the company to check. Each line gives the English, then the Urdu the program shows today.',
   'Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.',

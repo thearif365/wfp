@@ -103,6 +103,7 @@ export interface PayrollItemRow {
   daysPaid: number; overtimeHours: number; basic: number; overtime: number; allowances: number;
   gross: number; deductions: number; advances: number; rounding: number; net: number; short: number; problems: number;
   /** Marked paid (a day), and by whom. */ paidOn: string | null; paidBy: string | null;
+  /** Wage slip number, given at finalize. */ slipNumber: string | null;
 }
 export interface PayrollRunDetail extends PayrollRunRow {
   problems: RunProblem[]; items: PayrollItemRow[];
@@ -128,3 +129,23 @@ export const RUN_STEP_WORDS: Record<RunStepKind, string> = {
   submit: 'Sent for approval', return: 'Sent back', approve: 'Approved', unapprove: 'Approval taken back', finalize: 'Finalized',
   paid: 'Marked paid', unpaid: 'Paid mark taken off', reverse: 'Reversed',
 };
+
+/** Everything the wage register, the wage slips and the payment register print. */
+export interface PayrollPrintItem extends PayrollItemRow {
+  fatherName: string | null; cnic: string | null; active: boolean;
+  lines: PayrollLineRow[];
+  /** How the worker is paid; null when the reader may not see wages at the worker's site. */
+  payment: { method: string | null; bank: string | null; title: string | null; account: string | null } | null;
+}
+export interface PayrollPrint {
+  run: PayrollRunRow & { approvedBy: string | null; approvedAt: string | null; finalizedAt: string | null; reverseReason: string | null };
+  items: PayrollPrintItem[];
+}
+
+/** One site's share of finalized payroll in a time: days at the site worked, the rest at the site that paid the worker. */
+export interface PayrollSiteSum {
+  /** Null for a site without a project (the head office). */ project: { id: string; code: string; name: string } | null; site: { id: string; code: string; name: string };
+  people: number; days: number; overtimeHours: number;
+  basic: number; overtime: number; allowances: number; gross: number; deductions: number; advances: number; rounding: number; net: number;
+}
+export interface PayrollSummary { from: string; to: string; runs: number; rows: PayrollSiteSum[] }

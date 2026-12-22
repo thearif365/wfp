@@ -410,7 +410,6 @@ Each day uses the wage and the rules of that day: a wage or an overtime multipli
 the new one. The payroll keeps its own copy of the days, the wages, the rules and the holidays it used.
 **Calculate again** works everything out anew from today's attendance, wages, allowances and rules, as long as the payroll is not approved.
 **Delete** removes a payroll that is not approved yet; you can make it again. A second payroll for the same site and period is refused: open the first one.
-Wage slips and the registers come in the next part of Phase 7.
 
 **Rule** *payroll.drafts*, "A day is still a draft (not submitted)": **It waits until the day is submitted** (the starting value: the draft holds the payroll up),
 **It counts the day as entered**, or **It leaves the day out**; a day left out is shown so, unpaid, and paid later as an adjustment.
@@ -447,6 +446,31 @@ the difference is worked out with that day's wage and rules, and paid or taken i
 **Reverse** (finalized or paid only; a paid one also needs the *Mark payroll paid* right) asks for a reason. The advances it recovered and the one-off
 amounts it used are given back; what was already paid to each worker is taken in their next payroll for the period ("Already paid by payroll …, which
 was reversed"). Then make a new payroll for the same period: it pays the right amount less what was paid.
+
+### Wage register, wage slips and payment register
+
+On a payroll's page, **Print** offers three papers; each has Print, PDF, Excel and Email. Until the payroll is finalized they say so, because the
+figures can still change. A reversed payroll still prints, marked reversed, for the record.
+- **Wage register**: every worker with father's name, designation, days, overtime hours, basic, overtime, allowances, gross, deductions, advances
+  and net, a total line, a box for each worker's **signature or thumb**, and lines at the foot for who prepared, approved and paid it. It prints across the page.
+- **Wage slips**: one slip a worker, **English and Urdu together**, two to an A4 page: company, slip number, name, father's name, employee number, CNIC,
+  designation, site, pay period, days paid, every line of the pay with its Urdu name, gross, net to pay, the day it was paid and a box to sign.
+  Slip numbers (such as WS-S01-25-00001) are given when the payroll is **finalized**, in employee number order, from the *Wage Slip* number
+  format; they never change. Before that a slip shows "Draft" and no number. To print one worker's slip, click the name on the payroll page,
+  then **Wage slip**.
+- **Payment register**: every worker with CNIC, how they are paid (method, bank, account), net, the day marked paid and by whom, and a box to sign;
+  the foot says how much is paid and how much is not yet. How workers are paid shows only to people with the *See wages* right.
+
+## Payroll History
+
+**Payroll**, **Payroll History** lists the payrolls that were finalized, paid or reversed, for the dates picked (three months to start with) and,
+if you work at several sites, one site. A payroll is listed when its period touches those dates. The total at the foot leaves out reversed payrolls.
+
+**By site** sums finalized and paid payrolls whose period **ends** in those dates, one line per site, grouped by project, with a total: people,
+days, overtime hours, basic, overtime, allowances, gross, deductions, advances and net. This is the summary for the accountant: press **Excel**.
+- Each day's pay and overtime count at the **site worked** that day. A worker who moved during the period costs each site its days.
+- Allowances, one-off amounts, deductions, advances and rounding count at the site that **paid** the worker.
+- The lines add up to the payrolls' totals. Reversed payrolls are not counted. You see only the sites you may see payroll for.
 
 ## Attendance history
 

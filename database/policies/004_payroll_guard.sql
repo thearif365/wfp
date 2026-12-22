@@ -1,7 +1,7 @@
 -- An approved payroll never changes silently (docs/ARCHITECTURE.md section 8). From "approved" on, the database itself refuses
 -- changes to the run's figures, its items, lines, days and snapshot. What may still move:
 --   payroll_runs:  the step columns (status, steps, approved_*, finalized_at, reversed_at, reverse_reason, submitted_by_id)
---   payroll_items: paid_on, paid_by, paid_by_id (marking paid) and active (a reversal frees the days)
+--   payroll_items: paid_on, paid_by, paid_by_id (marking paid), active (a reversal frees the days), and slip_number once (at finalize)
 -- A reversed run changes no more. Deleting the whole company or restoring a backup sets app.payroll_unlock for its transaction;
 -- the table owner (wfp_migrator, maintenance and tests) is not held.
 
@@ -36,7 +36,8 @@ BEGIN
   END IF;
   IF NOT payroll_run_frozen(OLD.run_id) THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'payroll_frozen: nobody is taken out of an approved payroll'; END IF;
-  IF (to_jsonb(NEW) - free) <> (to_jsonb(OLD) - free) THEN RAISE EXCEPTION 'payroll_frozen: the pay of an approved payroll does not change'; END IF;
+  IF OLD.slip_number IS NOT NULL AND NEW.slip_number IS DISTINCT FROM OLD.slip_number THEN RAISE EXCEPTION 'payroll_frozen: a wage slip number does not change'; END IF;
+  IF (to_jsonb(NEW) - free - 'slip_number') <> (to_jsonb(OLD) - free - 'slip_number') THEN RAISE EXCEPTION 'payroll_frozen: the pay of an approved payroll does not change'; END IF;
   RETURN NEW;
 END $$;
 

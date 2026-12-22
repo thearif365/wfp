@@ -1,10 +1,10 @@
-# Urdu words of the timekeeper screens
+# Urdu words of the timekeeper screens and the wage slip
 
 For an Urdu reader at the company to check. Each line gives the English, then the Urdu the program shows today.
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 456 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 495 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -507,6 +507,46 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 456 
 | day.6 | Friday | <span dir="rtl">جمعہ</span> | |
 | day.7 | Saturday | <span dir="rtl">ہفتہ</span> | |
 
+## Wage slip (printed in English and Urdu together)
+
+*apps/web/src/lib/slip-words.ts*
+
+| | English | اردو | Better Urdu |
+|---|---|---|---|
+| title | Wage slip | <span dir="rtl">اجرت کی پرچی</span> | |
+| draft | Draft: this payroll is not finalized yet | <span dir="rtl">مسودہ: یہ اجرت ابھی حتمی نہیں ہوئی</span> | |
+| reversed | Reversed: this payroll was taken back | <span dir="rtl">منسوخ: یہ اجرت واپس لے لی گئی</span> | |
+| number | Slip number | <span dir="rtl">پرچی نمبر</span> | |
+| period | Pay period | <span dir="rtl">اجرت کی مدت</span> | |
+| name | Name | <span dir="rtl">نام</span> | |
+| father | Father's name | <span dir="rtl">والد کا نام</span> | |
+| employee | Employee number | <span dir="rtl">ملازم نمبر</span> | |
+| designation | Designation | <span dir="rtl">عہدہ</span> | |
+| site | Site | <span dir="rtl">سائٹ</span> | |
+| cnic | CNIC | <span dir="rtl">شناختی کارڈ</span> | |
+| daysPaid | Days paid | <span dir="rtl">ادا شدہ دن</span> | |
+| overtimeHours | Overtime hours | <span dir="rtl">اوور ٹائم کے گھنٹے</span> | |
+| line | Line | <span dir="rtl">تفصیل</span> | |
+| quantity | Quantity | <span dir="rtl">تعداد</span> | |
+| rate | Rate | <span dir="rtl">شرح</span> | |
+| amount | Amount | <span dir="rtl">رقم</span> | |
+| gross | Gross wages | <span dir="rtl">کل اجرت</span> | |
+| net | Net to pay | <span dir="rtl">قابلِ ادائیگی رقم</span> | |
+| paidOn | Paid on | <span dir="rtl">ادائیگی کی تاریخ</span> | |
+| notPaid | Not paid yet | <span dir="rtl">ابھی ادا نہیں ہوئی</span> | |
+| sign | Signature or thumb | <span dir="rtl">دستخط یا انگوٹھا</span> | |
+| line.days | days | <span dir="rtl">کام کے دن</span> | |
+| line.holidays | holidays | <span dir="rtl">تنخواہ والی چھٹیاں</span> | |
+| line.leave | leave | <span dir="rtl">تنخواہ والی رخصت</span> | |
+| line.medical | medical | <span dir="rtl">طبی رخصت</span> | |
+| line.holidayWork | holidayWork | <span dir="rtl">چھٹی کے دن کام</span> | |
+| line.overtime | overtime | <span dir="rtl">اوور ٹائم</span> | |
+| line.allowance | allowance | <span dir="rtl">الاؤنس</span> | |
+| line.deduction | deduction | <span dir="rtl">کٹوتی</span> | |
+| line.adjustment | adjustment | <span dir="rtl">دیگر رقم</span> | |
+| line.advance | advance | <span dir="rtl">ایڈوانس کی واپسی</span> | |
+| line.rounding | rounding | <span dir="rtl">رقم پوری کرنا</span> | |
+
 ## Attendance statuses (the starting list; each company can change them under Attendance Statuses)
 
 *packages/shared/src/attendance.ts (DEFAULT_STATUSES)*
@@ -545,3 +585,9 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 456 
 | medical.decided (text) | {employee}, 2026-12-22 to {to}: comment by {by}. Comment: {note}. | <span dir="rtl">{employee}، 2026-12-22 سے {to} تک: {by} نے تبصرہ کیا۔ تبصرہ: {note}۔</span> | |
 | leave.shortened (title) | Medical leave shortened | <span dir="rtl">بیماری کی چھٹی کم ہو گئی</span> | |
 | leave.shortened (text) | {employee}, {site}: 2026-12-22 changed on the register by {by}. Check that this is right. | <span dir="rtl">{employee}، {site}: 2026-12-22 رجسٹر پر {by} نے بدلا۔ دیکھ لیں کہ یہ درست ہے۔</span> | |
+| payroll.pending (title) | Payroll waits for approval | <span dir="rtl">تنخواہ منظوری کی منتظر</span> | |
+| payroll.pending (text) | {number}, {place}, 2026-12-22 to {to}: sent by {by}. Check it, then approve it or send it back. | <span dir="rtl">{number}، {place}، 2026-12-22 سے {to}: {by} نے منظوری کے لیے بھیجی۔ دیکھ کر منظور کریں یا واپس بھیجیں۔</span> | |
+| payroll.decided (title) | Payroll approved | <span dir="rtl">تنخواہ منظور</span> | |
+| payroll.decided (text) | {number}, {place}: approved by {by}. Note: {note}. | <span dir="rtl">{number}، {place}: {by} نے منظور کی۔ نوٹ: {note}۔</span> | |
+| payroll.finalized (title) | Payroll ready to pay | <span dir="rtl">تنخواہ ادائیگی کے لیے تیار</span> | |
+| payroll.finalized (text) | {number}, {place}: finalized by {by}. Pay the wages, then mark them paid. | <span dir="rtl">{number}، {place}: {by} نے حتمی کر دی۔ اجرت ادا کر کے ادا شدہ لگائیں۔</span> | |

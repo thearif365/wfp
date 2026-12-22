@@ -194,7 +194,7 @@ Object.assign(SITE, {
     .concat([{ path: () => `/pay-adjustments?siteId=${w.hidden}`, status: 200 }, { path: () => `/pay-adjustments?employeeId=${w.worker}`, status: 200 }]),
   'post /pay-adjustments': [{ path: () => '/pay-adjustments', body: () => ({ employeeId: w.worker, kind: 'earning', amount: 1, forDate: '2026-06-01', reason: 'x' }), status: 404 }],
   'delete /pay-adjustments/:id': [{ path: () => `/pay-adjustments/${w.payAdj}`, status: 404 }],
-  'get /payroll/runs': ['?category=labor', '?category=labor&status=all', `?category=labor&q=${MARK}`, `?category=labor&q=LP-`].map((q) => ({ path: () => `/payroll/runs${q}`, status: 200 })),
+  'get /payroll/runs': ['?category=labor', '?category=labor&status=all', '?category=labor&status=done&from=2026-01-01&to=2026-12-31', `?category=labor&siteId=${w.hidden}`, `?category=labor&q=${MARK}`, `?category=labor&q=LP-`].map((q) => ({ path: () => `/payroll/runs${q}`, status: 200 })),
   'post /payroll/runs': [{ path: () => '/payroll/runs', body: () => ({ category: 'labor', date: '2026-06-10', scope: 'site', siteId: w.hidden }), status: 404 },
     { path: () => '/payroll/runs', body: () => ({ category: 'labor', date: '2026-06-10', scope: 'project', projectId: w.hiddenProject }), status: 403 },
     { path: () => '/payroll/runs', body: () => ({ category: 'labor', date: '2026-06-10', scope: 'company' }), status: 403 }],
@@ -211,6 +211,8 @@ Object.assign(SITE, {
     { path: () => `/payroll/runs/${w.run}/paid`, body: () => ({ itemIds: [w.runItem], date: '2026-06-16' }), status: 404 }],
   'post /payroll/runs/:id/unpaid': [{ path: () => `/payroll/runs/${w.run}/unpaid`, body: () => ({ itemIds: [w.runItem] }), status: 404 }],
   'post /payroll/runs/:id/reverse': [{ path: () => `/payroll/runs/${w.run}/reverse`, body: () => ({ reason: 'Wrong wages' }), status: 404 }],
+  'get /payroll/runs/:id/print': [{ path: () => `/payroll/runs/${w.run}/print`, status: 404 }],
+  'get /payroll/summary': ['?category=labor&from=2026-01-01&to=2026-12-31'].map((q) => ({ path: () => `/payroll/summary${q}`, status: 200 })),
   'post /leave/adjustments': [{ path: () => '/leave/adjustments', body: () => ({ employeeId: w.worker, month: '2026-06', kind: 'change', days: 1, reason: 'x' }), status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
@@ -320,6 +322,16 @@ beforeAll(async () => {
   w.runItem = (await admin.payrollItem.create({ data: {
     tenantId, runId: w.run, employeeId: w.worker, siteId: w.hidden, ...period, employeeNumber: MARK, employeeName: MARK, designation: MARK, siteName: MARK, net: 100,
   } })).id;
+  // A finalized payroll at the hidden site, for the summary by site.
+  const done = { periodFrom: new Date('2026-05-16'), periodTo: new Date('2026-05-31') };
+  const doneRun = (await admin.payrollRun.create({ data: {
+    tenantId, number: `LP-${MARK}-F`, category: 'labor', ...done, scope: 'site', siteId: w.hidden, status: 'finalized', people: 1, gross: 100, net: 100,
+    calculatedAt: new Date(), calculatedBy: MARK, calculatedById: ID, createdBy: MARK, createdById: ID,
+  } })).id;
+  const doneItem = (await admin.payrollItem.create({ data: {
+    tenantId, runId: doneRun, employeeId: w.worker, siteId: w.hidden, ...done, employeeNumber: MARK, employeeName: MARK, designation: MARK, siteName: MARK, gross: 100, net: 100, slipNumber: `WS-${MARK}`,
+  } })).id;
+  await admin.payrollItemDay.create({ data: { tenantId, itemId: doneItem, date: new Date('2026-05-18'), siteId: w.hidden, dayKind: 'work', state: 'submitted', part: 1, pay: 100 } });
   await admin.payrollLine.create({ data: { tenantId, itemId: w.runItem, sort: 0, kind: 'earning', code: 'days', label: MARK, amount: 100 } });
   await admin.payrollItemDay.create({ data: { tenantId, itemId: w.runItem, date: new Date('2026-06-01'), siteId: w.hidden, dayKind: 'work', state: 'submitted', note: MARK } });
   await admin.payrollSnapshot.create({ data: { tenantId, runId: w.run, rules: [{ key: MARK }], holidays: [], statuses: [] } });

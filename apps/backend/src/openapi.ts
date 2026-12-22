@@ -127,7 +127,7 @@ export const openapi = {
     '/api/v1/pay-adjustments/{id}': { delete: { ...secured, summary: 'Remove one no payroll has taken (Change in Payroll)', responses: ok('id') } },
     '/api/v1/payroll/period': { get: { ...secured, summary: 'The pay period that holds a date, from the pay schedule rule (?category=labor|staff&date=)', responses: ok('from, to, previous, today') } },
     '/api/v1/payroll/runs': {
-      get: { ...secured, summary: 'Payrolls the reader may see: every site of the run in Payroll (?category=&status=open|all|calculated|…&q=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
+      get: { ...secured, summary: 'Payrolls the reader may see: every site of the run in Payroll (?category=&status=open|done|all|calculated|…&from=&to=&siteId=&q=&page=&pageSize=; done = finalized, paid or reversed)', responses: ok('page, pageSize, total, rows') },
       post: { ...secured, summary: 'Make and calculate a payroll ({ category, date, scope: site | project | company, siteId?, projectId? }; Add in Payroll at every site of it). Numbered from the series LP', responses: { 201: { description: 'run with items and problems' } } },
     },
     '/api/v1/payroll/runs/{id}': {
@@ -143,6 +143,8 @@ export const openapi = {
     '/api/v1/payroll/runs/{id}/paid': { post: { ...secured, summary: 'Mark wages paid { itemIds } or { all: true }, with { date } (payroll.pay)', responses: ok('run') } },
     '/api/v1/payroll/runs/{id}/unpaid': { post: { ...secured, summary: 'Take paid marks off { itemIds } (payroll.pay)', responses: ok('run') } },
     '/api/v1/payroll/runs/{id}/reverse': { post: { ...secured, summary: 'Reverse a finalized payroll { reason }: advances and amounts given back, what was paid taken in the next payroll', responses: ok('run') } },
+    '/api/v1/payroll/runs/{id}/print': { get: { ...secured, summary: 'What the wage register, wage slips and payment register print: every person with the lines, slip number and (with See wages) how they are paid', responses: ok('print') } },
+    '/api/v1/payroll/summary': { get: { ...secured, summary: 'Finalized payroll per site ({ category, from, to }, by the last day of the period): days at the site worked, the rest at the paying site', responses: ok('summary') } },
     '/api/v1/payroll/runs/{id}/items/{itemId}': { get: { ...secured, summary: 'One person in a payroll: the lines and every day with its site, mark, wage and pay', responses: ok('item') } },
     '/api/v1/medical-leave/register': { get: { ...secured, summary: 'Medical leave register: per person, approved days in a period of at most a year, paid and unpaid, days that used up ordinary leave, reports that wait and missing certificates (?from=&to=&siteId=&category=&q=)', responses: ok('from, to, rows, totals') } },
     '/api/v1/medical-leave/preview': { post: { ...secured, summary: 'What a medical leave would be ({ employeeId, from, to }): the days that count, paid days, days that use up ordinary leave, whether a certificate is needed, or the problem', responses: ok('days, counted, paid, usesLeave, certificateNeeded, replaces, problem') } },

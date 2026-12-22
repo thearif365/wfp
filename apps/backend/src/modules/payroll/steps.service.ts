@@ -9,6 +9,7 @@ import { members, notify } from '../../services/notify';
 import { getSettings } from '../../services/settings';
 import { badRequest, forbidden, inUse } from '../../utils/errors';
 import { context, iso, toDate, type Context } from '../employees/employees.service';
+import { nextDocNumber } from '../../services/sequence';
 import { approvesAt, findRun, getRun, mayAt, OPEN, outOfDate, paysAt, prepared, stepRules, type RunRecord } from './runs.service';
 
 /**
@@ -121,6 +122,10 @@ export async function finalizeRun(tx: Tx, ctx: AuthCtx, id: string): Promise<Pay
     if (!ids.length) continue;
     const { count } = await tx.payrollAdjustment.updateMany({ where: { id: { in: ids }, payrollItemId: null }, data: { payrollItemId: i.id } });
     if (count !== ids.length) throw inUse(`A one-off amount of ${i.employeeName} was used by another payroll just now. Take the approval back and calculate this payroll again.`);
+  }
+  // Wage slip numbers, in employee number order, from the series of each worker's site and the period's financial year.
+  for (const i of [...items].sort((a, b) => a.employeeNumber.localeCompare(b.employeeNumber, undefined, { numeric: true }))) {
+    if (!i.slipNumber) await tx.payrollItem.update({ where: { id: i.id }, data: { slipNumber: await nextDocNumber(tx, ctx.tenantId!, 'WS', i.siteId, iso(x.run.periodTo)) } });
   }
   await move(tx, ctx, x, 'finalized', 'finalize', { finalizedAt: new Date() });
   await tell(tx, ctx, x, 'payroll.finalized', payers(x));

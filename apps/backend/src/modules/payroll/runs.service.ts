@@ -61,18 +61,24 @@ export async function periodOf(tx: Tx, ctx: AuthCtx, category: EmployeeCategory,
   return { ...p, previous: before, today: c.today };
 }
 
-export interface RunQuery { category: EmployeeCategory; status?: RunStatus | 'open' | 'all'; q?: string; page?: number; pageSize?: number }
+/** done = finalized, paid or reversed (Payroll History). from/to: the period touches these days. siteId: the run pays at that site. */
+export interface RunQuery { category: EmployeeCategory; status?: RunStatus | 'open' | 'done' | 'all'; q?: string; from?: string; to?: string; siteId?: string; page?: number; pageSize?: number }
 
 export async function listRuns(tx: Tx, ctx: AuthCtx, q: RunQuery): Promise<PayrollRunPage> {
   const c = await context(tx, ctx);
   assertCan(c.access, 'payroll', 'view');
-  const status = q.status === 'open' ? { in: OPEN } : q.status && q.status !== 'all' ? q.status : undefined;
+  const status = q.status === 'open' ? { in: OPEN } : q.status === 'done' ? { in: ['finalized', 'paid', 'reversed'] } : q.status && q.status !== 'all' ? q.status : undefined;
   const runs = await tx.payrollRun.findMany({
-    where: { category: q.category, ...(status ? { status } : {}), ...(q.q ? { OR: [{ number: { contains: q.q, mode: 'insensitive' as const } }, { site: { name: { contains: q.q, mode: 'insensitive' as const } } }, { project: { name: { contains: q.q, mode: 'insensitive' as const } } }] } : {}) },
+    where: {
+      category: q.category, ...(status ? { status } : {}),
+      ...(q.to ? { periodFrom: { lte: toDate(q.to) } } : {}), ...(q.from ? { periodTo: { gte: toDate(q.from) } } : {}),
+      ...(q.q ? { OR: [{ number: { contains: q.q, mode: 'insensitive' as const } }, { site: { name: { contains: q.q, mode: 'insensitive' as const } } }, { project: { name: { contains: q.q, mode: 'insensitive' as const } } }] } : {}),
+    },
     include: { site: true, project: true }, orderBy: [{ periodFrom: 'desc' }, { number: 'desc' }], take: 2000,
   });
   const all = await tx.site.findMany({ select: { id: true, projectId: true } });
-  const visible = runs.filter((r) => mayAt(c, r.scope === 'site' ? [r.siteId!] : all.filter((s) => r.scope === 'company' || s.projectId === r.projectId).map((s) => s.id), 'view'));
+  const sitesOf = (r: typeof runs[number]) => (r.scope === 'site' ? [r.siteId!] : all.filter((s) => r.scope === 'company' || s.projectId === r.projectId).map((s) => s.id));
+  const visible = runs.filter((r) => mayAt(c, sitesOf(r), 'view') && (!q.siteId || sitesOf(r).includes(q.siteId)));
   const pageSize = q.pageSize ?? PAGE_SIZE, page = q.page ?? 1;
   return { page, pageSize, total: visible.length, rows: visible.slice((page - 1) * pageSize, page * pageSize).map(runRow) };
 }
@@ -185,6 +191,16 @@ async function whoMay(tx: Tx, ctx: AuthCtx, c: Context, run: RunRecord, sites: s
 
 const sumCode = (lines: { code: string; kind: string; amount: Prisma.Decimal }[], codes: string[]) => lines.filter((l) => l.kind === 'earning' && codes.includes(l.code)).reduce((s, l) => s + Number(l.amount), 0);
 
+type ItemWithLines = Prisma.PayrollItemGetPayload<{ include: { lines: { select: { code: true; kind: true; amount: true } } } }>;
+/** One person's row of a payroll, as the payroll page and the prints show it. */
+export const itemRow = (x: ItemWithLines): PayrollItemRow => ({
+  id: x.id, employee: { id: x.employeeId, number: x.employeeNumber, name: x.employeeName }, designation: x.designation, site: x.siteName,
+  daysPaid: Number(x.daysPaid), overtimeHours: Number(x.overtimeHours),
+  basic: sumCode(x.lines, ['days', 'holidays', 'leave', 'medical', 'holidayWork']), overtime: sumCode(x.lines, ['overtime']), allowances: sumCode(x.lines, ['allowance', 'adjustment']),
+  gross: Number(x.gross), deductions: Number(x.deductions), advances: Number(x.advances), rounding: Number(x.rounding), net: Number(x.net), short: Number(x.short),
+  problems: (x.problems as unknown as RunProblem[]).length, paidOn: x.paidOn && iso(x.paidOn), paidBy: x.paidBy, slipNumber: x.slipNumber,
+});
+
 export async function getRun(tx: Tx, ctx: AuthCtx, id: string): Promise<PayrollRunDetail> {
   const c = await context(tx, ctx);
   assertCan(c.access, 'payroll', 'view');
@@ -193,13 +209,7 @@ export async function getRun(tx: Tx, ctx: AuthCtx, id: string): Promise<PayrollR
   const open = OPEN.includes(run.status as RunStatus);
   return {
     ...runRow(run), problems: run.problems as unknown as RunProblem[],
-    items: items.map((x): PayrollItemRow => ({
-      id: x.id, employee: { id: x.employeeId, number: x.employeeNumber, name: x.employeeName }, designation: x.designation, site: x.siteName,
-      daysPaid: Number(x.daysPaid), overtimeHours: Number(x.overtimeHours),
-      basic: sumCode(x.lines, ['days', 'holidays', 'leave', 'medical', 'holidayWork']), overtime: sumCode(x.lines, ['overtime']), allowances: sumCode(x.lines, ['allowance', 'adjustment']),
-      gross: Number(x.gross), deductions: Number(x.deductions), advances: Number(x.advances), rounding: Number(x.rounding), net: Number(x.net), short: Number(x.short),
-      problems: (x.problems as unknown as RunProblem[]).length, paidOn: x.paidOn && iso(x.paidOn), paidBy: x.paidBy,
-    })),
+    items: items.map(itemRow),
     mayCalculate: open && mayAt(c, sites, 'edit'), mayDelete: open && mayAt(c, sites, 'delete'),
     ...await whoMay(tx, ctx, c, run, sites, items.some((x) => !!x.paidOn)),
   };
@@ -218,7 +228,7 @@ export async function getItem(tx: Tx, ctx: AuthCtx, runId: string, itemId: strin
     daysPaid: Number(x.daysPaid), overtimeHours: Number(x.overtimeHours),
     basic: earning(['days', 'holidays', 'leave', 'medical', 'holidayWork']), overtime: earning(['overtime']), allowances: earning(['allowance', 'adjustment']),
     gross: Number(x.gross), deductions: Number(x.deductions), advances: Number(x.advances), rounding: Number(x.rounding), net: Number(x.net), short: Number(x.short),
-    problems: (x.problems as unknown as RunProblem[]).length, itemProblems: x.problems as unknown as RunProblem[], paidOn: x.paidOn && iso(x.paidOn), paidBy: x.paidBy,
+    problems: (x.problems as unknown as RunProblem[]).length, itemProblems: x.problems as unknown as RunProblem[], paidOn: x.paidOn && iso(x.paidOn), paidBy: x.paidBy, slipNumber: x.slipNumber,
     run: { id: run.id, number: run.number, from: iso(run.periodFrom), to: iso(run.periodTo) },
     lines: x.lines.map((l) => ({ kind: l.kind as 'earning', code: l.code, label: l.label, quantity: num(l.quantity), rate: num(l.rate), amount: Number(l.amount) })),
     days: x.days.map((d): PayrollDayRow => ({

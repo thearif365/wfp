@@ -11,3 +11,4 @@ export const ADVANCE_WORDS: Record<AdvanceState, { text: string; tone: 'ok' | 'w
 export const PAYROLL_RUNS = '/api/v1/payroll/runs';
 export const PAYROLL_PERIOD = '/api/v1/payroll/period';
 export interface PayPeriodInfo { from: string; to: string; previous: { from: string; to: string }; today: string }
+export const PAYROLL_SUMMARY = '/api/v1/payroll/summary';

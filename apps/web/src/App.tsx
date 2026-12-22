@@ -26,6 +26,8 @@ import { AdvancesPage } from './pages/payroll/AdvancesPage';
 import { LaborPayrollPage } from './pages/payroll/LaborPayrollPage';
 import { PayrollRunPage } from './pages/payroll/PayrollRunPage';
 import { PayrollApprovalPage } from './pages/payroll/PayrollApprovalPage';
+import { PayrollPrintPage } from './pages/payroll/PayrollPrintPage';
+import { PayrollHistoryPage } from './pages/payroll/PayrollHistoryPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { HolidaysPage } from './pages/calendar/HolidaysPage';
 import { StatusesPage } from './pages/calendar/StatusesPage';
@@ -102,6 +104,8 @@ export function App() {
         <Route path="payroll/labor" element={<Allowed module="payroll"><LaborPayrollPage /></Allowed>} />
         <Route path="payroll/labor/:id" element={<Allowed module="payroll"><PayrollRunPage /></Allowed>} />
         <Route path="payroll/approval" element={<Allowed module="payroll"><PayrollApprovalPage /></Allowed>} />
+        <Route path="payroll/labor/:id/print/:kind" element={<Allowed module="payroll"><PayrollPrintPage /></Allowed>} />
+        <Route path="payroll/history" element={<Allowed module="payroll"><PayrollHistoryPage /></Allowed>} />
         <Route path="rules" element={<Rules><RulesPage /></Rules>} />
         <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
         <Route path="which-rule" element={<Rules><WhichRulePage /></Rules>} />

@@ -1161,6 +1161,8 @@ model PayrollItem {
   paidOn         DateTime? @map("paid_on") @db.Date
   paidBy         String?  @map("paid_by")
   paidById       String?  @map("paid_by_id") @db.Uuid
+  /// Wage slip number (series WS), given when the payroll is finalized; empty before.
+  slipNumber     String?  @map("slip_number")
 
   company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run      PayrollRun       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)

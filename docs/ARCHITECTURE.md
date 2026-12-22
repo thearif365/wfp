@@ -567,6 +567,14 @@ stateDiagram-v2
   inactive (so the period is free), and adds `reversal` deductions: each worker's net if paid, and the reverse of corrections it had settled.
 - Foreign keys from recoveries and adjustments to items are plain NO ACTION (checked at the end of the statement), so deleting a whole
   company cascades without a RESTRICT error.
+- **Wage slip numbers** (series WS, per site of the worker and financial year of the period's last day) are given at finalize, in employee number
+  order, into `payroll_items.slip_number`, unique per company. The lock lets that column be filled once and never changed.
+- **Prints** are made in the browser from `GET /payroll/runs/:id/print` (every person with the lines, father's name, CNIC, slip number; bank and
+  account only where the reader has *See wages* at the worker's site): the wage register and the payment register on landscape pages, the slips two to
+  an A4 page with English and Urdu side by side (`lib/slip-words.ts`, listed in `docs/urdu-words.md`).
+- **Summary by site** (`GET /payroll/summary`, Payroll History → By site): active items of finalized and paid runs whose period ends in the dates.
+  Day pay and overtime from `payroll_item_days` go to the day's site; the rest of the gross (allowances, one-off amounts, and any cent between the
+  day sums and the lines) and the deductions, advances and rounding go to the item's site, so the rows add up to the runs. Only sites the reader may see.
 - **Daily cost is an estimate** worked out from attendance when asked for, never stored, and never added to payroll. Staff daily
   cost = salary ÷ days in the month. Totals for payable and paid come only from finalized runs.
 
