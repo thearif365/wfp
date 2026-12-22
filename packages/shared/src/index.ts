@@ -18,4 +18,5 @@ export * from './transfers';
 export * from './rules';
 export * from './attendance';
 export * from './holidays';
+export * from './leave';
 export * from './notifications';

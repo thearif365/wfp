@@ -103,6 +103,8 @@ export interface SheetPerson {
   day: DayKind; limits: EntryLimits; entry: SheetEntry | null;
   /** A request to change this line waits for HR, or the line was changed after the sheet was locked. */
   correction?: 'pending' | 'approved';
+  /** On approved leave that day. fixed = this reader may not change the line (rule leave.fixed). */
+  leave?: { fixed: boolean };
 }
 /** Why nothing can be entered. */
 export type SheetClosed = 'view' | 'future' | 'frozen' | 'late' | 'siteOff' | 'nobody';
@@ -199,7 +201,7 @@ export interface PhoneSend {
   entries: { employeeId: string; statusId: string | null; hours?: number; overtime?: number; remarks?: string | null; /** What the phone had for this line; null = not marked. */ was: LineValues | null }[];
 }
 /** Why one line of a send was not entered. */
-export type DroppedWhy = 'notHere' | 'wrong' | 'clash' | 'locked' | 'waits';
+export type DroppedWhy = 'notHere' | 'wrong' | 'clash' | 'locked' | 'waits' | 'leave';
 export interface SendResult {
   /** Lines entered as sent. */
   saved: number;

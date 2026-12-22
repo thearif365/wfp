@@ -84,6 +84,7 @@ export async function receiveSend(tx: Tx, ctx: AuthCtx, s: PhoneSend): Promise<{
       try { wanted = checkMark(o, p, statuses, e, now?.statusId); } catch (err) { drop(line, p.name, 'wrong', (err as Error).message); continue; }
     }
     if (sameLine(now, wanted)) { same += 1; continue; }
+    if (p.leave?.fixed) { drop(line, p.name, 'leave'); continue; }
     const untouched = !now || sameLine(now, e.was);
     if (o.frozen) {
       if (!wanted || o.correct === 'no') drop(line, p.name, 'locked');

@@ -302,6 +302,23 @@ For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Ap
 - Only approved hours will be paid. If the hours themselves are wrong, use **Correct** on the register. New hours in an approved correction count as approved.
 - If the hours change after your decision, they wait for a new one.
 
+## Leave
+
+**Attendance & Leave**, **Leave** is for HR: paid and unpaid leave for whole days. You see the people of your own sites.
+
+- **Ask for leave**: pick the person, the kind of leave, the first and last day, and write the reason. Before you send it you see how many days count,
+  how many are paid, what is left of the paid leave, and which holidays do not count.
+- Whether leave needs approval, and whether you may approve leave you asked for yourself, are rules (**HR and payroll rules**, Leave and Own approval).
+  If you may approve it, it counts at once. Otherwise it waits: **Approve** or **Refuse** it in the list, with a note.
+- Approved leave is written on the register for every day that counts, also on locked days. A mark that was there already is replaced; the list says
+  how many, and the log keeps the old ones. (A rule can ask you to correct those days first instead.)
+- On the register the timekeeper sees **On leave** and cannot change that line. A rule can allow it; the leave is then one day shorter.
+  HR can always change it on the register.
+- **Cancel leave** takes it off the register again and puts back any mark it replaced. A request that still waits can be **withdrawn**.
+- Paid leave above what is left becomes unpaid leave, is taken from next month's, or is refused, as the leave rules say.
+- **Balances** shows one month for everybody: what came from before, the allowance, your changes, what was used, what waits, and what is left.
+  **Change** adds or takes days (write -2 to take two), or sets the balance at the start of the month, for example from the old leave register.
+
 ## Attendance history
 
 **Attendance & Leave**, **Attendance History** looks back at what was entered. You see only your own sites, also the ones that are switched off by now.

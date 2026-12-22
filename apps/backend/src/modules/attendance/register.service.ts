@@ -11,6 +11,7 @@ import { loadRules } from '../../services/rules';
 import { AppError, badRequest, forbidden, notFound } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
+import { leaveShortened, ON_LEAVE } from './leave-lines';
 import { sheetAccepted, sheetReopened, sheetSubmitted } from './notices';
 
 /**
@@ -73,6 +74,8 @@ export async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
     const who = { ...here, employeeId }, most = rule('overtime.most', who);
     return { standard: Number(rule('hours.standard', who).hours), half: rule('attendance.halfDay', who).allowed === true, overtime: rule('overtime.paid', who).yes ? (most.limited ? Number(most.hours) : 24) : 0 };
   };
+  // A day of approved leave: the rule says whether the timekeeper may change it. Whoever may change leave always may.
+  const leaveFixed = (employeeId: string) => rule('leave.fixed', { ...here, employeeId }).yes === true && !can(c.access, 'leave', 'change', k.siteId);
   const people: SheetPerson[] = employees.map((e) => {
     const pay = e.pay.filter((p) => iso(p.fromDate) <= k.date).at(-1) ?? e.pay[0];
     const m = day?.entries.find((x) => x.employeeId === e.id);
@@ -82,6 +85,7 @@ export async function open(tx: Tx, ctx: AuthCtx, k: SheetKey) {
       day: dayKind(rules, holidays, { ...here, employeeId: e.id }, k.date), limits: limits(e.id),
       entry: m ? { statusId: m.statusId, hours: Number(m.hours), overtime: Number(m.overtime), overtimeStatus: m.overtimeStatus as OvertimeStatus, ...(m.overtimeNote ? { overtimeNote: m.overtimeNote } : {}), remarks: m.remarks } : null,
       ...(correctionOf(e.id) ? { correction: correctionOf(e.id) } : {}),
+      ...(m?.leaveId ? { leave: { fixed: leaveFixed(e.id) } } : {}),
     };
   });
 
@@ -156,6 +160,8 @@ export function checkMark(o: Open, p: SheetPerson, statuses: Map<string, Attenda
   if (wrong) throw badRequest(`${p.name}: ${PROBLEMS[wrong](p.limits)}`);
   return { statusId: s.id, hours, overtime, remarks: e.remarks?.trim() || null };
 }
+const differs = (b: AttendanceEntry, w: { statusId: string; hours: number; overtime: number; remarks: string | null }) =>
+  b.statusId !== w.statusId || Number(b.hours) !== w.hours || Number(b.overtime) !== w.overtime || b.remarks !== w.remarks;
 /** Nobody has decided about the overtime. */
 export const UNDECIDED = { overtimeStatus: 'none', overtimeBy: null, overtimeAt: null, overtimeNote: null, overtimeAskedById: null };
 
@@ -174,15 +180,25 @@ export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sh
 
   const statuses = new Map((await tx.attendanceStatus.findMany()).map((s) => [s.id, s]));
   const old = new Map((o.day?.entries ?? []).map((e) => [e.employeeId, e]));
-  const wanted = new Map<string, ReturnType<typeof checkMark> & { employeeId: string } & Partial<typeof UNDECIDED>>();
-  const removed: string[] = [];
+  const wanted = new Map<string, ReturnType<typeof checkMark> & { employeeId: string } & Partial<typeof UNDECIDED> & { leaveId?: null }>();
+  const removed: string[] = [], shortened: { leaveId: string; date: string }[] = [];
   for (const e of i.entries) {
     const p = o.people.find((x) => x.id === e.employeeId), before = old.get(e.employeeId);
     if (!p) throw badRequest('Someone on this sheet did not work at this site on that date. Reload the page.');
-    if (!e.statusId) { if (before) removed.push(before.id); old.delete(e.employeeId); continue; }
+    const leave = before?.leaveId ? { leaveId: before.leaveId, date: k.date } : null;
+    if (!e.statusId) {
+      if (leave && p.leave?.fixed) throw badRequest(ON_LEAVE(p.name));
+      if (leave) shortened.push(leave);
+      if (before) removed.push(before.id);
+      old.delete(e.employeeId); continue;
+    }
     const m = checkMark(o, p, statuses, e, before?.statusId);
+    if (leave && differs(before!, m)) {
+      if (p.leave?.fixed) throw badRequest(ON_LEAVE(p.name));
+      shortened.push(leave);
+    }
     // A decision about the overtime stands only for the hours it was made for.
-    wanted.set(p.id, { employeeId: p.id, ...m, ...(m.overtime && before && Number(before.overtime) === m.overtime ? {} : UNDECIDED) });
+    wanted.set(p.id, { employeeId: p.id, ...m, ...(m.overtime && before && Number(before.overtime) === m.overtime ? {} : UNDECIDED), ...(leave && differs(before!, m) ? { leaveId: null } : {}) });
   }
   const missing = o.people.filter((p) => !wanted.has(p.id) && !old.has(p.id)).length;
   if (submit && missing) throw badRequest(missing === 1 ? '1 person is not marked yet.' : `${missing} people are not marked yet.`);
@@ -207,9 +223,10 @@ export async function saveSheet(tx: Tx, ctx: AuthCtx, i: SheetInput): Promise<Sh
   for (const [id, w] of wanted) {
     const b = old.get(id);
     if (!b) fresh.push({ ...w, tenantId, dayId: day.id, date });
-    else if (b.statusId !== w.statusId || Number(b.hours) !== w.hours || Number(b.overtime) !== w.overtime || b.remarks !== w.remarks) await tx.attendanceEntry.update({ where: { id: b.id }, data: w });
+    else if (differs(b, w)) await tx.attendanceEntry.update({ where: { id: b.id }, data: w });
   }
   if (fresh.length) await tx.attendanceEntry.createMany({ data: fresh });
+  if (shortened.length) await leaveShortened(tx, ctx, shortened, 'changed on the register');
   if (submit) {
     // Overtime without a decision now waits for HR, or counts at once where the rule asks for no approval.
     for (const e of await tx.attendanceEntry.findMany({ where: { dayId: day.id, overtime: { gt: 0 }, overtimeStatus: 'none' } })) {

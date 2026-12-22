@@ -92,6 +92,16 @@ export const openapi = {
     '/api/v1/attendance/corrections/{id}/cancel': { post: { ...secured, summary: 'Withdraw a correction that still waits', responses: ok('correction') } },
     '/api/v1/attendance/overtime': { get: { ...secured, summary: 'Overtime on submitted sheets, page by page (?status=&siteId=&q=&from=&to=&page=&pageSize=; attendance.approve)', responses: ok('page, pageSize, total, hours, rows') } },
     '/api/v1/attendance/overtime/decide': { post: { ...secured, summary: 'Approve or refuse overtime, all or none ({ items: [{ id, overtime: the hours seen }], approve, note? }; attendance.approve)', responses: ok('rows') } },
+    '/api/v1/leave': {
+      get: { ...secured, summary: 'Leave, page by page (?status=&siteId=&category=&employeeId=&from=&to=&q=&page=&pageSize=)', responses: ok('page, pageSize, total, rows') },
+      post: { ...secured, summary: 'Ask for leave for one person ({ employeeId, statusId, from, to, reason }). Counts at once where the rules and rights allow; approved, it is written on the register', responses: { 201: { description: 'leave' }, 400: { description: 'in plain words: not enough paid leave, an overlap, only holidays' } } },
+    },
+    '/api/v1/leave/preview': { post: { ...secured, summary: 'What a leave would be ({ employeeId, statusId, from, to }): the days that count, paid and unpaid, what is left, marks it would replace, or the problem', responses: ok('days, counted, paid, unpaid, left, replaces, problem') } },
+    '/api/v1/leave/decide': { post: { ...secured, summary: 'Approve or refuse leave, all or none ({ ids, approve, note? }; leave.approve)', responses: ok('rows') } },
+    '/api/v1/leave/{id}/cancel': { post: { ...secured, summary: 'Withdraw leave that waits, or cancel approved leave ({ reason? }): its marks come off the register, replaced marks come back', responses: ok('leave') } },
+    '/api/v1/leave/balances': { get: { ...secured, summary: 'Paid leave of everybody employed in a month (?month=YYYY-MM&siteId=&category=&q=&page=&pageSize=)', responses: ok('page, pageSize, total, month, rows') } },
+    '/api/v1/leave/balances/{employeeId}': { get: { ...secured, summary: "One person's months up to ?month=, with HR's adjustments", responses: ok('months, adjustments, mayAdjust') } },
+    '/api/v1/leave/adjustments': { post: { ...secured, summary: 'Set the balance at the start of a month, or add or take days ({ employeeId, month, kind: opening | change, days, reason }; Change in Leave)', responses: { 201: { description: 'adjustment' } } } },
     '/api/v1/holidays': {
       get: { ...secured, summary: 'Public holidays of the company and of the places the user may see', responses: ok('today, projects, sites, rows') },
       post: { ...secured, summary: 'Add holidays ({ holidays: [{ name, nameUr, from, to, scope, scopeId, labor, staff, expected }] }), all or none', responses: { 201: { description: 'ids' }, 400: { description: 'the same place already has a holiday on one of the days' } } },

@@ -18,7 +18,7 @@ import { apiRoutes, key, PUBLIC } from './routes';
 const app = createApp();
 const PW = 'Sl#12345';
 const MARK = 'ZZHIDDEN';
-const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '' };
+const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '', paidLeave: '', leave: '' };
 
 const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
@@ -159,6 +159,16 @@ Object.assign(SITE, {
   'post /attendance/corrections/:id/cancel': [{ path: () => `/attendance/corrections/${w.correction}/cancel`, status: 404 }],
   'get /attendance/overtime': ['', `?q=${MARK}`].map((q) => ({ path: () => `/attendance/overtime${q}`, status: 200 })).concat([{ path: () => `/attendance/overtime?siteId=${w.hidden}`, status: 200 }]),
   'post /attendance/overtime/decide': [true, false].map((approve) => ({ path: () => '/attendance/overtime/decide', body: () => ({ items: [{ id: w.overtime, overtime: 2 }], approve }), status: 404 })),
+  'get /leave': ['', '?status=all', `?q=${MARK}`].map((q) => ({ path: () => `/leave${q}`, status: 200 }))
+    .concat([{ path: () => `/leave?siteId=${w.hidden}`, status: 200 }, { path: () => `/leave?employeeId=${w.worker}`, status: 200 }]),
+  'post /leave/preview': [{ path: () => '/leave/preview', body: () => ({ employeeId: w.worker, statusId: w.paidLeave, from: '2026-06-02', to: '2026-06-02' }), status: 404 }],
+  'post /leave': [{ path: () => '/leave', body: () => ({ employeeId: w.worker, statusId: w.paidLeave, from: '2026-06-02', to: '2026-06-02', reason: 'x' }), status: 404 }],
+  'post /leave/decide': [true, false].map((approve) => ({ path: () => '/leave/decide', body: () => ({ ids: [w.leave], approve }), status: 404 })),
+  'post /leave/:id/cancel': [{ path: () => `/leave/${w.leave}/cancel`, status: 404 }],
+  'get /leave/balances': ['', `&q=${MARK}`, `&siteId=${w.hidden}`].map((q) => ({ path: () => `/leave/balances?month=2026-06${q}`, status: 200 })),
+  // "moved" works at their own site now: their balance can be seen, without anything from the hidden site.
+  'get /leave/balances/:employeeId': [{ path: () => `/leave/balances/${w.worker}?month=2026-06`, status: 404 }, { path: () => `/leave/balances/${w.moved}?month=2026-02`, status: 200 }],
+  'post /leave/adjustments': [{ path: () => '/leave/adjustments', body: () => ({ employeeId: w.worker, month: '2026-06', kind: 'change', days: 1, reason: 'x' }), status: 404 }],
   'get /holidays': [{ path: () => '/holidays', status: 200 }],
   'post /holidays': [['site', 400], ['project', 400], ['company', 403]].map(([scope, status]) => ({
     path: () => '/holidays', body: () => ({ holidays: [off({ scope, scopeId: scope === 'site' ? w.hidden : scope === 'project' ? w.hiddenProject : null })] }), status: status as number,
@@ -186,6 +196,7 @@ const hiddenNow = async () => ({
   rules: await admin.rule.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), holidays: await admin.publicHoliday.findMany({ where: { tenantId } }),
   sheets: await admin.attendanceDay.findMany({ where: { tenantId }, include: { entries: true }, orderBy: { id: 'asc' } }), corrections: await admin.attendanceCorrection.findMany({ where: { tenantId } }),
   asks: await admin.ruleRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }),
+  leaves: await admin.leaveRequest.findMany({ where: { tenantId }, orderBy: { id: 'asc' } }), adjustments: await admin.leaveAdjustment.findMany({ where: { tenantId } }),
 });
 
 beforeAll(async () => {
@@ -238,6 +249,11 @@ beforeAll(async () => {
   w.correction = (await admin.attendanceCorrection.create({ data: {
     tenantId, siteId: w.hidden, employeeId: w.worker, date: new Date('2026-06-01'), category: 'labor', newStatusId: w.present, newHours: 4, reason: MARK, status: 'pending', requestedBy: MARK, requestedById: ID,
   } })).id;
+  w.paidLeave = (await admin.attendanceStatus.findFirstOrThrow({ where: { tenantId, code: 'PL' } })).id;
+  w.leave = (await admin.leaveRequest.create({ data: {
+    tenantId, employeeId: w.worker, siteId: w.hidden, category: 'labor', statusId: w.paidLeave, fromDate: new Date('2026-06-03'), toDate: new Date('2026-06-03'), days: 1, reason: MARK, status: 'pending', requestedBy: MARK, requestedById: ID,
+  } })).id;
+  await admin.leaveAdjustment.create({ data: { tenantId, employeeId: w.worker, month: new Date('2026-06-01'), kind: 'change', days: 1, reason: MARK, madeBy: MARK, madeById: ID } });
   await admin.attendanceDay.create({ data: { tenantId, siteId: w.mine, date: new Date('2026-03-02'), category: 'labor', status: 'submitted', submittedBy: 'Test', submittedById: ID, submittedAt: new Date(), lockedAt: new Date('2026-03-02T12:00:00Z') } });
   const every = permissionsFor(MODULE_KEYS) as string[];
   const user = async (id: string, access: [string, string[]][]) => {
@@ -316,7 +332,7 @@ describe('site limits on every route', () => {
 
   it('a person without sites gets nothing', async () => {
     expect((await send(none, 'get', '/auth/me')).body.data.sites).toEqual([]);
-    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime']) expect((await send(none, 'get', p)).status).toBe(403);
+    for (const p of ['/sites', '/projects', '/sites/people-options', '/employees', '/employees/sites', '/employees/next-number', '/transfers', '/rules', '/holidays', '/attendance-statuses', '/attendance/sites', '/attendance/days', '/attendance/month?month=2026-06', '/attendance/pending', '/attendance/corrections', '/attendance/overtime', '/leave', '/leave/balances?month=2026-06']) expect((await send(none, 'get', p)).status).toBe(403);
     expect((await send(none, 'get', '/search?q=m')).body.data).toEqual([]);
   });
 

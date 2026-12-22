@@ -13,6 +13,7 @@ import { addDays, DEFAULT_THEMES, holidaySuggestions, MODULE_KEYS, PLATFORM_ASSI
 import { GROUP_LOGO_KEY, LOGO_KEY, defaultLogo } from '../services/brand';
 import { withContext } from './prisma';
 import { correctionsLink } from '../modules/attendance/notices';
+import { addAdjustment, askLeave, previewLeave } from '../modules/leave/leave.service';
 import { sweepCompany } from '../modules/notifications/notifications.service';
 import { approversAt, members, notify } from '../services/notify';
 import { provisionCompany } from '../services/company-setup';
@@ -165,6 +166,7 @@ async function demo() {
   await demoAttendance(tenantId, sites);
   await demoCorrections(tenantId, sites);
   await demoPhoneCorrection(tenantId, sites);
+  await demoLeave(tenantId, sites);
   await demoNotifications(tenantId);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
@@ -404,6 +406,37 @@ async function demoPhoneCorrection(tenantId: string, sites: Record<string, strin
     const n = { id: t.id, siteId: t.siteId, date, category: 'labor' as const, site: site.name, employee: e.employee, requestedById: keeper.id };
     await notify(tx, tenantId, approversAt(await members(tx, tenantId), t.siteId), { kind: 'correction.asked', siteId: t.siteId, link: correctionsLink(n, 'pending'), data: { site: site.name, date, category: 'labor', employee: e.employee.name, by: keeper.name } }, keeper.id);
   });
+}
+
+/**
+ * Phase 6: leave. Two days of paid leave last week, approved by HR, which replaced the marks on the register; leave next week that waits
+ * for approval; and an opening balance carried over from the old leave register. Through the application, as HR would do it. Only while there is none.
+ */
+async function demoLeave(tenantId: string, sites: Record<string, string>) {
+  if (await db.leaveRequest.count({ where: { tenantId } })) return;
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } }), officer = await db.user.findFirst({ where: { tenantId, loginId: 'demo.officer' } });
+  const paid = await db.attendanceStatus.findFirst({ where: { tenantId, code: 'PL' } });
+  const staff = async (site: string) => db.employee.findMany({ where: { tenantId, category: 'staff', leavingDate: null, assignments: { some: { siteId: sites[site], toDate: null } } }, orderBy: { number: 'asc' } });
+  const [one, three] = await staff('S01'), [two] = await staff('S02');
+  if (!hr || !officer || !paid || !one || !two) return;
+  const ctx = (u: { id: string; name: string; loginId: string }) => ({ userId: u.id, tenantId, role: 'user' as const, loginId: u.loginId, name: u.name });
+  const today = todayIn('Asia/Karachi');
+  // Two working days of last week, wherever the weekly holiday falls.
+  let from = addDays(today, -6);
+  while (new Date(from).getUTCDay() === 0) from = addDays(from, 1);
+  const to = new Date(addDays(from, 1)).getUTCDay() === 0 ? addDays(from, 2) : addDays(from, 1);
+  await withContext(ctx(hr), (tx) => askLeave(tx, ctx(hr), { employeeId: one.id, statusId: paid.id, from, to, reason: 'Brother\'s wedding in Sahiwal' })).catch((e) => console.warn(`demo leave skipped: ${(e as Error).message}`));
+  // Next week, waiting for approval: asked for by the HR officer.
+  const later = { employeeId: two.id, statusId: paid.id, from: addDays(today, 7), to: addDays(today, 9) };
+  const p = await withContext(ctx(officer), (tx) => previewLeave(tx, ctx(officer), later));
+  if (!p.problem) {
+    const t = await db.leaveRequest.create({ data: {
+      tenantId, employeeId: two.id, siteId: sites.S02!, category: 'staff', statusId: paid.id, fromDate: new Date(later.from), toDate: new Date(later.to), days: p.counted, unpaidDays: p.unpaid,
+      reason: 'Family visit to a doctor in Lahore', status: 'pending', requestedBy: officer.name, requestedById: officer.id,
+    } });
+    await db.auditLog.create({ data: { tenantId, userId: officer.id, siteId: sites.S02, action: 'create', entity: 'leave', recordId: t.id, after: { employee: two.number, name: two.name, leave: 'PL', from: later.from, to: later.to, days: p.counted, reason: t.reason } } });
+  }
+  if (three) await withContext(ctx(hr), (tx) => addAdjustment(tx, ctx(hr), { employeeId: three.id, month: today.slice(0, 7), kind: 'opening', days: 6, reason: 'Balance from the old leave register' }));
 }
 
 /**

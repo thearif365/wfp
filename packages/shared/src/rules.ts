@@ -152,6 +152,12 @@ export const RULES: RuleDef[] = [
     start: { how: 'expires' }, say: (v) => (v.how === 'expires' ? 'It expires at the end of the month' : v.limited ? `It carries forward, at most ${days(v.most)}` : 'It carries forward') },
   pickOne('leave.extra', 'Leave', 'What about leave above the allowance?', [['unpaid', 'It is unpaid'], ['next', "It is taken from next month's leave"], ['refused', 'It is refused']], 'unpaid', { timing: 'period', scopes: ALL }),
   yesNo('leave.approval', 'Leave', 'Does leave need approval?', true),
+  pickOne('leave.holidays', 'Leave', 'Do holidays inside a leave count as leave days?', [['no', 'No, only working days count'], ['sandwich', 'Only when there is leave on both sides'], ['all', 'Yes, every day counts']], 'no',
+    { scopes: ALL, help: 'Weekly and public holidays. A holiday that does not count keeps its own mark on the register.' }),
+  pickOne('leave.overMarks', 'Leave', 'Leave is approved for days that are already marked: what happens?', [['replace', 'The leave replaces the mark'], ['correct', 'Whoever approves must correct those days first']], 'replace',
+    { timing: 'now', help: 'Locked days too. The log keeps the old mark, and whoever approves sees which marks were replaced.' }),
+  yesNo('leave.fixed', 'Leave', 'Is a day of leave fixed on the register for the timekeeper?', true,
+    { help: 'If not, the timekeeper can change it: the leave is then shorter by that day. People who may change leave can always change it.' }),
 
   // ---- Medical leave ----
   { key: 'medical.pay', section: 'Medical leave', question: 'Is medical leave paid?', timing: 'day', scopes: ALL,

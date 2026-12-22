@@ -57,7 +57,7 @@ export const MODULES = [
   },
   {
     key: 'leave', name: 'Leave', phase: 6, group: 'time', icon: 'CalendarOff',
-    pages: [{ path: '/leave', label: 'Leave', icon: 'CalendarOff', need: 'view', keywords: 'paid leave balance request holiday' }],
+    pages: [{ path: '/leave', label: 'Leave', icon: 'CalendarOff', need: 'view', keywords: 'paid leave balance request holiday unpaid', built: true }],
   },
   {
     key: 'medical', name: 'Medical Leave', phase: 6, group: 'time', icon: 'Stethoscope',

@@ -20,6 +20,7 @@ import { HistoryPage } from './pages/attendance/HistoryPage';
 import { OvertimePage } from './pages/attendance/OvertimePage';
 import { PendingPage } from './pages/attendance/PendingPage';
 import { RegisterPage } from './pages/attendance/RegisterPage';
+import { LeavePage } from './pages/leave/LeavePage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { HolidaysPage } from './pages/calendar/HolidaysPage';
 import { StatusesPage } from './pages/calendar/StatusesPage';
@@ -90,6 +91,7 @@ export function App() {
         <Route path="attendance/pending" element={<Allowed module="attendance"><PendingPage /></Allowed>} />
         <Route path="attendance/corrections" element={<Allowed module="attendance"><CorrectionsPage /></Allowed>} />
         <Route path="attendance/overtime" element={me && hasRight(me, 'attendance.approve') ? <OvertimePage /> : <Navigate to="/" replace />} />
+        <Route path="leave" element={<Allowed module="leave"><LeavePage /></Allowed>} />
         <Route path="rules" element={<Rules><RulesPage /></Rules>} />
         <Route path="rules/:key" element={<Rules><RulePage /></Rules>} />
         <Route path="which-rule" element={<Rules><WhichRulePage /></Rules>} />

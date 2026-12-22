@@ -171,7 +171,7 @@ function Register({ sheet: server, user, userName, w, lang }: { sheet: ShownShee
   const markAll = async (s: Sheet['statuses'][number]) => {
     const all = !sum.missing;
     if (all && !(await askConfirm({ text: <Say lang={lang}>{w.setAll(name(s))}</Say>, ok: w.yes, cancel: w.cancel }))) return;
-    write(Object.fromEntries(sheet.people.map((p) => { const m = marks[p.id]!; return [p.id, all || !m.statusId ? withStatus(m, s, p.limits) : m]; })));
+    write(Object.fromEntries(sheet.people.map((p) => { const m = marks[p.id]!; return [p.id, (all || !m.statusId) && !p.leave?.fixed ? withStatus(m, s, p.limits) : m]; })));
   };
 
   const note = stopped === 'wrong' && problems.size ? w.wrong : stopped === 'missing' && sum.missing ? w.unmarked(sum.missing) : '';
@@ -207,8 +207,8 @@ function Register({ sheet: server, user, userName, w, lang }: { sheet: ShownShee
       </div>}
 
       {sheet.people.length > 0 && <ul className="register no-print">
-        {shown.map((p) => <Line key={p.id} p={p} mark={marks[p.id]!} sheet={sheet} open={open} main={main} others={others} w={w} name={name} showDay={!everyoneOff} waits={waiting.has(p.id)} problem={checked || marks[p.id]!.hours || marks[p.id]!.overtime ? problems.get(p.id) : undefined}
-          onCorrect={sheet.correct === 'no' || p.correction === 'pending' ? undefined : () => setCorrecting(p.id)} onChange={(m) => write({ ...marks, [p.id]: m })} />)}
+        {shown.map((p) => <Line key={p.id} p={p} mark={marks[p.id]!} sheet={sheet} open={open && !p.leave?.fixed} main={main} others={others} w={w} name={name} showDay={!everyoneOff} waits={waiting.has(p.id)} problem={checked || marks[p.id]!.hours || marks[p.id]!.overtime ? problems.get(p.id) : undefined}
+          onCorrect={sheet.correct === 'no' || p.correction === 'pending' || p.leave?.fixed ? undefined : () => setCorrecting(p.id)} onChange={(m) => write({ ...marks, [p.id]: m })} />)}
       </ul>}
       <div className="no-print"><TableState empty={sheet.people.length > 0 && !shown.length} emptyText={only === 'missing' && !q ? w.missing(0) : w.nobodyFound} /></div>
       <Paper sheet={sheet} marks={marks} />
@@ -266,6 +266,7 @@ function Line({ p, mark, sheet, open, main, others, w, name, showDay, waits, pro
         <span className="cell-sub"><bdi>{p.number}</bdi> · <bdi>{p.designation}</bdi>{p.wage != null && <> · <bdi title={w.wage}>{fmt.symbol} {fmt.money(p.wage)}</bdi></>}</span>
         {day && <Badge tone="warn">{day}</Badge>}
         {waits && <Badge tone="warn">{w.notSent}</Badge>}
+        {p.leave && <Badge tone="neutral">{p.leave.fixed && !sheet.closed ? w.onLeaveFixed : w.onLeave}</Badge>}
         {p.correction && (!open || p.correction === 'pending') && <Badge tone={p.correction === 'pending' ? 'warn' : 'neutral'}>{p.correction === 'pending' ? w.correctWaits : w.corrected}</Badge>}
       </div>
       {open ? <>

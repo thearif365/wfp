@@ -71,6 +71,8 @@ model Company {
   holidays     PublicHoliday[]
 
   corrections   AttendanceCorrection[]
+  leaves        LeaveRequest[]
+  leaveChanges  LeaveAdjustment[]
   notifications Notification[]
   deliveries    NotificationDelivery[]
   offlineSends  OfflineSend[]
@@ -150,6 +152,7 @@ model Site {
   sheets        AttendanceDay[]
 
   corrections AttendanceCorrection[]
+  leaves      LeaveRequest[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -322,7 +325,9 @@ model Employee {
   ruleRequests  RuleRequest[]
   attendance    AttendanceEntry[]
 
-  corrections AttendanceCorrection[]
+  corrections  AttendanceCorrection[]
+  leaves       LeaveRequest[]
+  leaveChanges LeaveAdjustment[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, id])
@@ -579,6 +584,7 @@ model AttendanceStatus {
   entries AttendanceEntry[]
   oldIn   AttendanceCorrection[] @relation("correctionOld")
   newIn   AttendanceCorrection[] @relation("correctionNew")
+  leaves  LeaveRequest[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -647,16 +653,20 @@ model AttendanceEntry {
   /// Who asked for it, when that was a correction. Empty = whoever submitted the sheet.
   overtimeAskedById String?   @map("overtime_asked_by_id") @db.Uuid
   remarks           String?
+  /// Written by this approved leave. The register shows the line as leave, and the rule leave.fixed says who may change it.
+  leaveId           String?   @map("leave_id") @db.Uuid
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company  Company          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   day      AttendanceDay    @relation(fields: [tenantId, dayId, date], references: [tenantId, id, date], onDelete: Cascade)
+  leave    LeaveRequest?    @relation(fields: [tenantId, leaveId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   employee Employee         @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   status   AttendanceStatus @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenantId, employeeId, date])
   @@index([tenantId, dayId])
   @@index([tenantId, statusId])
+  @@index([tenantId, leaveId])
   @@map("attendance_entries")
 }
 
@@ -702,6 +712,73 @@ model AttendanceCorrection {
   @@index([tenantId, siteId, date])
   @@index([tenantId, employeeId, date])
   @@map("attendance_corrections")
+}
+
+/// Paid or unpaid leave for whole days, asked for by HR for one person. Approved, it writes its mark on the register for each day that
+/// counts (`dates`), locked days too. The balance is never stored: see packages/shared/src/leave.ts.
+model LeaveRequest {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  /// Where the person worked on the first day: who may see and decide it.
+  siteId        String    @map("site_id") @db.Uuid
+  /// labor | staff
+  category      String
+  /// The kind of leave: an attendance status meaning paid or unpaid leave.
+  statusId      String    @map("status_id") @db.Uuid
+  fromDate      DateTime  @map("from_date") @db.Date
+  toDate        DateTime  @map("to_date") @db.Date
+  /// The days that count, as the rules said when it was asked for or decided.
+  days          Decimal   @db.Decimal(6, 2)
+  /// Paid leave: how many of those days became unpaid leave because the allowance was used up.
+  unpaidDays    Decimal   @default(0) @map("unpaid_days") @db.Decimal(6, 2)
+  /// Approved: [{ date, code, paid, was }] for every day written on the register, with what it replaced.
+  dates         Json      @default("[]")
+  reason        String
+  /// pending | approved | refused | cancelled
+  status        String
+  requestedBy   String    @map("requested_by")
+  requestedById String    @map("requested_by_id") @db.Uuid
+  requestedAt   DateTime  @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedBy     String?   @map("decided_by")
+  decidedById   String?   @map("decided_by_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
+  note          String?
+
+  company  Company           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+  site     Site              @relation(fields: [tenantId, siteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  kind     AttendanceStatus  @relation(fields: [tenantId, statusId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  entries  AttendanceEntry[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, requestedAt])
+  @@index([tenantId, employeeId, fromDate])
+  @@index([tenantId, siteId])
+  @@map("leave_requests")
+}
+
+/// HR's change of someone's paid leave balance: the balance at the start of a month (`opening`), or days added or taken (`change`).
+/// Never edited: another one sets it right.
+model LeaveAdjustment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  /// The first day of the month it counts for.
+  month      DateTime @db.Date
+  /// opening | change
+  kind       String
+  days       Decimal  @db.Decimal(6, 2)
+  reason     String
+  madeBy     String   @map("made_by")
+  madeById   String   @map("made_by_id") @db.Uuid
+  madeAt     DateTime @default(now()) @map("made_at") @db.Timestamptz(3)
+
+  company  Company  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, employeeId, month])
+  @@map("leave_adjustments")
 }
 
 /// Marks a phone made without internet, as they arrived. The phone gives each send its own id and may send it again: the second time it

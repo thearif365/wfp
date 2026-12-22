@@ -1194,6 +1194,11 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
 .mark-btn.present[aria-pressed="true"], .mark-chip.present { --mark: var(--ok); }
 .mark-btn.absent[aria-pressed="true"], .mark-chip.absent { --mark: var(--danger); }
 .mark-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--radius-sm); font-family: var(--font-sign); font-weight: 600; }
+/* Leave */
+.text-danger { color: var(--danger); }
+tr.row-opened > td { background: var(--hover); }
+.leave-preview { display: grid; gap: 4px; }
+.leave-preview p { margin: 0; }
 .register-work { display: flex; align-items: center; gap: 14px; }
 .register-box { display: flex; align-items: center; gap: 8px; }
 .register-box > span:first-child { color: var(--muted); font-size: .88rem; }

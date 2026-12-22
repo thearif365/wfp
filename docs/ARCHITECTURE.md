@@ -167,14 +167,23 @@ one history with two meanings would be easy to misread.
 | Table | Main fields | Notes |
 |---|---|---|
 | `attendance_days` | site, date, category, status, submitted, approved, locked and reopened, version | One sheet per site, date and category |
-| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks | **Unique employee + date.** The site is that of the sheet |
+| `attendance_entries` | employee, date, site, status, hours, overtime hours, overtime status, remarks, leave | **Unique employee + date.** The site is that of the sheet. `leave_id`: written by approved leave |
 | `attendance_corrections` | person, date, site, old values, requested values, reason, status, asked by, decided by, from a phone | Never edited after a decision. One waiting request per person and date |
 | `offline_sends` | id made on the phone, person, site, date, category, made at (phone), received at, result | The answer a send got, so the same send again gets it again. Not in backups; removed after 30 days |
-| `leave_types`, `leave_requests` | type, dates, days, status, decided by | |
-| `leave_ledger` | employee, type, date, days in or out, source | The balance is the sum, never stored |
+| `leave_requests` | person, site of the first day, kind (an attendance status), from, to, days, unpaid days, the days written with what they replaced, reason, status, asked by, decided by, note | The kinds of leave are the attendance statuses meaning paid or unpaid leave: no second list |
+| `leave_adjustments` | person, month, opening balance or change, days, reason, made by | HR's changes to a balance. Never edited: another one sets it right |
 | `medical_leaves` | employee, dates, notified by, status, certificate file, HR comment | Own process |
 | `notifications` | user, kind, data (site, date, names, copied), link, site, key, made, read at | One row per person. `key` makes it once only (unique per person). No foreign key to the site. Not in backups; a restore empties them |
 | `notification_deliveries` | notification, channel, status (`waiting`, `sent`, `failed`), tries, error, sent at | Only for channels other than the app; one per notification and channel |
+
+**Leave (P6).** HR asks for leave for one person (people on the sites do not sign in); `leave.approval` says whether somebody approves it, and
+`own.leave` whether that may be whoever asked. Which days count follows `leave.holidays` for each date, at the site of that date. Paid leave comes out of a
+balance worked out month by month (`packages/shared/src/leave.ts`): the allowance (`leave.monthly`, read for the first day of the month), what is left over
+(`leave.unused`: expires or carries, with a limit), days above it (`leave.extra`: unpaid, taken from next month, refused), the days of paid leave on the
+register, and HR's adjustments. It starts at the last opening balance HR set, else at the first month with something to count. Approved leave writes its mark on
+the sheet of each day, starting a draft sheet where there is none, locked sheets too: what it replaced is kept on the request and in the log, and comes back
+when the leave is cancelled. The register line carries `leave_id`; `leave.fixed` says whether the timekeeper may change it (people with Change in Leave
+always may), and a changed line makes the leave shorter by that day.
 
 ### Payroll (P7, P8)
 
@@ -329,6 +338,9 @@ Starting values come from the brief; HR confirms them before the first real payr
 | Medical leave, labor | D | Unpaid | Paid, with a limit |
 | Medical certificate | D | Needed after 2 days | Always, never, other number |
 | Leave needs approval | D | Yes | No |
+| Holidays inside a leave count as leave | D | No, only working days | Only between days of leave; always |
+| Leave approved over days already marked | N | Leave replaces the mark; the log keeps it | Correct those days first |
+| Day of leave fixed on the register for the timekeeper | D | Yes | No: the leave is then shorter by that day |
 | Medical leave needs approval | D | Yes | No |
 | Longest medical leave in a row | D | No limit | Any |
 | Medical leave uses ordinary leave | D | No | Yes, or once the medical allowance is used up |
@@ -565,7 +577,7 @@ Corrections and Medical Leave, in English or Urdu.
 | Dated rows for pay, site and rules | Any past day can be worked out again exactly |
 | Pay calculated by pure functions | Hundreds of cases can be tested in seconds |
 | Payroll keeps full copies | It can be printed the same in ten years, whatever changes since |
-| Leave balance is a sum of entries | A stored balance drifts when something is corrected |
+| Leave balance worked out from the register, the rules and HR's adjustments | A stored balance drifts when something is corrected. A day of paid leave counts because it is on the register, however it got there |
 | No ledger | The owner chose payroll only, with an Excel summary for the accountant |
 | Optional phone code uses an authenticator app | Works without SMS cost or an outside service |
 | Reports worked out on request; PDF through the browser's print | Nothing stored can go stale, and no PDF engine to look after on the server |

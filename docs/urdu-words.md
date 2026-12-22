@@ -4,7 +4,7 @@ For an Urdu reader at the company to check. Each line gives the English, then th
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 398 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 401 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -195,6 +195,8 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 398 
 | correctWhy | Write why it must change. | <span dir="rtl">تبدیلی کی وجہ لکھیں۔</span> | |
 | correctWaits | Correction waits for HR | <span dir="rtl">ایچ آر کی منظوری باقی</span> | |
 | corrected | Corrected | <span dir="rtl">درست کی گئی</span> | |
+| onLeave | On leave | <span dir="rtl">چھٹی پر</span> | |
+| onLeaveFixed | On leave. HR can change it. | <span dir="rtl">چھٹی پر ہے۔ ایچ آر اسے بدل سکتا ہے۔</span> | |
 | alsoUnsaved | Not saved yet: | <span dir="rtl">ابھی محفوظ نہیں:</span> | |
 | stillToSend | Still to submit: | <span dir="rtl">ابھی جمع کرانی ہے:</span> | |
 | allOfThem | See all | <span dir="rtl">سب دیکھیں</span> | |
@@ -217,6 +219,7 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 398 
 | droppedWhy.clash | someone else had changed it | <span dir="rtl">کسی اور نے اسے بدل دیا تھا</span> | |
 | droppedWhy.locked | the sheet was locked | <span dir="rtl">حاضری بند ہو چکی تھی</span> | |
 | droppedWhy.waits | a correction for this person already waits for HR | <span dir="rtl">اس فرد کی ایک درستگی پہلے ہی ایچ آر کے پاس ہے</span> | |
+| droppedWhy.leave | on leave that day; HR can change it | <span dir="rtl">اس دن چھٹی پر تھا؛ ایچ آر اسے بدل سکتا ہے</span> | |
 | notSubmittedNote | Not submitted: {1} people not marked yet. Mark them, then submit again. | <span dir="rtl">جمع نہیں ہوئی: {1} افراد کی حاضری باقی ہے۔ ان کی حاضری لگا کر دوبارہ جمع کرائیں۔</span> | |
 | lateNote | It arrived after the time to submit, so it is marked late. | <span dir="rtl">یہ وقت گزرنے کے بعد پہنچی، اس لیے اس پر "دیر سے" لکھا گیا۔</span> | |
 | problemNote | Could not be entered: {1}. | <span dir="rtl">درج نہیں ہو سکی: {1}۔</span> | |
