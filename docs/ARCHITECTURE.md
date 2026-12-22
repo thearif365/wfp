@@ -1,7 +1,7 @@
 # Architecture
 
 How the system is built and why. For developers; the owner's decisions are in [BRIEF.md](BRIEF.md) and the order of work in
-[PHASES.md](PHASES.md). Tables and rules marked P5 to P9 are the design for that phase and do not exist yet. A phase may refine
+[PHASES.md](PHASES.md). Tables and rules marked P6 to P9 are the design for that phase and do not exist yet. A phase may refine
 its part, and then updates this file.
 
 1. [Overview](#1-overview) · 2. [Isolation](#2-who-can-see-what) · 3. [Tables](#3-tables) · 4. [Rules engine](#4-rules-engine) ·

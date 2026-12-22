@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addDays, MODULE_KEYS, rolePermissions, todayIn, type LineValues, type OfflinePack, type PhoneSend, type SendResult, type Sheet } from '@wfp/shared';
 import { createApp } from '../src/app';
 import { provisionCompany } from '../src/services/company-setup';
+import { withContext } from '../src/db/prisma';
+import { exportCompany, restoreCompany } from '../src/modules/backups/backups.service';
 import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
 
 // Attendance without internet: what the phone keeps, and what happens to the marks it sends later.
@@ -18,7 +20,7 @@ const call = (auth: string) => ({
 type Client = ReturnType<typeof call>;
 const day = (n: number) => addDays(todayIn('Asia/Karachi'), n);
 
-let tenantId = '', A = '', B = '', mason = '';
+let tenantId = '', A = '', B = '', mason = '', ownerId = '';
 let keeper: Client, other: Client, hr: Client, boss: Client, stranger: Client;
 const S: Record<string, string> = {};
 let n = 0;
@@ -67,6 +69,7 @@ beforeAll(async () => {
   await user('hr', 'hr-manager', [A, B]);
   await user('boss', 'management', [A, B]);
   await user('stranger', 'hr-manager', [foreign.site.id], foreign.company.id);
+  ownerId = (await makeUser('t_off_owner', PW, 'company_owner', tenantId)).id;
   const all = await Promise.all(['keeper', 'other', 'hr', 'boss', 'stranger'].map((u) => signIn(app, `t_off_${u}`, PW)));
   [keeper, other, hr, boss, stranger] = all.map(call) as [Client, Client, Client, Client, Client];
 });
@@ -204,5 +207,25 @@ describe('marks that arrive later', () => {
       expect(r.body.error).toMatchObject({ code: 'sheet_closed', details: { reason: 'siteOff' } });
     } finally { await admin.site.update({ where: { id: A }, data: { isActive: true } }); }
     expect(await admin.attendanceEntry.count({ where: { tenantId } })).toBe(0);
+  });
+});
+
+describe('backups', () => {
+  it('a backup from before phones sent marks still restores; what phones sent is never in a backup and stays', async () => {
+    const a = await person();
+    await send(keeper, [{ id: a, code: 'P' }], { submit: true });
+    await send(keeper, [{ id: a, code: 'A', was: line('P') }], { submit: true }); // locked by then: a correction from the phone
+    expect(await admin.attendanceCorrection.findFirstOrThrow({ where: { tenantId, employeeId: a } })).toMatchObject({ fromPhone: true });
+    const ctx = { tenantId, userId: ownerId };
+    const file = JSON.parse(JSON.stringify(await withContext(ctx, (tx) => exportCompany(tx, tenantId, 'manual'))));
+    expect(file.tables.offline_sends).toBeUndefined(); // a phone sending again after a restore must still not enter twice
+    // As a file made before Phase 5: corrections had no from_phone.
+    file.columns.attendance_corrections = file.columns.attendance_corrections.filter((c: string) => c !== 'from_phone');
+    for (const row of file.tables.attendance_corrections) delete row.from_phone;
+    const sends = await admin.offlineSend.count({ where: { tenantId } });
+    await withContext(ctx, (tx) => restoreCompany(tx, ctx, tenantId, file), { timeout: 60_000 });
+    expect(await marked(a)).toBe('P');
+    expect(await admin.attendanceCorrection.findFirstOrThrow({ where: { tenantId, employeeId: a } })).toMatchObject({ status: 'pending', fromPhone: false });
+    expect(await admin.offlineSend.count({ where: { tenantId } })).toBe(sends);
   });
 });

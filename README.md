@@ -59,3 +59,18 @@ pnpm build
 ```
 
 The API tests only run on a database whose name ends in `_test`.
+
+## Phones without internet
+
+The built app (`pnpm build`, served by the API) installs on a phone and opens without a signal. Browsers allow this only over
+**https**, or on the computer itself (`localhost`). Over plain http on the office network, a page that is open still keeps its marks,
+but the app does not open without a signal. Put it behind https before timekeepers rely on it.
+
+## Urdu words
+
+```powershell
+pnpm --filter @wfp/web words
+```
+
+writes `docs/urdu-words.md`: every sentence of the timekeeper screens in English and Urdu, for an Urdu reader to check.
+Put their corrections in `apps/web/src/lib/words.ts` or `register-words.ts`, then run it again.

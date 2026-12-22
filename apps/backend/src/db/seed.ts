@@ -164,6 +164,7 @@ async function demo() {
   await demoHolidays(tenantId, sites);
   await demoAttendance(tenantId, sites);
   await demoCorrections(tenantId, sites);
+  await demoPhoneCorrection(tenantId, sites);
   await demoNotifications(tenantId);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
 }
@@ -371,6 +372,38 @@ async function demoCorrections(tenantId: string, sites: Record<string, string>) 
       after: { employee: e.employee.number, name: e.employee.name, date: e.date.toISOString().slice(0, 10), mark: 'HD, 4 h', reason, requestedBy: keeper.name },
     } });
   }
+}
+
+/**
+ * Phase 5: marks from a phone without internet that met another change. The second site's timekeeper marked a worker absent with no signal;
+ * the office had changed that line meanwhile, so it waits for HR as a correction "from a phone without internet". Only while there is none.
+ */
+async function demoPhoneCorrection(tenantId: string, sites: Record<string, string>) {
+  if (await db.attendanceCorrection.count({ where: { tenantId, fromPhone: true } })) return;
+  const keeper = await db.user.findFirst({ where: { tenantId, loginId: 'demo.keeper2' } }), hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } });
+  const absent = await db.attendanceStatus.findFirst({ where: { tenantId, code: 'A' } });
+  if (!keeper || !hr || !absent) return;
+  const e = await db.attendanceEntry.findFirst({
+    where: { tenantId, overtime: 0, status: { code: 'P' }, day: { siteId: sites.S02, category: 'labor', status: 'submitted' }, employee: { corrections: { none: {} } } },
+    include: { employee: true }, orderBy: [{ date: 'desc' }, { employee: { number: 'desc' } }],
+  });
+  if (!e) return;
+  const reason = 'Entered on a phone without internet; someone else had changed this line meanwhile.';
+  const t = await db.attendanceCorrection.create({ data: {
+    tenantId, siteId: sites.S02!, employeeId: e.employeeId, date: e.date, category: 'labor', oldStatusId: e.statusId, oldHours: e.hours, oldRemarks: e.remarks, newStatusId: absent.id, newHours: 0, reason,
+    status: 'pending', requestedBy: keeper.name, requestedById: keeper.id, fromPhone: true,
+  } });
+  await db.auditLog.create({ data: {
+    tenantId, userId: keeper.id, siteId: sites.S02, action: 'create', entity: 'correction', recordId: t.id, before: { mark: 'P, 8 h' },
+    after: { employee: e.employee.number, name: e.employee.name, date: e.date.toISOString().slice(0, 10), mark: 'A', reason, requestedBy: keeper.name, fromPhone: true },
+  } });
+  // A company whose bell already rang gets this one notice too; a new company gets it with the rest.
+  if (!(await db.notification.count({ where: { tenantId } }))) return;
+  await withContext({ userId: '00000000-0000-0000-0000-000000000000', tenantId }, async (tx) => {
+    const site = await tx.site.findUniqueOrThrow({ where: { id: t.siteId } }), date = t.date.toISOString().slice(0, 10);
+    const n = { id: t.id, siteId: t.siteId, date, category: 'labor' as const, site: site.name, employee: e.employee, requestedById: keeper.id };
+    await notify(tx, tenantId, approversAt(await members(tx, tenantId), t.siteId), { kind: 'correction.asked', siteId: t.siteId, link: correctionsLink(n, 'pending'), data: { site: site.name, date, category: 'labor', employee: e.employee.name, by: keeper.name } }, keeper.id);
+  });
 }
 
 /**
