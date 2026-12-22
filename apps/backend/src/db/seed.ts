@@ -168,6 +168,7 @@ async function demo() {
   await demoCorrections(tenantId, sites);
   await demoPhoneCorrection(tenantId, sites);
   await demoLeave(tenantId, sites);
+  await demoUnpaidLeave(tenantId, sites);
   await demoNotifications(tenantId);
   await demoMedical(tenantId, sites);
   console.log(`demo company ready: Demo Construction (4 projects, 4 sites, 6 users, ${await db.employee.count({ where: { tenantId } })} employees)`);
@@ -439,6 +440,23 @@ async function demoLeave(tenantId: string, sites: Record<string, string>) {
     await db.auditLog.create({ data: { tenantId, userId: officer.id, siteId: sites.S02, action: 'create', entity: 'leave', recordId: t.id, after: { employee: two.number, name: two.name, leave: 'PL', from: later.from, to: later.to, days: p.counted, reason: t.reason } } });
   }
   if (three) await withContext(ctx(hr), (tx) => addAdjustment(tx, ctx(hr), { employeeId: three.id, month: today.slice(0, 7), kind: 'opening', days: 6, reason: 'Balance from the old leave register' }));
+}
+
+/** The leave register shows two kinds: a worker of the first site took a day of unpaid leave this month. Only while there is none. */
+async function demoUnpaidLeave(tenantId: string, sites: Record<string, string>) {
+  const unpaid = await db.attendanceStatus.findFirst({ where: { tenantId, code: 'UL' } });
+  if (!unpaid || await db.leaveRequest.count({ where: { tenantId, statusId: unpaid.id } })) return;
+  const hr = await db.user.findFirst({ where: { tenantId, loginId: 'demo.hr' } });
+  const [, worker] = await db.employee.findMany({ where: { tenantId, category: 'labor', leavingDate: null, assignments: { some: { siteId: sites.S01, toDate: null } } }, orderBy: { number: 'asc' } });
+  if (!hr || !worker) return;
+  const ctx = { userId: hr.id, tenantId, role: 'user' as const, loginId: hr.loginId, name: hr.name };
+  const today = todayIn('Asia/Karachi');
+  // A working day earlier this month, or today on the first days of a month.
+  let day = addDays(today, -3);
+  while (new Date(day).getUTCDay() === 0) day = addDays(day, -1);
+  if (day.slice(0, 7) !== today.slice(0, 7)) day = today;
+  await withContext(ctx, (tx) => askLeave(tx, ctx, { employeeId: worker.id, statusId: unpaid.id, from: day, to: day, reason: 'Went to the village for a family matter' }))
+    .catch((e) => console.warn(`demo unpaid leave skipped: ${(e as Error).message}`));
 }
 
 /**

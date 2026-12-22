@@ -5,6 +5,8 @@ import {
   type MedicalDayIn, type MedicalPreview, type MedicalRow, type MedicalRegisterPage, type RuleValue, type Sheet,
 } from '@wfp/shared';
 import { createApp } from '../src/app';
+import { withContext } from '../src/db/prisma';
+import { exportCompany, restoreCompany } from '../src/modules/backups/backups.service';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
 
@@ -340,5 +342,38 @@ describe('who may do what', () => {
     await report(hr, p, '2026-03-06', '2026-03-06');
     const r = await keeper.post('/attendance/corrections', { siteId: A, date: '2026-03-06', category: 'staff', employeeId: p, statusId: S.P, reason: 'Came to work' });
     expect([r.status, message(r)]).toEqual([400, 'Person 1 is on medical leave on this day. Ask HR to change the medical leave.']);
+  });
+});
+
+// Last in this file: a restore signs everybody out.
+describe('a backup', () => {
+  it('keeps leave, medical leave, certificates and their marks; one from before Phase 6 still restores', async () => {
+    const owner = (await makeUser('t_med_owner', PW, 'company_owner', tenantId)).id, ctx = { tenantId, userId: owner };
+    const p = await person(), q = await person();
+    const t = (await report(keeper, p, '2026-03-02', '2026-03-05')).body.data as MedicalRow;
+    expect((await keeper.file(`/medical-leave/${t.id}/certificate?name=c.png`, PNG)).status).toBe(200);
+    expect((await officer.post('/medical-leave/decide', { ids: [t.id], approve: true })).status).toBe(200);
+    expect((await hr.post('/leave', { employeeId: q, statusId: S.PL, from: '2026-03-10', to: '2026-03-10', reason: 'Family' })).status).toBe(201);
+    const before = [await marks(p), await marks(q)];
+    expect(before[0]).toHaveLength(4);
+    const made = JSON.stringify(await withContext(ctx, (tx) => exportCompany(tx, tenantId, 'manual')));
+
+    await withContext(ctx, (tx) => restoreCompany(tx, ctx, tenantId, JSON.parse(made)), { timeout: 60_000 });
+    expect([await marks(p), await marks(q)]).toEqual(before);
+    expect(await admin.medicalLeave.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ status: 'approved', certificateId: expect.any(String) });
+    expect(await admin.employeeFile.count({ where: { tenantId, kind: 'certificate' } })).toBe(1);
+    expect(await admin.leaveRequest.count({ where: { tenantId, status: 'approved' } })).toBe(1);
+    expect(await admin.attendanceEntry.count({ where: { tenantId, leaveId: { not: null } } })).toBe(1);
+
+    // As a file made before Phase 6: no leave or medical leave tables, register lines without leave_id and medical_id, no certificates.
+    const old = JSON.parse(made);
+    for (const name of ['leave_requests', 'leave_adjustments', 'medical_leaves']) { delete old.tables[name]; delete old.columns[name]; }
+    old.columns.attendance_entries = old.columns.attendance_entries.filter((c: string) => c !== 'leave_id' && c !== 'medical_id');
+    for (const row of old.tables.attendance_entries) { delete row.leave_id; delete row.medical_id; }
+    old.tables.employee_files = old.tables.employee_files.filter((r: { kind: string }) => r.kind !== 'certificate');
+    await withContext(ctx, (tx) => restoreCompany(tx, ctx, tenantId, old), { timeout: 60_000 });
+    expect(await marks(p)).toEqual(before[0]!.map((m) => m.replace(' medical', '')));
+    expect(await admin.medicalLeave.count({ where: { tenantId } })).toBe(0);
+    expect(await admin.leaveRequest.count({ where: { tenantId } })).toBe(0);
   });
 });

@@ -397,6 +397,9 @@ then marked read. **See all notifications** opens the whole list, where you can 
 | Day opened again | Whoever submitted it, and the site's timekeepers |
 | Correction asked | The people who approve attendance at that site |
 | Correction decided | Whoever asked for it |
+| Medical leave reported | The people who approve medical leave at that site, also when it needed no approval |
+| Medical leave decided | Whoever reported it: approved, refused, or a comment from HR |
+| Leave shortened on the register | The people who approve leave (or medical leave) at that site, when a day of approved leave was changed on the register |
 
 - Nobody is told about what they did themselves, and nobody sees another person's notifications.
 - **Timekeepers** are the people named as timekeeper on the site. If nobody is named, everybody who may enter its attendance and does not approve it.

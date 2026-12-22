@@ -57,11 +57,11 @@ export const MODULES = [
   },
   {
     key: 'leave', name: 'Leave', phase: 6, group: 'time', icon: 'CalendarOff',
-    pages: [{ path: '/leave', label: 'Leave', icon: 'CalendarOff', need: 'view', keywords: 'paid leave balance request holiday unpaid', built: true }],
+    pages: [{ path: '/leave', label: 'Leave', icon: 'CalendarOff', need: 'view', keywords: 'paid leave balance request holiday unpaid' }],
   },
   {
     key: 'medical', name: 'Medical Leave', phase: 6, group: 'time', icon: 'Stethoscope',
-    pages: [{ path: '/medical-leave', label: 'Medical Leave', icon: 'Stethoscope', need: 'view', keywords: 'sick ill certificate doctor', built: true }],
+    pages: [{ path: '/medical-leave', label: 'Medical Leave', icon: 'Stethoscope', need: 'view', keywords: 'sick ill certificate doctor' }],
   },
   {
     key: 'payroll', name: 'Payroll', phase: 7, group: 'payroll', icon: 'Wallet',
@@ -80,7 +80,7 @@ export const MODULES = [
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 5;
+export const BUILT_PHASE: number = 6;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
