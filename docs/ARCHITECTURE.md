@@ -542,6 +542,19 @@ People see only what they have rights to. Frozen attendance is a
 filter in Attendance History, not a separate page. The timekeeper gets Daily Attendance as the home page, with History,
 Corrections and Medical Leave, in English or Urdu.
 
+**English and Urdu** (`web/src/lib/language.ts`, `words.ts`, `register-words.ts`):
+
+- One choice per device (`localStorage`), shared by every screen through a small store; it survives sign-out, so the sign-in page keeps it.
+- A screen that has Urdu wraps itself in `<Speaks lang>`: `lang` and `dir="rtl"` on its root, and a React context that the shared parts
+  (filter box, pager, loading and empty notes, export buttons) read for their own words. Outside a `<Speaks>` they stay English, so an
+  office screen never turns half Urdu.
+- Urdu is for the timekeeper's screens: menu, Home, register, History, Pending, Corrections, Notifications, sign-in. Office screens, Excel
+  files and server messages stay English. Words live in plain objects, English and Urdu side by side with one type, so a missing Urdu line
+  fails the typecheck; a test also checks that every Urdu line has Urdu letters in it.
+- Marks carry the company's own Urdu name of the status (`nameUr`), so History and Corrections say what the register says.
+- `pnpm --filter @wfp/web words` writes `docs/urdu-words.md` from these objects: every sentence in English and Urdu, with a column for an
+  Urdu reader's corrections. It is made from the code, never edited by hand.
+
 ## 11. Decisions and reasons
 
 | Decision | Reason |

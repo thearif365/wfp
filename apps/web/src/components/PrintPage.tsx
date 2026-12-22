@@ -5,6 +5,8 @@ import { useAuth } from '@/lib/auth';
 import { currentBrand } from '@/lib/brand';
 import { saveBlob, sendFile } from '@/lib/share';
 import { toast } from '@/lib/toast';
+import { useWords } from '@/lib/language';
+import { UI_WORDS } from '@/lib/words';
 import { makeXlsx, type XlsxCell } from '@/lib/xlsx';
 
 /**
@@ -20,6 +22,7 @@ import { makeXlsx, type XlsxCell } from '@/lib/xlsx';
  */
 export function ExportButtons({ disabled, rows, name, prepare }: { disabled?: boolean; rows?: () => XlsxCell[][]; name?: string; prepare?: () => Promise<void> }) {
   const [busy, setBusy] = useState<'' | 'print' | 'pdf' | 'excel' | 'email'>('');
+  const w = useWords(UI_WORDS);
   const latestRows = useRef(rows); // after `prepare` the page has drawn again, with more rows
   latestRows.current = rows;
   const run = (what: 'print' | 'pdf' | 'excel' | 'email') => async (e: MouseEvent<HTMLButtonElement>) => {
@@ -50,18 +53,18 @@ export function ExportButtons({ disabled, rows, name, prepare }: { disabled?: bo
     } finally { setBusy(''); }
   };
   return (
-    <div className="btn-group no-print" role="group" aria-label="Print and export">
-      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('print')} title="Print (Ctrl+P)">
-        <Icon name="Printer" size={16} />Print
+    <div className="btn-group no-print" role="group" aria-label={w.exportGroup}>
+      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('print')} title={w.printTip}>
+        <Icon name="Printer" size={16} />{w.print}
       </button>
-      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('pdf')} title="Download as a PDF file">
-        <Icon name="FileDown" size={16} />{busy === 'pdf' ? 'Making…' : 'PDF'}
+      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('pdf')} title={w.pdfTip}>
+        <Icon name="FileDown" size={16} />{busy === 'pdf' ? w.making : 'PDF'}
       </button>
-      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('excel')} title="Download as an Excel file">
-        <Icon name="Sheet" size={16} />{busy === 'excel' ? 'Making…' : 'Excel'}
+      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('excel')} title={w.excelTip}>
+        <Icon name="Sheet" size={16} />{busy === 'excel' ? w.making : 'Excel'}
       </button>
-      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('email')} title="Send the PDF by email">
-        <Icon name="Mail" size={16} />{busy === 'email' ? 'Making…' : 'Email'}
+      <button type="button" className="btn" disabled={disabled || !!busy} onClick={run('email')} title={w.emailTip}>
+        <Icon name="Mail" size={16} />{busy === 'email' ? w.making : w.email}
       </button>
     </div>
   );

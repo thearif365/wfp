@@ -8,7 +8,9 @@ import { useAuth } from '@/lib/auth';
 import { PENDING, type PendingPage } from '@/lib/attendance';
 import { TRANSFERS, type TransferPage } from '@/lib/employees';
 import { toDecide, useRules } from '@/lib/rules';
-import { buildNav, splitByReady } from '@/lib/nav';
+import { buildNav, navIn, splitByReady } from '@/lib/nav';
+import { Speaks, useLanguage } from '@/lib/language';
+import { HOME_WORDS, type HomeWords } from '@/lib/words';
 
 interface Project { id: string; name: string }
 interface Person { id: string; role: SitePersonRole; name: string; toDate: string | null; needsRights: boolean }
@@ -27,24 +29,25 @@ export function siteNeeds(s: Pick<BoardSite, 'kind' | 'people'>): string | null 
  */
 export function HomePage() {
   const { me } = useAuth();
+  const [lang] = useLanguage(), w = HOME_WORDS[lang];
   if (!me) return null;
-  const { ready, later } = splitByReady(buildNav(me).groups);
+  const { ready, later } = splitByReady(navIn(lang, buildNav(me)).groups);
   const maySee = me.role !== 'platform_owner' && can(me, 'projects');
 
   return (
-    <div className="home">
+    <Speaks lang={me.role === 'platform_owner' ? 'en' : lang} className="home">
       <header className="home-head">
-        <h1>Hello, {me.user.name.split(' ')[0]}</h1>
-        <p className="subtitle">{me.role === 'platform_owner' ? 'You run the platform.' : me.role === 'user' && !me.sites.length ? 'You have no sites yet. Ask your administrator to give you access.' : me.company?.name}</p>
+        <h1>{w.hello(me.user.name.split(' ')[0]!)}</h1>
+        <p className="subtitle">{me.role === 'platform_owner' ? 'You run the platform.' : me.role === 'user' && !me.sites.length ? w.noSites : me.company?.name}</p>
       </header>
 
-      {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers />}
-      {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules />}
-      {me.role !== 'platform_owner' && hasRight(me, 'attendance.approve') && <MissingSheets />}
+      {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers w={w} />}
+      {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules w={w} />}
+      {me.role !== 'platform_owner' && hasRight(me, 'attendance.approve') && <MissingSheets w={w} />}
       {maySee && <SiteBoards />}
       {me.role === 'user' && !maySee && me.sites.length > 0 && (
         <section>
-          <h2>{me.sites.length === 1 ? 'Your site' : 'Your sites'}</h2>
+          <h2>{me.sites.length === 1 ? w.yourSite : w.yourSites}</h2>
           <div className="boards">
             {me.sites.map((s) => <div key={s.id} className="board"><div className="board-band"><span>{s.code}</span></div><div className="board-body"><strong className="board-name">{s.name}</strong></div></div>)}
           </div>
@@ -62,34 +65,34 @@ export function HomePage() {
 
       {later.length > 0 && (
         <details className="later-pages">
-          <summary>Still being built</summary>
-          <ul>{later.flatMap((g) => g.items).map((i) => <li key={i.to}><Icon name={i.icon} size={16} /><span>{i.label}</span><span className="muted small">Phase {i.note!.slice(1)}</span></li>)}</ul>
+          <summary>{w.later}</summary>
+          <ul>{later.flatMap((g) => g.items).map((i) => <li key={i.to}><Icon name={i.icon} size={16} /><span>{i.label}</span><span className="muted small">{w.phase(i.note!.slice(1))}</span></li>)}</ul>
         </details>
       )}
-    </div>
+    </Speaks>
   );
 }
 
 /** Transfers this person can say yes or no to. Nothing shows when none wait. */
-function WaitingTransfers() {
+function WaitingTransfers({ w }: { w: HomeWords }) {
   const data = useQuery({ queryKey: ['employees', 'transfers', 'waiting'], queryFn: () => get<TransferPage>(`${TRANSFERS}?status=pending&pageSize=500`) });
   const n = data.data?.rows.filter((t) => t.mayDecide && !t.needsOther).length ?? 0;
   if (!n) return null;
-  return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{n === 1 ? '1 site transfer waits' : `${n} site transfers wait`} for your approval</span><Icon name="ChevronRight" size={16} /></Link>;
+  return <Link to="/employees/transfers?status=pending" className="alert warn home-note"><Icon name="ArrowRightLeft" size={16} /><span>{w.transfers(n)}</span><Icon name="ChevronRight" size={16} className="flip-rtl" /></Link>;
 }
 
 /** Days whose attendance did not come in time, at the sites this person looks after. */
-function MissingSheets() {
+function MissingSheets({ w }: { w: HomeWords }) {
   const n = useQuery({ queryKey: ['attendance', 'pending', 'home'], queryFn: () => get<PendingPage>(`${PENDING}?due=overdue&pageSize=1`) }).data?.total ?? 0;
   if (!n) return null;
-  return <Link to="/attendance/pending?due=overdue" className="alert warn home-note"><Icon name="Clock" size={16} /><span>{n === 1 ? '1 attendance sheet is' : `${n} attendance sheets are`} overdue</span><Icon name="ChevronRight" size={16} /></Link>;
+  return <Link to="/attendance/pending?due=overdue" className="alert warn home-note"><Icon name="Clock" size={16} /><span>{w.overdue(n)}</span><Icon name="ChevronRight" size={16} className="flip-rtl" /></Link>;
 }
 
 /** Rule changes this person can say yes or no to. */
-function WaitingRules() {
+function WaitingRules({ w }: { w: HomeWords }) {
   const n = toDecide(useRules().data).length;
   if (!n) return null;
-  return <Link to="/rules" className="alert warn home-note"><Icon name="Scale" size={16} /><span>{n === 1 ? '1 rule change waits' : `${n} rule changes wait`} for your approval</span><Icon name="ChevronRight" size={16} /></Link>;
+  return <Link to="/rules" className="alert warn home-note"><Icon name="Scale" size={16} /><span>{w.rules(n)}</span><Icon name="ChevronRight" size={16} className="flip-rtl" /></Link>;
 }
 
 const rank = (x: { s: BoardSite; needs: string | null }) => (x.needs ? 0 : x.s.kind === 'site' ? 1 : 2);

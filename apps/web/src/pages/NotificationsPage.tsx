@@ -6,7 +6,8 @@ import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ListHeader, Pager, Segmented, TableState } from '@/components/ui';
 import { get } from '@/lib/api';
 import { NOTIFICATIONS, useMarkRead, useNotificationWords, useWhen, type NotificationPage } from '@/lib/notifications';
-import { useLanguage, type Language } from '@/lib/register';
+import { Speaks, useLanguage, type Language } from '@/lib/language';
+import { NOTE_WORDS, UI_WORDS } from '@/lib/words';
 import { useWholeList } from '@/lib/wholeList';
 
 type Show = 'all' | 'unread';
@@ -17,7 +18,7 @@ export function NotificationsPage() {
   const [show, setShow] = useState<Show>('all');
   const [typed, setTyped] = useState('');
   const [page, setPage] = useState(1);
-  const [lang, setLang] = useLanguage();
+  const [lang, setLang] = useLanguage(), t = NOTE_WORDS[lang], ui = UI_WORDS[lang];
   const { words } = useNotificationWords();
   const when = useWhen();
   const mark = useMarkRead();
@@ -38,40 +39,40 @@ export function NotificationsPage() {
   const excel = () => [['When', 'Title', 'Details', 'Read'], ...rows.map((n) => { const w = words(n); return [when(n.createdAt), w.title, w.body, n.readAt ? 'Yes' : 'No']; })];
 
   return (
-    <div className="report-page">
-      <ListHeader title="Notifications" subtitle={d ? (d.unread ? `${d.unread} unread` : 'All read') : undefined} search={typed} onSearch={setTyped}
+    <Speaks lang={lang} className="report-page">
+      <ListHeader title={t.title} subtitle={d ? (d.unread ? t.unread(d.unread) : t.allRead) : undefined} search={typed} onSearch={setTyped}
         tools={<>
-          {!!d?.unread && <button type="button" className="btn" onClick={() => mark.mutate({ all: true })} disabled={mark.isPending}>Mark all read</button>}
+          {!!d?.unread && <button type="button" className="btn" onClick={() => mark.mutate({ all: true })} disabled={mark.isPending}>{t.markAllRead}</button>}
           <ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />
         </>}
         filters={<>
-          <Segmented<Show> label="Show" value={show} onChange={setShow} options={[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }]} />
-          <Segmented<Language> label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
-          <Link className="btn small" to="/profile#notifications">Choose what you get</Link>
+          <Segmented<Show> label={t.show} value={show} onChange={setShow} options={[{ value: 'all', label: t.all }, { value: 'unread', label: t.unreadOnly }]} />
+          <Segmented<Language> label="Language / زبان" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
+          <Link className="btn small" to="/profile#notifications">{t.choose}</Link>
         </>} />
-      <PrintHead title="Notifications" details={[show === 'unread' ? 'Unread only' : 'All', q && `Filter: ${typed.trim()}`, !complete && `page ${page} of ${pages}`]} />
+      <PrintHead title={t.title} details={[show === 'unread' ? t.printUnread : t.printAll, q && ui.filtered(typed.trim()), !complete && ui.pageOf(page, pages)]} />
       <div className="table-wrap table-scroll">
-        <table className="grid phone-cards notice-table" dir={lang === 'ur' ? 'rtl' : undefined} lang={lang}>
-          <thead><tr><th>Notification</th><th>When</th><th>State</th><th className="no-print" aria-label="Actions" /></tr></thead>
+        <table className="grid phone-cards notice-table">
+          <thead><tr><th>{t.notification}</th><th>{t.when}</th><th>{t.state}</th><th className="no-print" aria-label="Actions" /></tr></thead>
           <tbody>{rows.map((n) => {
             const w = words(n);
             return (
               <tr key={n.id} className={n.readAt ? undefined : 'unread'}>
                 <td className="card-title"><div className="cell-main">{w.title}</div><div className="notice-body">{w.body}</div></td>
-                <td data-label="When" className="nowrap">{when(n.createdAt)}</td>
-                <td data-label="State">{n.readAt ? <span className="muted">Read</span> : <Badge tone="warn">Unread</Badge>}</td>
+                <td data-label={t.when} className="nowrap">{when(n.createdAt)}</td>
+                <td data-label={t.state}>{n.readAt ? <span className="muted">{t.read}</span> : <Badge tone="warn">{t.unreadBadge}</Badge>}</td>
                 <td className="no-print nowrap row-acts">
-                  {n.link && <button type="button" className="btn small" onClick={() => open(n)}>Open</button>}
-                  <button type="button" className="btn small" onClick={() => mark.mutate({ ids: [n.id], read: !n.readAt })}>{n.readAt ? 'Mark unread' : 'Mark read'}</button>
+                  {n.link && <button type="button" className="btn small" onClick={() => open(n)}>{t.open}</button>}
+                  <button type="button" className="btn small" onClick={() => mark.mutate({ ids: [n.id], read: !n.readAt })}>{n.readAt ? t.markUnread : t.markRead}</button>
                 </td>
               </tr>
             );
           })}</tbody>
         </table>
         <TableState loading={data.isLoading} error={data.error ?? mark.error} empty={!!d && !rows.length}
-          emptyText={q ? 'Nothing matches.' : show === 'unread' ? 'Nothing unread.' : 'No notifications yet. They come when something needs your attention.'} />
+          emptyText={q ? t.nothingMatches : show === 'unread' ? t.nothingUnread : t.none} />
       </div>
-      {d && d.total > 0 && <Pager total={q && complete ? rows.length : d.total} one="notification" many="notifications" page={page} pages={complete ? 1 : pages} onPage={setPage} />}
-    </div>
+      {d && d.total > 0 && <Pager total={q && complete ? rows.length : d.total} one={t.one} many={t.many} page={page} pages={complete ? 1 : pages} onPage={setPage} />}
+    </Speaks>
   );
 }

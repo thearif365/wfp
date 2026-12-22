@@ -10,6 +10,7 @@ import { PENDING, type PendingPage } from '@/lib/attendance';
 import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
+import { Speaks } from '@/lib/language';
 import { keepMarks, mayEnterOffline, noConnection, packOf, refreshKept, sendWaiting, useOutbox, waitingFor, withWaiting } from '@/lib/offline';
 import {
   changed, keepUnsaved, lineProblem, marksOf, readUnsaved, REGISTER, sheetKey, toSend, totals, useLanguage, useRegisterSites, useSheet, useUnsaved, withStatus, WORDS,
@@ -45,7 +46,7 @@ export function RegisterPage() {
   const site = list.find((s) => s.id === siteId), s = sheet.data;
 
   return (
-    <div className="report-page register-page" dir={lang === 'ur' ? 'rtl' : undefined} lang={lang}>
+    <Speaks lang={lang} className="report-page register-page">
       <PageHeader wideTitle title={w.title} subtitle={site && <bdi>{[site.name, site.project?.name].filter(Boolean).join(', ')}</bdi>} badge={s && <States s={s} w={w} here={waitingFor(user, { siteId: s.site.id, date: s.date, category: s.category }).some((x) => x.submit)} />}
         actions={<>
           {s && <ExportButtons name={`Attendance ${s.site.code} ${s.date} ${s.category}`} disabled={!s.people.some((p) => p.entry)} rows={() => excel(s, fmt.date(s.date))} />}
@@ -71,7 +72,7 @@ export function RegisterPage() {
       {(sites.error || sheet.error) ? <Failed error={sites.error ?? sheet.error} w={w} notKept /> : !s ? <p className="table-note loading">{w.loading}</p>
         : s.kept && !mayEnterOffline(packOf(user), getToken()) ? <p className="alert warn" role="alert">{w.signInFirst}</p>
         : <Register key={`${s.site.id}${s.date}${s.category}`} sheet={s} user={user} userName={me!.user.name} w={w} lang={lang} />}
-    </div>
+    </Speaks>
   );
 }
 

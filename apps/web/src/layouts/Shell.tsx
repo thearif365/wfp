@@ -9,12 +9,14 @@ import { CreateMenu } from '@/components/CreateMenu';
 import { GlobalSearch } from '@/components/GlobalSearch';
 import { TopNav } from '@/components/TopNav';
 import { Icon } from '@/components/Icon';
-import { Avatar } from '@/components/ui';
+import { Avatar, Segmented } from '@/components/ui';
 import { BrandMark, PrintFooter } from '@/components/BrandMark';
 import { useBrand } from '@/lib/brand';
 import { useAuth } from '@/lib/auth';
 import { favoriteItems, useFavorites } from '@/lib/favorites';
-import { allNavItems, buildNav, type NavItem } from '@/lib/nav';
+import { allNavItems, buildNav, itemIn, navIn, type NavItem } from '@/lib/nav';
+import { useLanguage, type Language } from '@/lib/language';
+import { SHELL_WORDS, type ShellWords } from '@/lib/words';
 
 const COLLAPSED_KEY = 'wfp.navCollapsed';
 const readCollapsed = (): string[] => { try { return JSON.parse(window.localStorage?.getItem(COLLAPSED_KEY) ?? '[]'); } catch { return []; } };
@@ -22,7 +24,7 @@ const readCollapsed = (): string[] => { try { return JSON.parse(window.localStor
 type Favs = ReturnType<typeof useFavorites>;
 
 /** A menu line with a star to add it to (or take it off) Favourites. In Favourites it can be dragged to reorder. */
-function Item({ item, favs, drag }: { item: NavItem; favs?: Favs; drag?: { dragging: string | null; setDragging: (to: string | null) => void } }) {
+function Item({ item, favs, drag, w }: { item: NavItem; favs?: Favs; drag?: { dragging: string | null; setDragging: (to: string | null) => void }; w: ShellWords }) {
   const on = favs?.isFavorite(item.to) ?? false;
   return (
     <div className={`nav-row${item.note ? ' later' : ''}${drag?.dragging === item.to ? ' dragging' : ''}`}
@@ -37,7 +39,7 @@ function Item({ item, favs, drag }: { item: NavItem; favs?: Favs; drag?: { dragg
       </NavLink>
       {favs && (
         <button type="button" className={`nav-star${on ? ' on' : ''}`} onClick={() => favs.toggle(item.to)}
-          title={on ? 'Remove from Favourites' : 'Add to Favourites'} aria-label={`${on ? 'Remove' : 'Add'} ${item.label} ${on ? 'from' : 'to'} Favourites`} aria-pressed={on}>
+          title={on ? w.removeFavourite : w.addFavourite} aria-label={on ? w.removePage(item.label) : w.addPage(item.label)} aria-pressed={on}>
           <Icon name="Star" size={14} />
         </button>
       )}
@@ -51,6 +53,9 @@ function Item({ item, favs, drag }: { item: NavItem; favs?: Favs; drag?: { dragg
  */
 export function Shell() {
   const { me, logout } = useAuth();
+  const [lang, setLang] = useLanguage(), w = SHELL_WORDS[lang], ur = lang === 'ur';
+  /** The menu, the user menu and the top bar speak the language of this device; right to left in Urdu. */
+  const say = { lang, dir: ur ? 'rtl' : undefined } as const;
   const brand = useBrand();
   const navigate = useNavigate();
   const location = useLocation();
@@ -72,10 +77,10 @@ export function Shell() {
   }, []);
 
   if (!me) return null;
-  const { home, groups } = buildNav(me);
+  const { home, groups } = navIn(lang, buildNav(me));
   // Company setting: the menu across the top on a computer (phones keep the slide-in side menu).
   const top = me.role !== 'platform_owner' && me.settings?.menuPlace === 'top';
-  const favorites = favoriteItems(favs.paths, allNavItems(me));
+  const favorites = favoriteItems(favs.paths, allNavItems(me)).map((i) => (i.to === '/' ? home : itemIn(lang, i)));
   const favShut = collapsed.includes('favorites');
   const toggleGroup = (key: string) => {
     const next = collapsed.includes(key) ? collapsed.filter((k) => k !== key) : [...collapsed, key];
@@ -83,16 +88,18 @@ export function Shell() {
     try { window.localStorage?.setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
   };
 
+  const role = me.role === 'platform_owner' || !ur ? ROLE_LABELS[me.role] : me.role === 'company_owner' ? w.owner : w.user;
   const userItems = (down: boolean) => (
-    <div className={`popover${down ? ' down' : ''}`}>
+    <div className={`popover${down ? ' down' : ''}`} {...say}>
       <div className="popover-head">
-        <span className="muted small">{ROLE_LABELS[me.role]}</span>
-        <span className="small">{me.user.loginId}</span>
+        <span className="muted small">{role}</span>
+        <span className="small" dir="ltr">{me.user.loginId}</span>
       </div>
-      <button type="button" className="popover-item" onClick={() => navigate('/profile')}><Icon name="UserRound" size={16} />My profile and theme</button>
-      {me.company && me.role !== 'platform_owner' && <button type="button" className="popover-item" onClick={() => navigate('/notifications')}><Icon name="Bell" size={16} />Notifications</button>}
-      <button type="button" className="popover-item" onClick={() => navigate('/help')}><Icon name="CircleHelp" size={16} />User manual</button>
-      <button type="button" className="popover-item" onClick={logout}><Icon name="LogOut" size={16} />Sign out</button>
+      {me.role !== 'platform_owner' && <div className="popover-lang"><Segmented<Language> label={w.language} value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} /></div>}
+      <button type="button" className="popover-item" onClick={() => navigate('/profile')}><Icon name="UserRound" size={16} />{w.profile}</button>
+      {me.company && me.role !== 'platform_owner' && <button type="button" className="popover-item" onClick={() => navigate('/notifications')}><Icon name="Bell" size={16} />{w.notifications}</button>}
+      <button type="button" className="popover-item" onClick={() => navigate('/help')}><Icon name="CircleHelp" size={16} />{w.manual}</button>
+      <button type="button" className="popover-item" onClick={logout}><Icon name="LogOut" size={16} />{w.signOut}</button>
     </div>
   );
 
@@ -110,15 +117,15 @@ export function Shell() {
 
         <CreateMenu />
 
-        <nav className="nav">
-          <Item item={home} />
+        <nav className="nav" {...say}>
+          <Item item={home} w={w} />
           {favorites.length > 0 && (
             <div className="nav-group nav-favorites">
               <button type="button" className="nav-group-head" onClick={() => toggleGroup('favorites')} aria-expanded={!favShut}>
-                <span>Favourites</span>
+                <span>{w.favourites}</span>
                 <Icon name={favShut ? 'ChevronRight' : 'ChevronDown'} size={14} />
               </button>
-              {!favShut && favorites.map((i) => <Item key={i.to} item={i} favs={favs} drag={{ dragging, setDragging }} />)}
+              {!favShut && favorites.map((i) => <Item key={i.to} item={i} favs={favs} drag={{ dragging, setDragging }} w={w} />)}
             </div>
           )}
           {groups.map((g) => {
@@ -127,9 +134,9 @@ export function Shell() {
               <div key={g.key} className="nav-group">
                 <button type="button" className="nav-group-head" onClick={() => toggleGroup(g.key)} aria-expanded={!shut}>
                   <span>{g.label}</span>
-                  <Icon name={shut ? 'ChevronRight' : 'ChevronDown'} size={14} />
+                  <Icon name={shut ? (ur ? 'ChevronLeft' : 'ChevronRight') : 'ChevronDown'} size={14} />
                 </button>
-                {!shut && g.items.map((i) => <Item key={i.to} item={i} favs={favs} />)}
+                {!shut && g.items.map((i) => <Item key={i.to} item={i} favs={favs} w={w} />)}
               </div>
             );
           })}
@@ -139,7 +146,7 @@ export function Shell() {
           {menuOpen && userItems(false)}
           <button type="button" className={`user-button${menuOpen ? ' active' : ''}`} onClick={() => setMenuOpen((o) => !o)}>
             <Avatar name={me.user.name} />
-            <span className="user-text"><span className="user-name">{me.user.name}</span><span className="user-role">{ROLE_LABELS[me.role]}</span></span>
+            <span className="user-text" {...say}><span className="user-name">{me.user.name}</span><span className="user-role">{role}</span></span>
           </button>
         </div>
       </aside>
@@ -169,12 +176,12 @@ export function Shell() {
         )}
         <header className="topbar">
           {location.pathname !== '/' && (
-            <button type="button" className="icon-btn mobile-only" onClick={goBack} aria-label="Back" title="Back"><Icon name="ArrowLeft" /></button>
+            <button type="button" className="icon-btn mobile-only" onClick={goBack} aria-label={w.back} title={w.back}><Icon name="ArrowLeft" /></button>
           )}
-          <button type="button" className="icon-btn mobile-only" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Icon name="Menu" /></button>
+          <button type="button" className="icon-btn mobile-only" onClick={() => setSidebarOpen(true)} aria-label={w.openMenu}><Icon name="Menu" /></button>
           <GlobalSearch />
-          <TodayTag />
-          <SitePicker />
+          <TodayTag lang={lang} />
+          <SitePicker w={w} />
           <NotificationBell />
           <OfflineKeeper />
         </header>

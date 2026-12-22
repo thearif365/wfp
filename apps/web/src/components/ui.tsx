@@ -4,6 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/lib/api';
 import { askConfirm } from '@/lib/confirm';
 import { toast } from '@/lib/toast';
+import { useWords } from '@/lib/language';
+import { UI_WORDS } from '@/lib/words';
 import { Icon } from './Icon';
 
 /*
@@ -109,8 +111,9 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'ok' | 'warn' | '
 
 /** Shows an API error in plain words (with field details when there are any). */
 export function ErrorText({ error }: { error: unknown }) {
+  const w = useWords(UI_WORDS);
   if (!error) return null;
-  const msg = error instanceof Error ? error.message : 'Something went wrong.';
+  const msg = error instanceof Error ? error.message : w.wrong;
   const details = error instanceof ApiError && error.details ? Object.entries(error.details).map(([k, v]) => `${k}: ${v.join(', ')}`) : [];
   return <div className="alert danger" role="alert">{msg}{details.length > 0 && <ul>{details.map((d) => <li key={d}>{d}</li>)}</ul>}</div>;
 }
@@ -220,10 +223,11 @@ export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel 
     return () => window.removeEventListener('keydown', onKey);
   }, [onAdd]);
   useAddParam(onAdd);
+  const w = useWords(UI_WORDS);
   const box = (
     <span className="filter">
       <Icon name="Search" size={16} />
-      <input placeholder="Filter this list" value={search} onChange={(e) => onSearch(e.target.value)} />
+      <input placeholder={w.filter} value={search} onChange={(e) => onSearch(e.target.value)} />
     </span>
   );
   return (
@@ -245,15 +249,16 @@ export function ListHeader({ title, subtitle, search, onSearch, onAdd, addLabel 
  * Loading, error or empty note under a table. When empty, `emptyAdd` shows a button that opens the page's own Add form
  * (the same as the Add button at the top), and `emptyLink` a button to another page: say what to do next.
  */
-export function TableState({ loading, error, empty, emptyText = 'Nothing here yet.', emptyAdd, emptyLink }: {
+export function TableState({ loading, error, empty, emptyText, emptyAdd, emptyLink }: {
   loading?: boolean; error?: unknown; empty?: boolean; emptyText?: string; emptyAdd?: string; emptyLink?: { label: string; to: string };
 }) {
-  if (loading) return <p className="table-note loading">Loading…</p>;
+  const w = useWords(UI_WORDS);
+  if (loading) return <p className="table-note loading">{w.loading}</p>;
   if (error) return <ErrorText error={error} />;
   if (!empty) return null;
   return (
     <div className="table-note empty-state">
-      <span>{emptyText}</span>
+      <span>{emptyText ?? w.nothing}</span>
       {emptyAdd && <EmptyAdd label={emptyAdd} />}
       {emptyLink && <Link className="btn" to={emptyLink.to}><Icon name="Plus" size={16} />{emptyLink.label}</Link>}
     </div>
@@ -267,13 +272,14 @@ function EmptyAdd({ label }: { label: string }) {
 
 /** Under a list: how many there are, and the buttons to the other pages. `pages` = 1 when everything is on the screen. */
 export function Pager({ total, one, many, page, pages, onPage }: { total: number; one: string; many: string; page: number; pages: number; onPage: (p: number) => void }) {
+  const w = useWords(UI_WORDS);
   return (
     <div className="pager no-print">
-      <span>{total.toLocaleString('en')} {total === 1 ? one : many}{pages > 1 && ` · page ${page} of ${pages}`}</span>
+      <span>{total.toLocaleString('en')} {total === 1 ? one : many}{pages > 1 && ` · ${w.pageOf(page, pages)}`}</span>
       {pages > 1 && (
         <span className="pager-buttons">
-          <button type="button" className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-          <button type="button" className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+          <button type="button" className="btn small" disabled={page <= 1} onClick={() => onPage(page - 1)}>{w.previous}</button>
+          <button type="button" className="btn small" disabled={page >= pages} onClick={() => onPage(page + 1)}>{w.next}</button>
         </span>
       )}
     </div>

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useNavigate } from 'react-router-dom';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { allNavItems } from '@/lib/nav';
+import { allNavItems, itemIn } from '@/lib/nav';
+import { useLanguage } from '@/lib/language';
+import { MENU_UR, SHELL_WORDS } from '@/lib/words';
 import { Icon } from './Icon';
 
 interface Row { key: string; group: string; icon: string; title: string; subtitle?: string; right?: string; link: string }
@@ -25,6 +27,7 @@ export function GlobalSearch() {
   const { me } = useAuth();
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const [lang] = useLanguage();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const box = useRef<HTMLInputElement>(null);
@@ -41,8 +44,10 @@ export function GlobalSearch() {
   const rows: Row[] = useMemo(() => {
     if (!me || !text.trim()) return [];
     const t = text.trim().toLowerCase();
+    // A page is found by its English or its Urdu name, and shown in the language picked.
     const pages = allNavItems(me)
-      .filter((p) => `${p.label} ${p.keywords ?? ''}`.toLowerCase().includes(t))
+      .filter((p) => `${p.label} ${MENU_UR[p.to] ?? ''} ${p.keywords ?? ''}`.toLowerCase().includes(t))
+      .map((p) => itemIn(lang, p))
       .slice(0, 5)
       .map((p) => ({ key: `page:${p.to}`, group: 'Pages', icon: p.icon, title: p.label, link: p.to }));
     const records = (q.length >= 2 ? hits.data ?? [] : []).map((h) => ({
@@ -50,7 +55,7 @@ export function GlobalSearch() {
       right: h.amount !== undefined ? formatMoney(h.amount) : h.date, link: h.link,
     }));
     return [...pages, ...records];
-  }, [me, text, q, hits.data]);
+  }, [me, text, q, hits.data, lang]);
 
   useEffect(() => setActive(0), [rows.length, text]);
 
@@ -83,7 +88,7 @@ export function GlobalSearch() {
     <div className="gsearch" ref={wrap}>
       <div className={`gsearch-box${showPanel ? ' open' : ''}`}>
         <Icon name="Search" size={17} />
-        <input ref={box} value={text} placeholder="Search anything: names, codes, pages…" aria-label="Search everything"
+        <input ref={box} value={text} placeholder={SHELL_WORDS[lang].search} aria-label="Search everything"
           onChange={(e) => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown} />
         {text ? <button type="button" className="icon-btn small" onClick={() => setText('')} aria-label="Clear"><Icon name="X" size={15} /></button>
           : <kbd>Ctrl K</kbd>}

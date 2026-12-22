@@ -1,5 +1,7 @@
 import { BUILT_PHASE, MODULES, NAV_GROUPS, can, hasRight, settingDef, type ExtraPermission, type Me, type ModulePage, type NavGroupKey } from '@wfp/shared';
+import type { Language } from './language';
 import { maySeeRules } from './rules';
+import { MENU_UR, SHELL_WORDS } from './words';
 
 export interface NavItem { to: string; label: string; icon: string; note?: string; keywords?: string }
 export interface NavGroup { key: string; label: string; items: NavItem[] }
@@ -57,6 +59,16 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
 
 /** A page tied to a company setting shows only when the setting has that value. */
 const shown = (me: Me, p: ModulePage) => !p.when || String(me.settings[p.when.setting] ?? settingDef(p.when.setting)?.default) === p.when.is;
+
+/** The menu in the language picked on this device: in Urdu, the pages that have an Urdu name (the timekeeper's pages and more). */
+export const itemIn = (lang: Language, i: NavItem): NavItem => (lang === 'ur' && MENU_UR[i.to] ? { ...i, label: MENU_UR[i.to]! } : i);
+export function navIn(lang: Language, nav: { home: NavItem; groups: NavGroup[] }) {
+  if (lang === 'en') return nav;
+  return {
+    home: { ...nav.home, label: SHELL_WORDS.ur.home },
+    groups: nav.groups.map((g) => ({ ...g, label: MENU_UR[g.key] ?? g.label, items: g.items.map((i) => itemIn(lang, i)) })),
+  };
+}
 
 /** The menu split for the home page: pages that work now, and pages a later phase brings. */
 export function splitByReady(groups: NavGroup[]) {

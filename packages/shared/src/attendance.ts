@@ -125,7 +125,7 @@ export interface Sheet {
 export const CORRECTION_STATUSES = ['pending', 'approved', 'refused', 'cancelled'] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
 /** One person's mark, as it was or as it should be. */
-export interface MarkShown { code: string; name: string; hours: number; overtime: number; remarks: string | null }
+export interface MarkShown { code: string; name: string; /** The status's name in Urdu, when the company gave one. */ nameUr: string | null; hours: number; overtime: number; remarks: string | null }
 interface Listed { id: string; date: string; category: EmployeeCategory; site: { id: string; name: string }; employee: { id: string; number: string; name: string } }
 export interface CorrectionRow extends Listed {
   /** null = the person was not marked. */

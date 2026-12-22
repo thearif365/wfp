@@ -25,6 +25,15 @@ or everyone. People who must use it set it up at their next sign-in, before they
 Your name at the bottom of the menu opens **My profile and theme**, where you change your password, colours and text size.
 **Site Office** is the standard look. **High Contrast** is made for bright sunlight, **Midnight** and **Dark Amber** for night work.
 
+### English or Urdu
+
+The timekeeper's screens can be read in **اردو**, right to left: the menu, Home, Daily Attendance, Attendance History, Pending Submissions,
+Corrections, Notifications and the sign-in page. Pick the language once, in the menu under your name (or at the top of the sign-in page, the
+register or Notifications); the phone keeps it for every screen, also after signing out. Office screens (workers, rules, settings) stay
+in English, and so do Excel files, so the office can read them. Messages from the server, such as a refused password, are in English.
+
+The Urdu words are listed, beside the English, in **docs/urdu-words.md** for someone at the company to check.
+
 ## Home
 
 Home shows a board for each of your sites: the project, the place and who runs it. A yellow line says what a site still needs,
@@ -194,7 +203,7 @@ Open **Setup → Which Rule Applies?**, or choose **Rules** on a person's page. 
 ## Daily attendance
 
 **Attendance & Leave**, **Daily Attendance** is the register of one site on one day. Timekeepers see it as soon as they sign in. It works best
-on a phone and can be read in English or **اردو**: press the language at the top.
+on a phone and can be read in English or **اردو**: press the language at the top (see **English or Urdu** under Signing in).
 
 1. Pick **Labor** or **Staff**, and the day. Today is already chosen. If you have more than one site, pick the site too.
 2. Press **All present**. Then change only those who were not: **Half day**, **Absent**, or **Other** for leave and the rest.
@@ -335,7 +344,7 @@ then marked read. **See all notifications** opens the whole list, where you can 
 
 - Nobody is told about what they did themselves, and nobody sees another person's notifications.
 - **Timekeepers** are the people named as timekeeper on the site. If nobody is named, everybody who may enter its attendance and does not approve it.
-- The words follow the language picked on the register, English or Urdu. The Notifications page has the same switch.
+- The words follow the language picked on this phone or computer, English or Urdu (see **English or Urdu** under Signing in).
 - On **My profile**, under **Notifications**, switch off kinds you do not need. Only kinds your rights can bring are listed.
 - If you lose access to a site, its notifications are hidden from you (they come back if the site does).
 - The Super Administrator decides under **Company profile**, **Business rules**, **Notifications**: which submitted sheets HR hears about,

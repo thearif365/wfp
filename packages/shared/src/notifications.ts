@@ -80,10 +80,10 @@ export function notificationText(kind: NotificationKind, d: NotificationData, la
         ? { title: 'دن دوبارہ کھل گیا', body: `${sheet}: ${by} نے دوبارہ کھولا۔${extra('وجہ', d.reason)} درست کر کے دوبارہ جمع کرائیں۔` }
         : { title: 'Day opened again', body: `${sheet}: opened again by ${by}.${extra('Reason', d.reason)} Change it and submit it again.` };
     case 'correction.asked':
-      return ur ? { title: 'درستی کی درخواست', body: `${d.employee}${sep}${sheet}: ${by} نے درخواست کی۔` } : { title: 'Correction asked', body: `${d.employee}, ${sheet}: asked by ${by}.` };
+      return ur ? { title: 'درستگی کی درخواست', body: `${d.employee}${sep}${sheet}: ${by} نے درخواست کی۔` } : { title: 'Correction asked', body: `${d.employee}, ${sheet}: asked by ${by}.` };
     case 'correction.decided':
       return ur
-        ? { title: d.approved ? 'درستی منظور' : 'درستی نامنظور', body: `${d.employee}${sep}${sheet}: ${by} نے ${d.approved ? 'منظور' : 'نامنظور'} کی۔${extra('نوٹ', d.note)}` }
+        ? { title: d.approved ? 'درستگی منظور' : 'درستگی نامنظور', body: `${d.employee}${sep}${sheet}: ${by} نے ${d.approved ? 'منظور' : 'نامنظور'} کی۔${extra('نوٹ', d.note)}` }
         : { title: d.approved ? 'Correction approved' : 'Correction refused', body: `${d.employee}, ${sheet}: ${d.approved ? 'approved' : 'refused'} by ${by}.${extra('Note', d.note)}` };
   }
 }

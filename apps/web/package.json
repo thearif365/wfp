@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
+    "words": "pnpm --filter @wfp/backend exec tsx ../web/scripts/urdu-words.ts",
     "test": "vitest run"
   },
   "dependencies": {

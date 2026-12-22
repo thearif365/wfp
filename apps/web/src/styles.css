@@ -1330,3 +1330,15 @@ tr.waits > td:first-child { box-shadow: inset 4px 0 0 var(--signal); }
   .phone-cards.notice-table td.row-acts { display: flex; gap: 8px; grid-column: 1 / -1; }
   .phone-cards.notice-table td.row-acts .btn { flex: 1; margin: 0; }
 }
+
+/* ---------- Urdu outside the register: the menu, the user menu, sign-in, lists (right to left) ---------- */
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+[dir="rtl"] .popover-item { text-align: right; }
+.popover-lang { padding: 4px 6px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.popover-lang .segmented { width: 100%; }
+.popover-lang .segmented button { flex: 1; }
+.login-words { display: flex; flex-direction: column; gap: 16px; }
+.login-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+[lang="ur"] :is(.nav-label, .nav-group-head, .popover-item, .user-role, .pager, th, .cell-sub, .badge) { font-family: "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", Tahoma, sans-serif; letter-spacing: 0; }
+/* "IZHAR کا حصہ": in Urdu the group's logo comes first. */
+[dir="rtl"] .login-group { flex-direction: row-reverse; justify-content: flex-end; }

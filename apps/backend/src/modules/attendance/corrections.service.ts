@@ -25,7 +25,7 @@ const WITH = { employee: true, site: true, oldStatus: true, newStatus: true } as
 type Full = AttendanceCorrection & { employee: Employee; site: Site; oldStatus: AttendanceStatus | null; newStatus: AttendanceStatus };
 
 type Values = { hours: unknown; overtime: unknown; remarks: string | null };
-export const shown = (s: AttendanceStatus, v: Values): MarkShown => ({ code: s.code, name: s.name, hours: Number(v.hours), overtime: Number(v.overtime), remarks: v.remarks });
+export const shown = (s: AttendanceStatus, v: Values): MarkShown => ({ code: s.code, name: s.name, nameUr: s.nameUr, hours: Number(v.hours), overtime: Number(v.overtime), remarks: v.remarks });
 /** A mark in one line, for the log. */
 const words = (m: MarkShown | null) => (m ? [m.code, m.hours ? `${m.hours} h` : '', m.overtime ? `overtime ${m.overtime} h` : '', m.remarks ?? ''].filter(Boolean).join(', ') : 'not marked');
 /** What a notice about it needs. */
