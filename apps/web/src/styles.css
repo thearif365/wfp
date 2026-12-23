@@ -44,6 +44,24 @@ kbd { font: inherit; font-size: .72rem; color: var(--muted); border: 1px solid v
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .topbar { height: 60px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 24px; position: relative; }
 .page { flex: 1; overflow: auto; padding: 12px 40px 64px; }
+/* A demo company (made-up people): a strip above every page, so nobody takes it for the real company. */
+.demo-strip { display: flex; align-items: center; gap: 8px; padding: 6px 40px; font-size: .9rem; font-weight: 600;
+  background: color-mix(in srgb, var(--signal) 22%, var(--bg)); color: var(--text); border-bottom: 1px solid color-mix(in srgb, var(--signal) 55%, var(--bg)); }
+.demo-strip svg { flex: none; color: color-mix(in srgb, var(--signal) 70%, var(--text)); }
+@media (max-width: 760px) { .demo-strip { padding: 6px 14px; font-size: .85rem; } }
+/* Getting ready (Home, Super Administrator): what a new company still needs before go-live. */
+.getting-ready ol { list-style: none; margin: 0; padding: 0 16px; display: grid; gap: 2px; }
+.getting-ready > p { padding-bottom: 4px; }
+.getting-ready .actions { padding: 12px 16px 16px; display: flex; gap: 8px; align-items: center; }
+.getting-ready h2.m0 { margin: 0; }
+.getting-ready li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.getting-ready li:last-child { border-bottom: 0; }
+.getting-ready li svg { flex: none; margin-top: 2px; color: var(--muted); }
+.getting-ready li.done svg { color: var(--accent); }
+.getting-ready li.done .gr-label { color: var(--muted); text-decoration: line-through; }
+.getting-ready .gr-text { display: grid; gap: 2px; flex: 1; }
+.getting-ready .gr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.getting-ready progress { width: 160px; accent-color: var(--accent); }
 .page > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
 .narrow { max-width: 760px !important; }
 .scrim, .mobile-only, .icon-btn.mobile-only { display: none; }

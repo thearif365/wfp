@@ -36,7 +36,7 @@ describe('Urdu words', () => {
   const me: Me = {
     role: 'user', enabledModules: ['employees', 'attendance', 'payroll'], sites: [{ id: 'b', code: 'B', name: 'B', permissions: ['attendance.view', 'attendance.add', 'employees.view'] }],
     user: { id: 'u', loginId: 'k', name: 'Keeper', role: 'user', themeKey: null, screenSize: 'normal', favorites: [], createMenu: [] },
-    company: { id: 'c', code: 'C', name: 'C' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
+    company: { id: 'c', code: 'C', name: 'C', isDemo: false }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
   };
 
   it('the timekeeper\'s menu is all in Urdu; English stays as it was', () => {

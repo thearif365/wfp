@@ -12,7 +12,7 @@ export interface AccessInfo {
 /** GET /auth/me: everything the app needs after sign-in. */
 export interface Me extends AccessInfo {
   user: { id: string; loginId: string; name: string; role: UserRole; themeKey: string | null; screenSize: string; favorites: string[]; createMenu: string[] };
-  company: { id: string; code: string; name: string } | null;
+  company: { id: string; code: string; name: string; isDemo: boolean } | null;
   settings: Record<string, string | number | boolean>;
   /** Phone code at sign-in: on for this person, asked for by the company, unused recovery codes. */
   phoneCode?: { on: boolean; required: boolean; recoveryLeft: number };

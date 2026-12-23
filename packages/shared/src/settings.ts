@@ -97,6 +97,8 @@ export const SETTINGS: SettingDef[] = [
     help: 'Once per day and site, when its deadline has passed. Timekeepers are those named on the site, or else whoever may enter its attendance.' },
   { key: 'notifyKeepDays', label: 'Keep notifications for how many days?', type: 'number', scope: 'company', group: 'rules', section: 'Notifications', default: 90, min: 7, max: 3650,
     help: 'Older notifications are removed, read or not.' },
+  { key: 'showGettingReady', label: 'Show "Getting ready" on Home', type: 'boolean', scope: 'company', section: 'Home', default: true,
+    help: 'The list of what a new company still needs before go-live: sites, timekeepers, users, employees, holidays, a backup.' },
   { key: 'offlineDays', label: 'Which days does a timekeeper\'s phone keep ready for entering without internet?', type: 'select', scope: 'company', group: 'rules', section: 'Attendance without internet', default: 'open',
     options: [{ value: 'open', label: 'Today and every earlier day whose time to submit has not passed' }, { value: 'today', label: 'Today only' }, { value: 'week', label: 'The last 7 days' }],
     help: 'For each site where the person may enter attendance. A day past its time follows the rule on late sheets when it arrives.' },

@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx, searchOf } from '../../utils/http';
 import * as svc from './company.service';
+import { gettingReady, showGettingReady } from './getting-ready.service';
 
 /** Super Administrator only: company profile and settings, users. */
 export const companyRouter = Router();
 // Only on this router's own paths (it is mounted at /api/v1, so a bare use() would catch every unknown route).
-companyRouter.use(['/company', '/users'], requireAuth, requireRole('company_owner'));
+companyRouter.use(['/company', '/users', '/getting-ready'], requireAuth, requireRole('company_owner'));
 
 const text = (max = 120) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
 
@@ -21,6 +22,15 @@ companyRouter.put('/company', h(async (req, res) => {
     settings: z.record(z.unknown()).optional(),
   }).parse(req.body);
   res.json({ data: await inCtx(req, (tx) => svc.updateCompany(tx, req.ctx!, body)) });
+}));
+
+/** What a new company still needs before go-live (Home). */
+companyRouter.get('/getting-ready', h(async (req, res) => {
+  res.json({ data: await inCtx(req, (tx) => gettingReady(tx, req.ctx!)) });
+}));
+companyRouter.put('/getting-ready', h(async (req, res) => {
+  const { show } = z.object({ show: z.boolean() }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => showGettingReady(tx, req.ctx!, show)) });
 }));
 
 const userSchema = z.object({

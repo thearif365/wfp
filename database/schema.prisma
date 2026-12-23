@@ -50,6 +50,9 @@ model Company {
   status         String   @default("active")
   /// Module keys switched on by the platform owner (packages/shared/src/modules.ts).
   enabledModules String[] @default([]) @map("enabled_modules")
+  /// A company with made-up people, for training and trying things (the seed's "Demo Construction"). Set by the
+  /// platform owner only. Shows a strip on every page; its payroll cannot be marked paid.
+  isDemo         Boolean  @default(false) @map("is_demo")
   address        String?
   phone          String?
   email          String?

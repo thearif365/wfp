@@ -83,8 +83,8 @@ async function demo() {
   const password = needPassword('SEED_DEMO_PASSWORD');
   const company = await db.company.upsert({
     where: { code: 'DEMO' },
-    create: { code: 'DEMO', name: 'Demo Construction', enabledModules: MODULE_KEYS, address: 'Demo Plaza, Lahore', phone: '0300-0000000' },
-    update: {},
+    create: { code: 'DEMO', name: 'Demo Construction', enabledModules: MODULE_KEYS, isDemo: true, address: 'Demo Plaza, Lahore', phone: '0300-0000000' },
+    update: { isDemo: true },
   });
   const tenantId = company.id;
   await db.$transaction((tx) => provisionCompany(tx, tenantId));

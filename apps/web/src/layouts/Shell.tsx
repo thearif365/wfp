@@ -185,6 +185,7 @@ export function Shell() {
           <NotificationBell />
           <OfflineKeeper />
         </header>
+        {me.company?.isDemo && <div className="demo-strip no-print" role="note"><Icon name="FlaskConical" size={16} /><span>{w.demo}</span></div>}
         <main className="page">
           <Outlet />
         </main>

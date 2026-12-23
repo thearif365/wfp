@@ -226,6 +226,17 @@ Decisions:
   Visual C++ runtime, draws the installer pictures from the branding, makes the NSIS installer and then checks the packed app for
   private files and needed parts. The product name comes from the Branding default, never from code.
 
+### Live company apart from the demo (Phase 10)
+
+`companies.is_demo` marks a company of made-up people (the seed's Demo Construction; the platform owner switches it, never the
+company itself, and a restore keeps it as it was). It reaches the screens in `/auth/me`: a strip above every page and a note on
+printed pages. A demo's payroll cannot be marked paid (409 on the route; the seed makes the demo's paid examples through the
+service directly), so a demo slip can never pass for real pay. A live company is made the usual way (Platform → Companies, the
+server kit, or the desktop's first start) and starts empty. **Getting ready** (`GET /getting-ready`, Super Administrator) lists
+what it still needs before go-live; every line is worked out from the company's records (`getting-ready.service.ts`, wording in
+`packages/shared/src/getting-ready.ts`), none is ticked by hand, so it cannot say done when it is not. The company setting
+`showGettingReady` hides it; a demo company never shows it.
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.

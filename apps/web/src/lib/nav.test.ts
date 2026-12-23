@@ -5,7 +5,7 @@ import { buildNav } from './nav';
 const base: Me = {
   role: 'company_owner', enabledModules: ['employees', 'attendance', 'payroll'], sites: [],
   user: { id: 'u', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: [], createMenu: [] },
-  company: { id: 'c', code: 'C', name: 'C' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
+  company: { id: 'c', code: 'C', name: 'C', isDemo: false }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
 };
 
 describe('menu', () => {

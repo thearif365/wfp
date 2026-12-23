@@ -12,7 +12,7 @@ import { assertCan } from '../../services/access';
 import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
 import { nextDocNumber } from '../../services/sequence';
-import { badRequest, forbidden, inUse, notFound } from '../../utils/errors';
+import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
 import { itemKind } from './pay-items.service';
@@ -157,6 +157,14 @@ export async function deleteRun(tx: Tx, ctx: AuthCtx, id: string) {
 export const FROZEN: RunStatus[] = ['approved', 'finalized', 'paid', 'reversed'];
 /** May approve, finalize and reverse: the right "Approve payroll" at every site of the run. */
 export const approvesAt = (c: Context, sites: string[]) => sites.length > 0 && sites.every((id) => can(c.access, 'payroll', 'view', id) && hasRight(c.access, 'payroll.approve', id));
+/** A demo company (made-up people): its payroll is never marked paid, so a demo can never pass for real pay. */
+export async function inDemo(tx: Tx, ctx: AuthCtx) {
+  return !!ctx.tenantId && (await tx.company.findUnique({ where: { id: ctx.tenantId }, select: { isDemo: true } }))?.isDemo === true;
+}
+export async function refuseInDemo(tx: Tx, ctx: AuthCtx) {
+  if (await inDemo(tx, ctx)) throw new AppError(409, 'demo_company', 'This is a demo company with made-up people, so its payroll cannot be marked paid. Do real payroll in your own company.');
+}
+
 /** May mark it paid: the right "Mark payroll paid" at every site of the run. */
 export const paysAt = (c: Context, sites: string[]) => sites.length > 0 && sites.every((id) => can(c.access, 'payroll', 'view', id) && hasRight(c.access, 'payroll.pay', id));
 
@@ -175,6 +183,7 @@ export const prepared = (run: { calculatedById: string; submittedById: string | 
 async function whoMay(tx: Tx, ctx: AuthCtx, c: Context, run: RunRecord, sites: string[], anyPaid: boolean, fresh = false) {
   const { steps, ownOk } = await stepRules(tx, c, run);
   const status = run.status as RunStatus, approves = approvesAt(c, sites), pays = paysAt(c, sites);
+  const demo = await inDemo(tx, ctx);
   const needsOther = approves && !ownOk && prepared(run, ctx.userId);
   const checked = status !== 'finalized' && status !== 'paid' && status !== 'reversed';
   return {
@@ -187,7 +196,7 @@ async function whoMay(tx: Tx, ctx: AuthCtx, c: Context, run: RunRecord, sites: s
       approve: approves && !needsOther && (steps === 'review' ? status === 'pending' : OPEN.includes(status)),
       unapprove: status === 'approved' && approves,
       finalize: status === 'approved' && approves,
-      pay: (status === 'finalized' || status === 'paid') && pays,
+      pay: (status === 'finalized' || status === 'paid') && pays && !demo,
       reverse: (status === 'finalized' || status === 'paid') && approves && (!anyPaid || pays),
     },
   };

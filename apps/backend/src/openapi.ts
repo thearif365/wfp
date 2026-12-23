@@ -28,7 +28,7 @@ export const openapi = {
       post: { ...secured, summary: 'Platform owner: create a company with first site and owner', responses: { 201: { description: 'created' } } },
     },
     '/api/v1/platform/companies/{id}': {
-      put: { ...secured, summary: 'Platform owner: change a company (profile, modules, status, assigned settings)', responses: ok('company') },
+      put: { ...secured, summary: 'Platform owner: change a company (profile, modules, status, isDemo, assigned settings). isDemo: made-up people; a strip on every page, no paid marks', responses: ok('company') },
       delete: { ...secured, summary: 'Platform owner: delete a company nobody has worked in yet', responses: { 200: { description: 'deleted' }, 409: { description: 'in use: suspend instead' } } },
     },
     '/api/v1/platform/companies/{id}/owner-password': { put: { ...secured, summary: "Platform owner: reset the Super Administrator's password", responses: ok('ok') } },
@@ -140,7 +140,7 @@ export const openapi = {
     '/api/v1/payroll/runs/{id}/approve': { post: { ...secured, summary: 'Approve (payroll.approve); own.payroll decides whether who prepared it may', responses: ok('run') } },
     '/api/v1/payroll/runs/{id}/unapprove': { post: { ...secured, summary: 'Take the approval back { note }, before it is finalized', responses: ok('run') } },
     '/api/v1/payroll/runs/{id}/finalize': { post: { ...secured, summary: 'Finalize: advances are recovered, one-off amounts used; the figures never change again', responses: ok('run') } },
-    '/api/v1/payroll/runs/{id}/paid': { post: { ...secured, summary: 'Mark wages paid { itemIds } or { all: true }, with { date } (payroll.pay)', responses: ok('run') } },
+    '/api/v1/payroll/runs/{id}/paid': { post: { ...secured, summary: 'Mark wages paid { itemIds } or { all: true }, with { date } (payroll.pay). Refused (409) in a demo company', responses: { 200: { description: 'run' }, 409: { description: 'demo company' } } } },
     '/api/v1/payroll/runs/{id}/unpaid': { post: { ...secured, summary: 'Take paid marks off { itemIds } (payroll.pay)', responses: ok('run') } },
     '/api/v1/payroll/runs/{id}/reverse': { post: { ...secured, summary: 'Reverse a finalized payroll { reason }: advances and amounts given back, what was paid taken in the next payroll', responses: ok('run') } },
     '/api/v1/payroll/runs/{id}/print': { get: { ...secured, summary: 'What the wage register, wage slips and payment register print: every person with the lines, slip number and (with See wages) how they are paid', responses: ok('print') } },
@@ -256,6 +256,10 @@ export const openapi = {
     },
     '/api/v1/backups/{name}/download': { get: { ...secured, summary: 'Super Administrator: download a backup file', responses: ok('file') } },
     '/api/v1/backups/{name}/restore': { post: { ...secured, summary: 'Super Administrator: replace all the company\'s data with a stored backup (safety copy first; audit log kept; others signed out). Answers 202 and goes on in the background; ?wait=true answers 200 at the end', responses: { 202: { description: 'started' }, 200: { description: 'restored (?wait=true)' } } } },
+    '/api/v1/getting-ready': {
+      get: { ...secured, summary: 'Super Administrator: what a new company still needs before go-live (profile, projects, sites, timekeepers, users, employees, holidays, a backup), each ticked from the records; show = the company setting showGettingReady', responses: ok('show, items') },
+      put: { ...secured, summary: 'Super Administrator: hide or show the list on Home ({ show })', responses: ok('show, items') },
+    },
     '/api/v1/backups/restore-status': { get: { ...secured, summary: 'Super Administrator: the last restore of this company (running, done with its result, or failed with the reason), or null', responses: ok('status') } },
     '/api/v1/backups/restore': { post: { ...secured, summary: 'Super Administrator: restore from an uploaded backup file (raw body, application/octet-stream, up to 200 MB); in the background like the one above', responses: { 202: { description: 'started' }, 200: { description: 'restored (?wait=true)' } } } },
     '/api/v1/backups/{name}': { delete: { ...secured, summary: 'Super Administrator: delete a backup (not a daily one)', responses: ok('deleted') } },

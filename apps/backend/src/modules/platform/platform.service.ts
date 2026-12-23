@@ -19,6 +19,8 @@ const asPlatform = (tx: Tx, ctx: AuthCtx) => setContext(tx, { userId: ctx.userId
 export interface CompanyInput {
   code: string; name: string; address?: string | null; phone?: string | null; email?: string | null;
   enabledModules: string[]; status?: 'active' | 'suspended';
+  /** A company of made-up people (strip on every page, no paid marks). */
+  isDemo?: boolean;
   /** Platform-assigned settings: currency, date format, time zone, default theme, limits. */
   settings?: Record<string, unknown>;
 }
@@ -71,7 +73,7 @@ export async function createCompany(tx: Tx, ctx: AuthCtx, input: NewCompanyInput
   const company = await tx.company.create({
     data: {
       code: input.code, name: input.name, address: input.address, phone: input.phone, email: input.email,
-      status: input.status ?? 'active', enabledModules: cleanModules(input.enabledModules),
+      status: input.status ?? 'active', enabledModules: cleanModules(input.enabledModules), isDemo: input.isDemo ?? false,
     },
   });
   await asCompany(tx, ctx, company.id);
@@ -99,7 +101,7 @@ export async function updateCompany(tx: Tx, ctx: AuthCtx, id: string, input: Com
     where: { id },
     data: {
       code: input.code, name: input.name, address: input.address, phone: input.phone, email: input.email,
-      status: input.status ?? before.status, enabledModules: cleanModules(input.enabledModules),
+      status: input.status ?? before.status, enabledModules: cleanModules(input.enabledModules), isDemo: input.isDemo ?? before.isDemo,
     },
   });
   await asCompany(tx, ctx, id);

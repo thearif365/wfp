@@ -11,7 +11,7 @@ import { ListHeader } from './ui';
 const owner: Me = {
   role: 'company_owner', enabledModules: ['projects', 'employees', 'attendance'], sites: [{ id: 'b', code: 'B', name: 'B', permissions: [] }],
   user: { id: 'u-create', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: [], createMenu: [] },
-  company: { id: 'c', code: 'C', name: 'Build Co' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
+  company: { id: 'c', code: 'C', name: 'Build Co', isDemo: false }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
 };
 let me: Me = owner;
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ me }) }));

@@ -13,7 +13,7 @@ import { confirmDelete } from '@/lib/confirm';
 
 type Value = string | number | boolean;
 interface CompanyRow {
-  id: string; code: string; name: string; status: string; enabledModules: string[];
+  id: string; code: string; name: string; status: string; enabledModules: string[]; isDemo: boolean;
   address: string | null; phone: string | null; email: string | null;
   settings: Record<string, Value>; siteCount: number; userCount: number;
   owner: { loginId: string; name: string } | null;
@@ -22,7 +22,7 @@ interface Form {
   id?: string;
   /** New company only. */
   owner: { loginId: string; name: string; password: string }; siteCode: string; siteName: string;
-  code: string; name: string; address: string; phone: string; email: string; status: string;
+  code: string; name: string; address: string; phone: string; email: string; status: string; isDemo: boolean;
   enabledModules: string[]; settings: Record<string, Value>;
 }
 
@@ -46,12 +46,12 @@ export function CompaniesPage() {
   const noOwner = { owner: { loginId: '', name: '', password: '' }, siteCode: 'HO', siteName: 'Head Office' };
   // Registry defaults until the platform's own have loaded (Create → Company opens this at once).
   const openNew = () => setForm({
-    ...noOwner, code: '', name: '', address: '', phone: '', email: '', status: 'active',
+    ...noOwner, code: '', name: '', address: '', phone: '', email: '', status: 'active', isDemo: false,
     enabledModules: defaults.data?.enabledModules ?? MODULES.map((m) => m.key),
     settings: Object.fromEntries(PLATFORM_ASSIGNED_SETTINGS.map((s) => [s.key, defaults.data?.settings[s.key] ?? s.default])),
   });
   const openEdit = (c: CompanyRow) => setForm({
-    ...noOwner, id: c.id, code: c.code, name: c.name, address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '', status: c.status,
+    ...noOwner, id: c.id, code: c.code, name: c.name, address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '', status: c.status, isDemo: c.isDemo,
     enabledModules: c.enabledModules, settings: Object.fromEntries(PLATFORM_KEYS.map((k) => [k, c.settings[k]])),
   });
   useOpenParam(list.data, openEdit);
@@ -59,7 +59,7 @@ export function CompaniesPage() {
   const close = () => { setForm(null); save.reset(); remove.reset(); };
   const save = useMutation({
     mutationFn: (f: Form) => {
-      const body = { code: f.code, name: f.name, address: f.address, phone: f.phone, email: f.email, status: f.status, enabledModules: f.enabledModules, settings: f.settings };
+      const body = { code: f.code, name: f.name, address: f.address, phone: f.phone, email: f.email, status: f.status, isDemo: f.isDemo, enabledModules: f.enabledModules, settings: f.settings };
       if (f.id) return put(`/api/v1/platform/companies/${f.id}`, body);
       return post('/api/v1/platform/companies', { ...body, owner: f.owner, firstSite: { code: f.siteCode, name: f.siteName } });
     },
@@ -77,8 +77,8 @@ export function CompaniesPage() {
   const set = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const editing = list.data?.find((c) => c.id === form?.id);
 
-  const excel = () => [['Company', 'Code', 'Administrator', 'User ID', 'Sites', 'Users', 'Currency', 'Status'],
-    ...(list.data ?? []).map((c) => [c.name, c.code, c.owner?.name ?? '', c.owner?.loginId ?? '', c.siteCount, c.userCount, String(c.settings.currency), c.status === 'active' ? 'Active' : 'Suspended'])];
+  const excel = () => [['Company', 'Code', 'Administrator', 'User ID', 'Sites', 'Users', 'Currency', 'Status', 'Kind'],
+    ...(list.data ?? []).map((c) => [c.name, c.code, c.owner?.name ?? '', c.owner?.loginId ?? '', c.siteCount, c.userCount, String(c.settings.currency), c.status === 'active' ? 'Active' : 'Suspended', c.isDemo ? 'Demo' : 'Live'])];
 
   return (
     <div className="report-page">
@@ -96,7 +96,7 @@ export function CompaniesPage() {
                 <td className="num" data-label="Sites">{c.siteCount}</td>
                 <td className="num" data-label="Users">{c.userCount}</td>
                 <td data-label="Currency">{String(c.settings.currency)}</td>
-                <td data-label="Status">{c.status === 'active' ? <Badge tone="ok">Active</Badge> : <Badge tone="danger">Suspended</Badge>}</td>
+                <td data-label="Status">{c.status === 'active' ? <Badge tone="ok">Active</Badge> : <Badge tone="danger">Suspended</Badge>}{c.isDemo && <> <Badge tone="warn">Demo</Badge></>}</td>
                 <td className="right nowrap row-actions no-print">
                   <button type="button" className="btn small" onClick={(e) => { e.stopPropagation(); setResetDone(''); setResetFor(c); }}>Reset administrator password</button>
                 </td>
@@ -121,6 +121,9 @@ export function CompaniesPage() {
                 <Field label="Address" span={2}><input value={form.address} onChange={(e) => set({ address: e.target.value })} /></Field>
                 <Field label="Status" hint="Suspended: nobody in it can sign in">
                   <select value={form.status} onChange={(e) => set({ status: e.target.value })}><option value="active">Active</option><option value="suspended">Suspended</option></select>
+                </Field>
+                <Field label="Kind" span={2} hint="Demo: made-up people for practice. Every page says so, and its payroll cannot be marked paid">
+                  <select value={form.isDemo ? 'demo' : 'live'} onChange={(e) => set({ isDemo: e.target.value === 'demo' })}><option value="live">Live company (real people and pay)</option><option value="demo">Demo company (made-up people)</option></select>
                 </Field>
               </FormGrid>
             </FormSection>

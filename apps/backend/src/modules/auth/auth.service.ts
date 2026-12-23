@@ -76,7 +76,7 @@ export async function me(tx: Tx, ctx: AuthCtx): Promise<Me> {
     enabledModules,
     sites,
     user: { id: user.id, loginId: user.loginId, name: user.name, role: user.role as UserRole, themeKey: user.themeKey, screenSize: user.screenSize, favorites: user.navFavorites, createMenu: user.createMenu },
-    company: company ? { id: company.id, code: company.code, name: company.name } : null,
+    company: company ? { id: company.id, code: company.code, name: company.name, isDemo: company.isDemo } : null,
     settings,
     phoneCode: { on: !!user.totpEnabledAt, required: phoneCodeRequired(user.role, settings.phoneCode), recoveryLeft: user.recoveryCodes.length },
     theme: theme ? { key: theme.key, name: theme.name, tokens: theme.tokens as Record<string, string> } : { key: 'light', name: 'Light', tokens: {} },

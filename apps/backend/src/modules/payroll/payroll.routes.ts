@@ -127,7 +127,7 @@ payrollRouter.post('/payroll/runs/:id/finalize', h(async (req, res) => {
 }));
 payrollRouter.post('/payroll/runs/:id/paid', h(async (req, res) => {
   const body = z.object({ itemIds: z.array(uuid).max(5000).optional(), all: z.boolean().optional(), date: day }).parse(req.body);
-  res.json({ data: await inCtx(req, (tx) => steps.markPaid(tx, req.ctx!, runId(req), body)) });
+  res.json({ data: await inCtx(req, async (tx) => { await runs.refuseInDemo(tx, req.ctx!); return steps.markPaid(tx, req.ctx!, runId(req), body); }) });
 }));
 payrollRouter.post('/payroll/runs/:id/unpaid', h(async (req, res) => {
   const body = z.object({ itemIds: z.array(uuid).min(1).max(5000) }).parse(req.body);

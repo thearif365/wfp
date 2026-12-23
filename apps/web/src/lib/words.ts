@@ -30,6 +30,7 @@ const shellEn = {
   language: 'Language', back: 'Back', openMenu: 'Open menu', allSites: 'All sites', workingSite: 'Working site', workingSiteTip: 'Forms and lists start on this site',
   today: "Today, in the company's time zone", search: 'Search anything: names, codes, pages…', user: 'User', owner: 'Super Administrator',
   addFavourite: 'Add to Favourites', removeFavourite: 'Remove from Favourites',
+  demo: 'Demo company: made-up people, for practice. Real attendance and pay go in your own company.',
   addPage: (page: string) => `Add ${page} to Favourites`, removePage: (page: string) => `Remove ${page} from Favourites`,
 };
 export type ShellWords = typeof shellEn;
@@ -37,6 +38,7 @@ const shellUr: ShellWords = {
   home: 'ہوم', favourites: 'پسندیدہ', profile: 'میری پروفائل اور تھیم', notifications: 'اطلاعات', manual: 'ہدایت نامہ', signOut: 'لاگ آؤٹ',
   language: 'زبان', back: 'واپس', openMenu: 'مینو کھولیں', allSites: 'سب سائٹیں', workingSite: 'کام کی سائٹ', workingSiteTip: 'فارم اور فہرستیں اسی سائٹ سے شروع ہوتی ہیں',
   today: 'آج، کمپنی کے وقت کے مطابق', search: 'نام، کوڈ یا صفحہ تلاش کریں…', user: 'صارف', owner: 'سپر ایڈمنسٹریٹر',
+  demo: 'نمونے کی کمپنی: فرضی لوگ، مشق کے لیے۔ اصل حاضری اور تنخواہ اپنی کمپنی میں درج کریں۔',
   addFavourite: 'پسندیدہ میں شامل کریں', removeFavourite: 'پسندیدہ سے نکالیں',
   addPage: (page) => `${page} کو پسندیدہ میں شامل کریں`, removePage: (page) => `${page} کو پسندیدہ سے نکالیں`,
 };

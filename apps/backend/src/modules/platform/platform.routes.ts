@@ -29,6 +29,7 @@ const companySchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(120),
   address: text(250), phone: text(40), email: text(120),
   status: z.enum(['active', 'suspended']).optional(),
+  isDemo: z.boolean().optional(),
   enabledModules: z.array(z.string()).default([]),
   settings: z.record(z.unknown()).optional(),
 });

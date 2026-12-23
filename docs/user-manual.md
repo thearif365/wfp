@@ -55,6 +55,11 @@ still need setting up, under **Sites to set up**, and none once nothing is missi
 
 You see only the sites you are allowed to see. Timekeepers keep the simple Home.
 
+**Getting ready** (Super Administrator, in a new company): a list of what the company still needs before people start using it —
+company profile (address and phone), a project, a site besides the Head Office, a timekeeper at every open site, users, employees,
+this year's public holidays and a first backup. Each line ticks itself once it is done; click a line to open its page. **Hide this
+list** puts it away; **Company → Show "Getting ready" on Home** brings it back.
+
 **Management sees a read-only Home** (anyone who may see Reports but not approve attendance): the same day at the sites, the cost
 estimate, payroll figures and site rows as HR, without the lines that lead to decisions. Below them, **Payroll by site, last six months**
 shows what finalized payroll cost at each site, month by month. **Site Comparison** opens the full report.
@@ -666,6 +671,15 @@ A holiday for the whole company needs the right **Change HR rules** at every sit
   The meaning cannot be changed later: switch the status off and add a new one.
 - Each meaning needs one active status for labor and one for staff, so the last one cannot be switched off.
 - A status that is used on a register cannot be deleted. Switch it off instead.
+
+## The demo company and your own company
+
+The **demo company** (Demo Construction) has made-up people, for training and trying things. Every page in it shows a yellow strip,
+**Demo company: made-up people**, printed pages say so next to the company name, and its payroll cannot be marked paid. Real
+attendance and pay go in your own company, which the platform owner makes under **Platform → Companies** (**Add company**): it
+starts empty, with the starting rules, lists and attendance statuses, and its Super Administrator follows **Getting ready** on Home.
+A server or a desktop set up for real use has no demo company at all. The platform owner sees a **Demo** badge in the company list,
+and can change a company's **Kind** (live or demo) there.
 
 ## Setting up the company
 

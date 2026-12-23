@@ -8,7 +8,7 @@ import { favoriteItems, moved, toggled } from './favorites';
 const me: Me = {
   role: 'company_owner', enabledModules: ['attendance'], sites: [],
   user: { id: 'u-fav', loginId: 'o', name: 'Owner', role: 'company_owner', themeKey: null, screenSize: 'normal', favorites: ['/attendance/history', '/gone-page', '/lists'], createMenu: [] },
-  company: { id: 'c', code: 'C', name: 'Build Co' }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
+  company: { id: 'c', code: 'C', name: 'Build Co', isDemo: false }, settings: {}, theme: { key: 'light', name: 'Light', tokens: {} },
 };
 
 vi.mock('./auth', () => ({ useAuth: () => ({ me, logout: vi.fn() }) }));

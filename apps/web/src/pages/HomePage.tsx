@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import { can, hasRight, SITE_PERSON_LABELS, SITE_PERSON_ROLES, type SitePersonRole } from '@wfp/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { can, hasRight, SITE_PERSON_LABELS, SITE_PERSON_ROLES, type GettingReady, type SitePersonRole } from '@wfp/shared';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { ErrorText } from '@/components/ui';
-import { get } from '@/lib/api';
+import { get, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { PENDING, type PendingPage } from '@/lib/attendance';
 import { TRANSFERS, type TransferPage } from '@/lib/employees';
@@ -47,6 +47,7 @@ export function HomePage() {
         <p className="subtitle">{me.role === 'platform_owner' ? 'You run the platform.' : me.role === 'user' && !me.sites.length ? w.noSites : me.company?.name}</p>
       </header>
 
+      {me.role === 'company_owner' && <Speaks lang="en"><GettingReadyList /></Speaks>}
       {me.role !== 'platform_owner' && hasRight(me, 'transfer.approve') && <WaitingTransfers w={w} />}
       {me.role !== 'platform_owner' && hasRight(me, 'rules.approve') && <WaitingRules w={w} />}
       {me.role !== 'platform_owner' && hasRight(me, 'attendance.approve') && <MissingSheets w={w} />}
@@ -97,6 +98,45 @@ function MissingSheets({ w }: { w: HomeWords }) {
 }
 
 /** Rule changes this person can say yes or no to. */
+/**
+ * What a new company still needs before go-live (Super Administrator). Each line ticks itself from the records;
+ * Hide switches the company setting showGettingReady off (it can be switched on again on the Company page).
+ */
+export function GettingReadyList() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['getting-ready'], queryFn: () => get<GettingReady>('/api/v1/getting-ready') });
+  const hide = useMutation({
+    mutationFn: () => put<GettingReady>('/api/v1/getting-ready', { show: false }),
+    onSuccess: (d) => { qc.setQueryData(['getting-ready'], d); void qc.invalidateQueries({ queryKey: ['company'] }); },
+  });
+  if (q.error) return <ErrorText error={q.error} />;
+  if (!q.data?.show) return null;
+  const done = q.data.items.filter((i) => i.done).length, all = q.data.items.length;
+  return (
+    <section className="panel getting-ready" aria-labelledby="gr-title">
+      <div className="section-row gr-head">
+        <h2 id="gr-title" className="m0">{done === all ? 'Ready to go' : 'Getting ready'}</h2>
+        <span className="muted small"><progress value={done} max={all} aria-label={`${done} of ${all} done`} /> {done} of {all} done</span>
+      </div>
+      <p className="muted">{done === all
+        ? 'Everything is in place. Hide this list when you no longer need it.'
+        : 'What the company still needs before people start using it. Each line ticks itself once it is done.'}</p>
+      <ol>
+        {q.data.items.map((i) => (
+          <li key={i.key} className={i.done ? 'done' : undefined}>
+            <Icon name={i.done ? 'CircleCheck' : 'Circle'} size={18} />
+            <span className="gr-text"><Link to={i.to} className="gr-label">{i.label}</Link><span className="muted small">{i.help}</span></span>
+          </li>
+        ))}
+      </ol>
+      <div className="actions">
+        <button type="button" className="btn" onClick={() => hide.mutate()} disabled={hide.isPending}>Hide this list</button>
+        {hide.error && <ErrorText error={hide.error} />}
+      </div>
+    </section>
+  );
+}
+
 function WaitingRules({ w }: { w: HomeWords }) {
   const n = toDecide(useRules().data).length;
   if (!n) return null;

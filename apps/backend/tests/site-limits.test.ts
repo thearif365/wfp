@@ -26,6 +26,7 @@ const OWNER = [
   'get /number-formats', 'put /number-formats/:code', 'get /audit',
   'get /backups', 'post /backups', 'get /backups/restore-status', 'get /backups/:name/download', 'post /backups/:name/restore', 'post /backups/restore', 'delete /backups/:name',
   'post /sites/:id/people/:personId/rights',
+  'get /getting-ready', 'put /getting-ready',
 ];
 const NO_SITE: Record<string, string> = {
   'post /auth/logout': 'own account', 'get /auth/me': 'own account (its sites are checked below)', 'put /auth/me/theme': 'own account',
