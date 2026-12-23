@@ -13,6 +13,8 @@ sections of `docs/REQUIREMENTS.md`.
 - Ask 1-4 questions with **AskUserQuestion**, recommended option first, only where the answer changes what you build.
   Do not ask what BRIEF or REQUIREMENTS already answers.
 - **Answers are settings, not code.** Build and test every option of a business rule; the answer is only the default.
+  Small answers count too (a print language, where a page sits): when in doubt it is a rule. Add every question, its answer
+  and its rule key (or "setup") to `docs/DECISIONS.md` at once.
 - Big requests: split into slices you can finish and test one at a time; say what they are.
 
 ## 2. Data and security (`database/`)
