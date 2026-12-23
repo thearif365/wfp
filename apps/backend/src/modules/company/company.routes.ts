@@ -57,6 +57,14 @@ companyRouter.post('/users/:id/phone-code/off', h(async (req, res) => {
   await inCtx(req, (tx) => svc.userPhoneCodeOff(tx, req.ctx!, req.params.id));
   res.json({ data: { ok: true } });
 }));
+companyRouter.put('/users/:id/pin', h(async (req, res) => {
+  const body = z.object({ mobile: z.string().trim().min(1, 'Type the mobile number.').max(30), pin: z.string().trim().max(20) }).parse(req.body);
+  res.json({ data: await inCtx(req, (tx) => svc.setUserPin(tx, req.ctx!, req.params.id, body)) });
+}));
+companyRouter.delete('/users/:id/pin', h(async (req, res) => {
+  await inCtx(req, (tx) => svc.removeUserPin(tx, req.ctx!, req.params.id));
+  res.json({ data: { ok: true } });
+}));
 companyRouter.delete('/users/:id', h(async (req, res) => {
   await inCtx(req, (tx) => svc.deleteUser(tx, req.ctx!, req.params.id));
   res.json({ data: { ok: true } });

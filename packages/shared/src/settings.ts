@@ -89,6 +89,12 @@ export const SETTINGS: SettingDef[] = [
   { key: 'phoneCode', label: 'Phone code at sign-in', type: 'select', scope: 'company', section: 'Sign-in', default: 'choose',
     options: [{ value: 'choose', label: 'Each person decides' }, { value: 'owners', label: 'Required for Super Administrators' }, { value: 'everyone', label: 'Required for everyone' }],
     help: 'A second step after the password: six digits from an authenticator app. When required, people set it up before they can go on.' },
+  { key: 'keeperSignIn', label: 'How do timekeepers sign in?', type: 'select', scope: 'company', group: 'rules', section: 'Sign-in', default: 'password',
+    options: [
+      { value: 'password', label: 'User ID and password, like everybody' },
+      { value: 'pin', label: 'Also with their mobile number and a 6-digit PIN, set on Users' },
+    ],
+    help: 'A PIN is easier on a phone but easier to guess than a password: give one only to people who enter attendance. Wrong PINs lock the account like wrong passwords.' },
   { key: 'viewStyle', label: 'View', type: 'select', scope: 'company', section: 'Look', default: 'modern',
     options: [{ value: 'classic', label: 'Classic: plain and simple' }, { value: 'modern', label: 'Modern: cards and colour' }],
     help: 'How screens look for everyone in the company. Same fields and keys in both; each user keeps their own colours.' },

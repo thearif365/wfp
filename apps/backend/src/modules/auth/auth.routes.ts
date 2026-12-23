@@ -5,7 +5,7 @@ import { env } from '../../config/env';
 import { requireAuth } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
 import { SCREEN_SIZE_VALUES } from '@wfp/shared';
-import { changePassword, login, logout, me, setTheme, setScreenSize, setFavorites, setCreateMenu } from './auth.service';
+import { changePassword, login, loginWithPin, logout, me, setTheme, setScreenSize, setFavorites, setCreateMenu } from './auth.service';
 import { confirmPhoneCode, renewRecoveryCodes, startPhoneCode, stopPhoneCode } from './phone-code.service';
 
 export const authRouter = Router();
@@ -15,7 +15,14 @@ const loginLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: tru
   message: { error: { code: 'too_many', message: 'Too many sign-in attempts. Wait a minute and try again.' } } });
 
 authRouter.post('/login', loginLimit, h(async (req, res) => {
-  const body = z.object({ loginId: z.string().min(1).max(60), password: z.string().min(1).max(100), code: z.string().max(30).optional() }).parse(req.body);
+  const code = z.string().max(30).optional();
+  // PIN sign-in (company rule keeperSignIn): mobile number and PIN instead of User ID and password.
+  if (req.body && typeof req.body === 'object' && 'mobile' in req.body) {
+    const body = z.object({ mobile: z.string().trim().min(1, 'Type your mobile number.').max(30), pin: z.string().min(1, 'Type your PIN.').max(20), code }).parse(req.body);
+    res.json({ data: await loginWithPin(body.mobile, body.pin, body.code) });
+    return;
+  }
+  const body = z.object({ loginId: z.string().min(1).max(60), password: z.string().min(1).max(100), code }).parse(req.body);
   res.json({ data: await login(body.loginId, body.password, body.code) });
 }));
 

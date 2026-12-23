@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { passwordProblem, phoneCodeRequired, type Me, type UserRole } from '@wfp/shared';
+import { normalizeMobile, passwordProblem, phoneCodeRequired, type Me, type UserRole } from '@wfp/shared';
 import { prisma, withContext, type Tx } from '../../db/prisma';
 import { signToken, type AuthCtx } from '../../middleware/auth';
 import { loadAccess } from '../../services/access';
@@ -8,12 +8,16 @@ import { getPlatformSettings, getSettings, signInRules } from '../../services/se
 import { AppError, badRequest } from '../../utils/errors';
 import { checkCode, countFailure, lockedError, lockUser } from './phone-code.service';
 
-interface FoundUser {
-  id: string; tenant_id: string | null; password_hash: string; role: string; is_active: boolean;
+interface Found {
+  id: string; tenant_id: string | null; role: string; is_active: boolean;
   locked_until: Date | null; failed_logins: number; token_version: number; company_status: string | null;
 }
+interface FoundUser extends Found { password_hash: string }
+interface FoundMobile extends Found { pin_hash: string }
+type Result = { token: string } | { phoneCode: true };
 
 const wrongLogin = () => new AppError(401, 'wrong_login', 'User ID or password is wrong.');
+const wrongPin = () => new AppError(401, 'wrong_pin', 'Mobile number or PIN is wrong.');
 
 /** Finds the user through the sign-in function (the only way to read a user before anyone is signed in). */
 export async function findLogin(loginId: string): Promise<FoundUser | undefined> {
@@ -26,28 +30,50 @@ export async function findLogin(loginId: string): Promise<FoundUser | undefined>
  * { phoneCode: true } and no token: the screen asks for it and sends all three again (nothing is kept in between).
  * Too many wrong passwords or codes in a row lock the account for a while.
  */
-export async function login(loginId: string, password: string, code?: string): Promise<{ token: string } | { phoneCode: true }> {
-  const u = await findLogin(loginId);
-  if (!u) throw wrongLogin();
+export async function login(loginId: string, password: string, code?: string): Promise<Result> {
+  return signIn(await findLogin(loginId), (u) => argon2.verify(u.password_hash, password), wrongLogin, code);
+}
+
+/**
+ * PIN sign-in: mobile number + 6-digit PIN, then the phone code as with a password. Works only where the company rule
+ * keeperSignIn is "pin", and only for users (a Super Administrator never has a PIN). Wrong PINs count towards the same lock.
+ */
+export async function loginWithPin(mobile: string, pin: string, code?: string): Promise<Result> {
+  const number = normalizeMobile(mobile);
+  const rows = number ? await prisma.$queryRaw<FoundMobile[]>`SELECT * FROM auth_find_mobile(${number})` : [];
+  return signIn(rows[0], (u) => argon2.verify(u.pin_hash, pin), wrongPin, code, async (tx, u) => {
+    const off = () => new AppError(403, 'pin_off', 'Your company does not use PIN sign-in. Sign in with your User ID and password.');
+    if (u.role !== 'user' || !u.tenant_id) return off();
+    if (String((await getSettings(tx, u.tenant_id)).keeperSignIn ?? 'password') !== 'pin') return off();
+    return null;
+  });
+}
+
+/** The steps every sign-in shares: lock, secret, switched off, company suspended, an extra check, phone code, token. */
+async function signIn<U extends Found>(u: U | undefined, verify: (u: U) => Promise<boolean>, wrong: () => AppError, code?: string,
+  extra?: (tx: Tx, u: U) => Promise<AppError | null>): Promise<Result> {
+  if (!u) throw wrong();
   const ctx = { userId: u.id, tenantId: u.tenant_id ?? undefined, platform: u.role === 'platform_owner' };
 
   if (u.locked_until && u.locked_until > new Date()) throw lockedError(u.locked_until);
-  if (!(await argon2.verify(u.password_hash, password))) {
+  if (!(await verify(u))) {
     await withContext(ctx, async (tx) => countFailure(tx, ctx, await lockUser(tx, u.id)));
-    throw wrongLogin();
+    throw wrong();
   }
   if (!u.is_active) throw new AppError(403, 'inactive', 'This account is switched off. Please ask your administrator.');
   if (u.company_status && u.company_status !== 'active') throw new AppError(403, 'company_suspended', 'Your company account is suspended. Please contact the platform owner.');
 
   const result = await withContext(ctx, async (tx) => {
+    const refused = extra ? await extra(tx, u) : null;
+    if (refused) return refused;
     const user = await lockUser(tx, u.id);
     if (user.totpEnabledAt) {
       if (!code) return { phoneCode: true as const };
-      const wrong = await checkCode(tx, ctx, user, code, 401);
-      if (wrong) return wrong;
+      const bad = await checkCode(tx, ctx, user, code, 401);
+      if (bad) return bad;
     }
     await tx.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
-    await audit(tx, ctx, { action: 'login', entity: 'user', recordId: u.id });
+    await audit(tx, ctx, { action: 'login', entity: 'user', recordId: u.id, ...(extra ? { after: { with: 'pin' } } : {}) });
     return { token: signToken(u.id, user.tokenVersion) };
   });
   if (result instanceof AppError) throw result;

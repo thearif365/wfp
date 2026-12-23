@@ -16,12 +16,17 @@ export async function startApp() {
   try { browser = await chromium.launch({ channel: 'msedge', headless }); } catch { browser = await chromium.launch({ channel: 'chrome', headless }); }
   const problems: string[] = [];
 
-  /** A fresh signed-in window. */
-  const signIn = async (loginId: string, password: string, size = { width: 1280, height: 850 }) => {
+  /** A fresh window on the sign-in page, nobody signed in. */
+  const open = async (size = { width: 1280, height: 850 }) => {
     const page = await (await browser.newContext({ viewport: size })).newPage();
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(m.text()); });
     await page.goto(url);
+    return page;
+  };
+  /** A fresh signed-in window. */
+  const signIn = async (loginId: string, password: string, size = { width: 1280, height: 850 }) => {
+    const page = await open(size);
     await page.getByPlaceholder(/User ID/).fill(loginId);
     await page.getByPlaceholder(/Password/).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -32,5 +37,5 @@ export async function startApp() {
     if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, `${name}.png`), animations: 'disabled' });
   };
   const stop = async () => { await browser.close(); await new Promise((r) => server.close(r)); };
-  return { url, signIn, shot, stop, problems };
+  return { url, open, signIn, shot, stop, problems };
 }

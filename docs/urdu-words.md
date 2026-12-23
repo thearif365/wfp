@@ -4,7 +4,7 @@ For an Urdu reader at the company to check. Each line gives the English, then th
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 513 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 518 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -24,6 +24,10 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 513 
 | noPhone | I do not have my phone | <span dir="rtl">میرے پاس فون نہیں ہے</span> | |
 | usePhone | Use my phone | <span dir="rtl">فون استعمال کریں</span> | |
 | partOf | Part of | <span dir="rtl">کا حصہ</span> | |
+| mobile | Mobile number | <span dir="rtl">موبائل نمبر</span> | |
+| pin | PIN (6 digits) | <span dir="rtl">پن (چھ ہندسے)</span> | |
+| withPin | Sign in with mobile number and PIN | <span dir="rtl">موبائل نمبر اور پن سے لاگ اِن کریں</span> | |
+| withId | Sign in with User ID and password | <span dir="rtl">یوزر آئی ڈی اور پاس ورڈ سے لاگ اِن کریں</span> | |
 
 ## Menu, user menu, top bar
 
@@ -49,6 +53,7 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 513 
 | owner | Super Administrator | <span dir="rtl">سپر ایڈمنسٹریٹر</span> | |
 | addFavourite | Add to Favourites | <span dir="rtl">پسندیدہ میں شامل کریں</span> | |
 | removeFavourite | Remove from Favourites | <span dir="rtl">پسندیدہ سے نکالیں</span> | |
+| demo | Demo company: made-up people, for practice. Real attendance and pay go in your own company. | <span dir="rtl">نمونے کی کمپنی: فرضی لوگ، مشق کے لیے۔ اصل حاضری اور تنخواہ اپنی کمپنی میں درج کریں۔</span> | |
 | addPage | Add {1} to Favourites | <span dir="rtl">{1} کو پسندیدہ میں شامل کریں</span> | |
 | removePage | Remove {1} from Favourites | <span dir="rtl">{1} کو پسندیدہ سے نکالیں</span> | |
 

@@ -6,6 +6,8 @@ work as written, call HR at the head office.
 ## The first day
 
 1. HR gives you a **User ID** and a password. Open the address HR gives you in Chrome on your phone and sign in.
+   If HR gave you a **PIN** instead, choose **Sign in with mobile number and PIN**, type your mobile number and the six digits.
+   The phone remembers it next time. Keep the PIN to yourself.
 2. Pick your language at the top of the sign-in page: **English** or **اردو**. The phone keeps it.
 3. Add the program to your home screen: in Chrome, the menu (three dots), **Add to Home screen**. From then on open it from
    the home screen, also where there is no signal.

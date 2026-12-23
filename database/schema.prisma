@@ -239,6 +239,11 @@ model User {
   totpLastStep     Int       @default(0) @map("totp_last_step")
   /// SHA-256 hashes of the unused recovery codes.
   recoveryCodes    String[]  @default([]) @map("recovery_codes")
+  /// Mobile number for PIN sign-in (digits only, like 03001234567). Unique on the whole platform: it is what the person types to sign in.
+  mobile           String?   @unique
+  /// argon2 hash of the 6-digit PIN; null = no PIN sign-in. Only for users (never a Super Administrator or the platform owner),
+  /// and only where the company rule keeperSignIn allows it.
+  pinHash          String?   @map("pin_hash")
   /// Kinds of notifications this person switched off (NOTIFICATION_KINDS in packages/shared).
   notificationsOff String[]  @default([]) @map("notifications_off")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

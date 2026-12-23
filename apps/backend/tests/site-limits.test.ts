@@ -21,7 +21,7 @@ const MARK = 'ZZHIDDEN';
 const w = { mine: '', hidden: '', mineProject: '', hiddenProject: '', person: '', status: '', mason: '', worker: '', moved: '', pay: '', doc: '', docType: '', transfer: '', own: '', rule: '', personRule: '', ask: '', personAsk: '', holiday: '', sheet: '', correction: '', overtime: '', present: '', notice: '', paidLeave: '', leave: '', medical: '', food: '', payItem: '', advance: '', repaid: '', payAdj: '', run: '', runItem: '' };
 
 const OWNER = [
-  'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
+  'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'put /users/:id/pin', 'delete /users/:id/pin', 'delete /users/:id',
   'post /lists/:kind', 'put /lists/:kind/:id', 'delete /lists/:kind/:id',
   'get /number-formats', 'put /number-formats/:code', 'get /audit',
   'get /backups', 'post /backups', 'get /backups/restore-status', 'get /backups/:name/download', 'post /backups/:name/restore', 'post /backups/restore', 'delete /backups/:name',

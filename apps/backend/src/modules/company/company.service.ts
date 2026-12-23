@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
-import { COMPANY_SETTINGS, PLATFORM_ASSIGNED_SETTINGS, passwordProblem, permissionsFor, withCoreModules } from '@wfp/shared';
+import { Prisma } from '@prisma/client';
+import { COMPANY_SETTINGS, PLATFORM_ASSIGNED_SETTINGS, normalizeMobile, passwordProblem, pinProblem, permissionsFor, withCoreModules } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
 import { audit, OWN_ACCOUNT_ACTIONS } from '../../services/audit';
@@ -60,9 +61,11 @@ export interface UserInput {
   access: { siteId: string; permissions: string[] }[];
 }
 
-const publicUser = (u: { id: string; loginId: string; name: string; role: string; isActive: boolean; newSites: boolean; lastLoginAt: Date | null; lockedUntil: Date | null; totpEnabledAt: Date | null; siteAccess?: { siteId: string; permissions: string[] }[] }) => ({
+const publicUser = (u: { id: string; loginId: string; name: string; role: string; isActive: boolean; newSites: boolean; lastLoginAt: Date | null; lockedUntil: Date | null; totpEnabledAt: Date | null; mobile: string | null; pinHash: string | null; siteAccess?: { siteId: string; permissions: string[] }[] }) => ({
   id: u.id, loginId: u.loginId, name: u.name, role: u.role, isActive: u.isActive, newSites: u.newSites, lastLoginAt: u.lastLoginAt,
   phoneCode: !!u.totpEnabledAt,
+  /** PIN sign-in: the mobile number, and whether a PIN is set (never the PIN). */
+  mobile: u.pinHash ? u.mobile : null, pin: !!u.pinHash,
   locked: !!u.lockedUntil && u.lockedUntil > new Date(),
   access: (u.siteAccess ?? []).map((a) => ({ siteId: a.siteId, permissions: a.permissions })),
 });
@@ -131,6 +134,7 @@ export async function updateUser(tx: Tx, ctx: AuthCtx, id: string, input: UserIn
   let loginId = existing.loginId;
   if (input.loginId.trim().toLowerCase() !== existing.loginId) loginId = await checkNewLoginId(input.loginId);
   const data: Record<string, unknown> = { loginId, name: input.name, role: input.role, isActive, newSites: input.newSites ?? existing.newSites };
+  if (input.role === 'company_owner') Object.assign(data, NO_PIN); // a Super Administrator always signs in with a password
   if (input.password) {
     const problem = passwordProblem(input.password, (await signInRules(tx, ctx.tenantId)).minLength);
     if (problem) throw badRequest(problem);
@@ -146,6 +150,42 @@ export async function updateUser(tx: Tx, ctx: AuthCtx, id: string, input: UserIn
   const after = publicUser({ ...user, siteAccess: access });
   await audit(tx, ctx, { action: 'update', entity: 'user', recordId: id, before, after: { ...after, passwordChanged: !!input.password } });
   return after;
+}
+
+const NO_PIN = { mobile: null, pinHash: null };
+
+/**
+ * Gives a user a mobile number and a 6-digit PIN for PIN sign-in (company rule keeperSignIn = "pin"). Users only.
+ * A new PIN signs them out everywhere and unlocks the account. The mobile number is unique on the whole platform.
+ */
+export async function setUserPin(tx: Tx, ctx: AuthCtx, id: string, input: { mobile: string; pin: string }) {
+  const user = await tx.user.findFirst({ where: { id, tenantId: ctx.tenantId! } });
+  if (!user) throw notFound('User');
+  if (String((await getSettings(tx, ctx.tenantId!)).keeperSignIn ?? 'password') !== 'pin')
+    throw badRequest('PIN sign-in is off. Switch it on under Company, Business rules, "How do timekeepers sign in?".');
+  if (user.role !== 'user') throw badRequest('A Super Administrator signs in with a password only.');
+  const mobile = normalizeMobile(input.mobile);
+  if (!mobile) throw badRequest('Type the mobile number with 10 to 15 digits, like 0300 1234567.');
+  const problem = pinProblem(input.pin);
+  if (problem) throw badRequest(problem);
+  try {
+    await tx.user.update({ where: { id }, data: { mobile, pinHash: await argon2.hash(input.pin), failedLogins: 0, lockedUntil: null, tokenVersion: { increment: 1 } } });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+      throw new AppError(409, 'mobile_taken', 'Someone else already signs in with this mobile number. Use another number.');
+    throw e;
+  }
+  await audit(tx, ctx, { action: 'pin_set', entity: 'user', recordId: id, before: { mobile: user.pinHash ? user.mobile : null }, after: { mobile } });
+  return { mobile, pin: true };
+}
+
+/** Takes PIN sign-in away from a user; they sign in with User ID and password. */
+export async function removeUserPin(tx: Tx, ctx: AuthCtx, id: string) {
+  const user = await tx.user.findFirst({ where: { id, tenantId: ctx.tenantId! } });
+  if (!user) throw notFound('User');
+  if (!user.pinHash) throw badRequest('They have no PIN.');
+  await tx.user.update({ where: { id }, data: { ...NO_PIN, tokenVersion: { increment: 1 } } });
+  await audit(tx, ctx, { action: 'pin_off', entity: 'user', recordId: id, before: { mobile: user.mobile } });
 }
 
 /** Switches off a person's phone code (lost phone and recovery codes). They are signed out and sign in with the password alone. */

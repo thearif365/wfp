@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ACCESS_LEVEL_LABELS, ACCESS_LEVELS, extraRightsFor, levelKeys, levelOf, moduleKeys, MODULES, PASSWORD_MAX, passwordMin, ROLE_LABELS, ROLE_TEMPLATES, rolePermissions, type AccessLevel, type ModuleKey } from '@wfp/shared';
+import { ACCESS_LEVEL_LABELS, ACCESS_LEVELS, extraRightsFor, levelKeys, levelOf, moduleKeys, MODULES, PASSWORD_MAX, PIN_LENGTH, passwordMin, ROLE_LABELS, ROLE_TEMPLATES, rolePermissions, type AccessLevel, type ModuleKey } from '@wfp/shared';
 import { useState } from 'react';
 import { CodeInput } from '@/components/CodeInput';
 import { loginIdFor } from '@/lib/codes';
@@ -16,7 +16,7 @@ import { toast } from '@/lib/toast';
 const YES_NO = [{ value: 'no' as const, label: '–' }, { value: 'yes' as const, label: 'Yes' }];
 
 interface Access { siteId: string; permissions: string[] }
-interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; lastLoginAt: string | null; locked: boolean; phoneCode: boolean; access: Access[] }
+interface UserRow { id: string; loginId: string; name: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; lastLoginAt: string | null; locked: boolean; phoneCode: boolean; mobile: string | null; pin: boolean; access: Access[] }
 interface Site { id: string; code: string; name: string; isActive: boolean }
 interface Form { id?: string; loginId: string; name: string; password: string; role: 'company_owner' | 'user'; isActive: boolean; newSites: boolean; access: Access[] }
 /** Reports only has View; the others have the whole ladder. */
@@ -49,7 +49,7 @@ export function UsersPage() {
   };
   useOpenParam(sites.data && list.data, edit);
 
-  const close = () => { setForm(null); save.reset(); remove.reset(); codeOff.reset(); };
+  const close = () => { setForm(null); save.reset(); remove.reset(); codeOff.reset(); setPinNow.reset(); pinAway.reset(); setPin({ mobile: '', pin: '' }); };
   const done = () => { close(); qc.invalidateQueries({ queryKey: ['users'] }); };
   const save = useMutation({ mutationFn: (f: Form) => (f.id ? put(`/api/v1/users/${f.id}`, f) : post('/api/v1/users', f)), onSuccess: done });
   const remove = useMutation({ mutationFn: (id: string) => del(`/api/v1/users/${id}`), onSuccess: done });
@@ -58,6 +58,17 @@ export function UsersPage() {
   const phoneCodeOn = !!form?.id && form.id !== me?.user.id && !!all.data?.find((u) => u.id === form.id)?.phoneCode;
   const askCodeOff = async () => {
     if (await askConfirm({ title: 'Switch off the phone code?', text: `${form!.name} is signed out, and signs in with the password alone until the phone code is set up again. Do this only when you are sure who is asking.`, ok: 'Switch off', danger: true })) codeOff.mutate(form!.id!);
+  };
+
+  // PIN sign-in (company rule keeperSignIn = "pin"): a mobile number and a 6-digit PIN, for users only, set apart from Save.
+  const pinOn = me?.settings.keeperSignIn === 'pin';
+  const saved = all.data?.find((u) => u.id === form?.id);
+  const [pin, setPin] = useState({ mobile: '', pin: '' });
+  const pinDone = (text: string) => { setPin({ mobile: '', pin: '' }); qc.invalidateQueries({ queryKey: ['users'] }); toast(text); };
+  const setPinNow = useMutation({ mutationFn: () => put(`/api/v1/users/${form!.id}/pin`, { mobile: pin.mobile || saved?.mobile || '', pin: pin.pin }), onSuccess: () => pinDone('PIN set. They are signed out and sign in with the new PIN.') });
+  const pinAway = useMutation({ mutationFn: () => del(`/api/v1/users/${form!.id}/pin`), onSuccess: () => pinDone('PIN taken away. They sign in with User ID and password.') });
+  const askPinAway = async () => {
+    if (await askConfirm({ title: 'Take the PIN away?', text: `${form!.name} is signed out and signs in with User ID and password from now on.`, ok: 'Take it away', danger: true })) pinAway.mutate();
   };
 
   const keysIn = (f: Form, siteId: string) => f.access.find((a) => a.siteId === siteId)?.permissions ?? [];
@@ -81,8 +92,8 @@ export function UsersPage() {
   const status = (u: UserRow) => (!u.isActive ? 'Switched off' : u.locked ? 'Locked' : 'Active');
   const sitesText = (u: UserRow) => (u.role === 'company_owner' ? 'All' : siteCodes(u) || '-');
   const lastSignIn = (u: UserRow) => (u.lastLoginAt ? fmt.dateTime(u.lastLoginAt) : 'Never');
-  const excel = () => [['Name', 'User ID', 'Role', 'Sites', 'Last sign-in', 'Phone code', 'Status'],
-    ...(list.data ?? []).map((u) => [u.name, u.loginId, ROLE_LABELS[u.role], sitesText(u), lastSignIn(u), u.phoneCode ? 'On' : 'Off', status(u)])];
+  const excel = () => [['Name', 'User ID', 'Role', 'Sites', 'Last sign-in', 'Phone code', ...(pinOn ? ['PIN sign-in'] : []), 'Status'],
+    ...(list.data ?? []).map((u) => [u.name, u.loginId, ROLE_LABELS[u.role], sitesText(u), lastSignIn(u), u.phoneCode ? 'On' : 'Off', ...(pinOn ? [u.mobile ?? ''] : []), status(u)])];
 
   return (
     <div className="report-page">
@@ -91,7 +102,7 @@ export function UsersPage() {
       <PrintHead title="Users" details={[q && `Filter: ${q}`]} />
       <div className="table-wrap">
         <table className="grid phone-cards">
-          <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Phone code</th><th>Status</th></tr></thead>
+          <thead><tr><th>User</th><th>Role</th><th>Sites</th><th>Last sign-in</th><th>Phone code</th>{pinOn && <th>PIN sign-in</th>}<th>Status</th></tr></thead>
           <tbody>
             {list.data?.map((u) => (
               <tr key={u.id} className="clickable" onClick={() => edit(u)}>
@@ -100,6 +111,7 @@ export function UsersPage() {
                 <td data-label="Sites">{sitesText(u)}</td>
                 <td className="muted" data-label="Last sign-in">{lastSignIn(u)}</td>
                 <td data-label="Phone code">{u.phoneCode ? 'On' : <span className="muted">Off</span>}</td>
+                {pinOn && <td data-label="PIN sign-in">{u.mobile ?? <span className="muted">-</span>}</td>}
                 <td data-label="Status"><Badge tone={!u.isActive ? 'neutral' : u.locked ? 'warn' : 'ok'}>{status(u)}</Badge></td>
               </tr>
             ))}
@@ -109,7 +121,7 @@ export function UsersPage() {
       </div>
 
       <FormDialog size="lg" parts title={form?.id ? form.name || 'Edit user' : 'Add user'} open={!!form} onClose={close}
-        onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error ?? codeOff.error}
+        onSubmit={() => form && save.mutate(form)} busy={save.isPending} error={save.error ?? remove.error ?? codeOff.error ?? setPinNow.error ?? pinAway.error}
         extraButtons={form?.id && form.id !== me?.user.id && <button type="button" className="btn danger" onClick={() => void confirmDelete('Delete this user?', () => remove.mutateAsync(form.id!))}>Delete</button>}>
         {form && (
           <>
@@ -134,6 +146,28 @@ export function UsersPage() {
                 )}
               </FormGrid>
             </FormSection>
+
+            {pinOn && form.role === 'user' && (
+              <FormSection title="PIN sign-in" description="Instead of User ID and password: the mobile number and a 6-digit PIN. Easier on a phone but easier to guess, so give it only to people who enter attendance.">
+                {!form.id ? <p className="muted">Save the user first, then open them again to give a PIN.</p> : (
+                  <FormGrid cols={3}>
+                    <Field label="Mobile number" hint={saved?.pin ? `Now: ${saved.mobile}` : 'Like 0300 1234567'}>
+                      <input type="tel" inputMode="tel" placeholder={saved?.mobile ?? '03XX XXXXXXX'} value={pin.mobile} onChange={(e) => setPin({ ...pin, mobile: e.target.value })} />
+                    </Field>
+                    <Field label={saved?.pin ? 'New PIN' : 'PIN'} hint="6 digits; not one digit again and again, not 123456">
+                      <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={PIN_LENGTH} value={pin.pin} onChange={(e) => setPin({ ...pin, pin: e.target.value.replace(/\D/g, '') })} />
+                    </Field>
+                    <div className="field">{/* not a label: it holds two buttons */}
+                      <span className="field-label">Save the PIN</span>
+                      <div className="pin-actions">
+                        <button type="button" className="btn" disabled={setPinNow.isPending || pin.pin.length !== PIN_LENGTH || (!pin.mobile && !saved?.mobile)} onClick={() => setPinNow.mutate()}>{saved?.pin ? 'Change PIN' : 'Set PIN'}</button>
+                        {saved?.pin && <button type="button" className="btn danger" disabled={pinAway.isPending} onClick={() => void askPinAway()}>Take PIN away</button>}
+                      </div>
+                    </div>
+                  </FormGrid>
+                )}
+              </FormSection>
+            )}
 
             {form.role === 'user' && (
               <FormSection title="Access per site" description="Each step includes the ones before: View sees, Add makes new entries, Change changes saved ones, Delete deletes. – hides the module.">

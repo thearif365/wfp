@@ -85,7 +85,7 @@ describe('Urdu on the timekeeper\'s phone', () => {
   it('the sign-in page keeps Urdu after signing out, and can switch back', async () => {
     await openUserMenu();
     await keeper.locator('.sidebar .popover').getByText('لاگ آؤٹ').click();
-    await keeper.getByRole('button', { name: 'لاگ اِن کریں' }).waitFor();
+    await keeper.getByRole('button', { name: 'لاگ اِن کریں', exact: true }).waitFor();
     await keeper.getByPlaceholder('یوزر آئی ڈی').waitFor();
     await app.shot(keeper, 'ur6-phone-sign-in');
     await keeper.getByRole('radio', { name: 'English' }).click();

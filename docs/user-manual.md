@@ -9,6 +9,20 @@ Open **User manual** in the menu, then pick one at the top. Print or save any of
 Type your User ID and password and choose **Sign in**. After several wrong passwords in a row the account locks for a
 short time. If you forget your password, ask your Super Administrator for a new one.
 
+### Mobile number and PIN
+
+Where the company allows it, a timekeeper can sign in with their **mobile number** and a **6-digit PIN** instead: choose
+**Sign in with mobile number and PIN** under the Sign in button. The phone remembers the way used last. The number can be written
+any way (0300 1234567, +92 300 1234567). Wrong PINs lock the account like wrong passwords, and the phone code, if they use one,
+still comes after the PIN. The User ID and password keep working.
+
+**For the Super Administrator:** **Company**, **Business rules**, **Sign-in**, *How do timekeepers sign in?* User ID and password
+(the default), or also with mobile number and PIN. Then open the person in **Users**: under **PIN sign-in** type the mobile number
+and a PIN, and choose **Set PIN** (later **Change PIN** or **Take PIN away**); tell them the PIN in person. A PIN is never shown again.
+It cannot be one digit again and again or a run like 123456, a mobile number signs in only one person on the whole installation, and
+a Super Administrator never has a PIN. A PIN is easier to guess than a password: give one only to people who enter attendance.
+Switching the rule back off stops every PIN at once; the PINs stay and work again if it is switched on.
+
 ### Phone code
 
 A phone code is a second step after the password: six digits from an authenticator app on your phone, such as Google

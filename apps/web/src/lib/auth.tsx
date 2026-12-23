@@ -14,8 +14,11 @@ interface AuthState {
   me: Me | undefined;
   loading: boolean;
   signedIn: boolean;
-  /** Signs in. True = the password is right and the code from the phone is needed: call again with it. */
-  login: (loginId: string, password: string, code?: string) => Promise<boolean>;
+  /**
+   * Signs in. True = the password is right and the code from the phone is needed: call again with it.
+   * way "pin": loginId is the mobile number and password the PIN (company rule keeperSignIn).
+   */
+  login: (loginId: string, password: string, code?: string, way?: 'password' | 'pin') => Promise<boolean>;
   logout: () => Promise<void>;
   /** Swap the token (after a password change). */
   replaceToken: (token: string) => void;
@@ -69,8 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { window.removeEventListener(SIGNED_OUT_EVENT, onOut); window.removeEventListener(PHONE_CODE_EVENT, onPhoneCode); };
   }, [qc, token]);
 
-  const login = useCallback(async (loginId: string, password: string, code?: string) => {
-    const r = await post<{ token?: string; phoneCode?: boolean }>('/api/v1/auth/login', { loginId, password, code });
+  const login = useCallback(async (loginId: string, password: string, code?: string, way: 'password' | 'pin' = 'password') => {
+    const body = way === 'pin' ? { mobile: loginId, pin: password, code } : { loginId, password, code };
+    const r = await post<{ token?: string; phoneCode?: boolean }>('/api/v1/auth/login', body);
     if (!r.token) return true;
     setToken(r.token); setTok(r.token);
     return false;

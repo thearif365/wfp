@@ -78,12 +78,14 @@ const loginEn = {
   userId: 'User ID', password: 'Password', signIn: 'Sign in', signingIn: 'Signing in…', back: 'Back',
   phoneHelp: 'Open the authenticator app on your phone and type the six digits it shows.', recoveryHelp: 'Type one of the recovery codes you saved. Each works once.',
   phoneCode: 'Code from your phone', recoveryCode: 'Recovery code', noPhone: 'I do not have my phone', usePhone: 'Use my phone', partOf: 'Part of',
+  mobile: 'Mobile number', pin: 'PIN (6 digits)', withPin: 'Sign in with mobile number and PIN', withId: 'Sign in with User ID and password',
 };
 export type LoginWords = typeof loginEn;
 const loginUr: LoginWords = {
   userId: 'یوزر آئی ڈی', password: 'پاس ورڈ', signIn: 'لاگ اِن کریں', signingIn: 'لاگ اِن ہو رہا ہے…', back: 'واپس',
   phoneHelp: 'اپنے فون میں authenticator ایپ کھولیں اور اس میں دکھائے گئے چھ ہندسے لکھیں۔', recoveryHelp: 'اپنے محفوظ کیے ہوئے ریکوری کوڈز میں سے ایک لکھیں۔ ہر کوڈ ایک بار چلتا ہے۔',
   phoneCode: 'فون والا کوڈ', recoveryCode: 'ریکوری کوڈ', noPhone: 'میرے پاس فون نہیں ہے', usePhone: 'فون استعمال کریں', partOf: 'کا حصہ',
+  mobile: 'موبائل نمبر', pin: 'پن (چھ ہندسے)', withPin: 'موبائل نمبر اور پن سے لاگ اِن کریں', withId: 'یوزر آئی ڈی اور پاس ورڈ سے لاگ اِن کریں',
 };
 export const LOGIN_WORDS: Record<Language, LoginWords> = { en: loginEn, ur: loginUr };
 

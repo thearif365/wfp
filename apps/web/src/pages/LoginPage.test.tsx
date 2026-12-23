@@ -21,4 +21,23 @@ describe('sign-in page', () => {
     fireEvent.change(screen.getByPlaceholderText(/Password/), { target: { value: 'any-password' } });
     expect(button).toBeEnabled();
   });
+
+  it('switches to mobile number and PIN, keeps only digits in the PIN, and the phone remembers the way', () => {
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with mobile number and PIN' }));
+    const button = screen.getByRole('button', { name: 'Sign in' });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '0300 1234567' } });
+    const pin = screen.getByLabelText(/PIN/) as HTMLInputElement;
+    fireEvent.change(pin, { target: { value: '48a29' } });
+    expect(pin.value).toBe('4829');
+    expect(pin.maxLength).toBe(6);
+    expect(button).toBeEnabled();
+    expect(localStorage.getItem('wfp.signin.way')).toBe('pin');
+    cleanup();
+    renderLogin();
+    expect(screen.getByLabelText('Mobile number')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with User ID and password' }));
+    expect(screen.getByPlaceholderText('User ID')).toBeTruthy();
+    expect(localStorage.getItem('wfp.signin.way')).toBe('password');
+  });
 });

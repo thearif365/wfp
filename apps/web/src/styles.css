@@ -708,6 +708,7 @@ a.tp-tile:hover, .tp-hero:hover { box-shadow: var(--shadow); }
 }
 
 .form-actions-inline { display: flex; gap: 8px; margin-top: 12px; }
+.pin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .steps { margin: 0 0 10px; padding-left: 20px; line-height: 1.7; }
 
 /* ======================================================================
@@ -1135,6 +1136,7 @@ fieldset:disabled .code-input button { display: none; }
 .qr-key { display: inline-block; overflow-wrap: anywhere; user-select: all; color: var(--text); }
 .recovery-codes { list-style: none; margin: 0; padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 20px; border: 1px solid var(--border); border-radius: 8px; user-select: all; }
 .login-other { display: flex; justify-content: space-between; gap: 12px; }
+.login-box .pin-box { letter-spacing: 0.4em; font-size: 1.15em; }
 .setup-page { min-height: 100vh; display: grid; place-items: center; background: var(--surface); padding: 24px 16px; }
 .setup-box { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 28px 24px; }
 .setup-box > p { margin: 0; }

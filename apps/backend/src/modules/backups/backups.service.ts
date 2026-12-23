@@ -155,6 +155,7 @@ export async function exportCompany(tx: Tx, companyId: string, kind: BackupKind)
   }
   out.users = (await tx.user.findMany({ where: { tenantId: companyId } })).map((u) => ({
     id: u.id, loginId: u.loginId, name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey, screenSize: u.screenSize, isActive: u.isActive, newSites: u.newSites, notificationsOff: u.notificationsOff,
+    mobile: u.mobile, pinHash: u.pinHash,
   }));
   return out;
 }
@@ -238,11 +239,17 @@ export async function restoreCompany(tx: Tx, ctx: DbCtx, companyId: string, f: B
   const fileIds = new Set<string>();
   let usersRestored = 0;
   const usersSkipped: string[] = [];
-  for (const u of f.users as { id: string; loginId: string; name: string; passwordHash: string; role: string; themeKey: string | null; screenSize?: string; isActive: boolean; newSites?: boolean; notificationsOff?: string[] }[]) {
+  for (const u of f.users as { id: string; loginId: string; name: string; passwordHash: string; role: string; themeKey: string | null; screenSize?: string; isActive: boolean; newSites?: boolean; notificationsOff?: string[]; mobile?: string | null; pinHash?: string | null }[]) {
     fileIds.add(u.id);
     if (u.id === ctx.userId) continue;
     if (!['company_owner', 'user'].includes(u.role)) continue;
-    const data = { name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey ?? null, screenSize: toScreenSize(u.screenSize), isActive: !!u.isActive, newSites: !!u.newSites, notificationsOff: Array.isArray(u.notificationsOff) ? u.notificationsOff.map(String) : [], failedLogins: 0, lockedUntil: null };
+    const data = { name: u.name, passwordHash: u.passwordHash, role: u.role, themeKey: u.themeKey ?? null, screenSize: toScreenSize(u.screenSize), isActive: !!u.isActive, newSites: !!u.newSites, notificationsOff: Array.isArray(u.notificationsOff) ? u.notificationsOff.map(String) : [], failedLogins: 0, lockedUntil: null,
+      mobile: null as string | null, pinHash: null as string | null };
+    // PIN sign-in comes back too, unless someone else (any company) signs in with that mobile number by now. Older files have none.
+    if (u.mobile && u.pinHash && u.role === 'user') {
+      const pinHolder = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM auth_find_mobile(${u.mobile})`;
+      if (!pinHolder.length || pinHolder[0].id === u.id) Object.assign(data, { mobile: u.mobile, pinHash: u.pinHash });
+    }
     // Is the User ID now held by someone else (any company)? Checked first: a failed statement would end the transaction.
     const holder = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM auth_find_user(${u.loginId})`;
     const taken = holder.length > 0 && holder[0].id !== u.id;

@@ -926,3 +926,14 @@ marking single people; `offlineMode` other than `full` refuses the phone's day p
 The web follows the rest: `slipRule` and `say()` print slips in one or both languages, `setUrduAllowed` hides the pickers and shows English, `dashboardOf`
 moves the dashboards to `/dashboard`, and with `offlineMode = typing` the register keeps typed marks in the browser's storage until they are sent
 (removed at sign-out).
+
+### PIN sign-in for timekeepers
+
+The company rule `keeperSignIn` (password | pin) lets users sign in with `users.mobile` (digits only, unique on the platform) and a
+6-digit PIN (`users.pin_hash`, argon2). Before sign-in nobody may read users, so `auth_find_mobile` (003_auth.sql, SECURITY DEFINER)
+finds a person by number, only where a PIN is set. `loginWithPin` and `login` share one `signIn`: lock, secret, switched off,
+company suspended, then the rule and the role (checked only after a right PIN, so a wrong one learns nothing), the phone code and the
+token. Wrong PINs count towards the same lock as wrong passwords. PINs are set by the Super Administrator (`PUT/DELETE /users/:id/pin`),
+never for a Super Administrator; a new PIN signs the person out. Company backups keep the number and the hash like the password hash;
+a restore drops them when another person signs in with that number by then. A PIN has far fewer choices than a password, which is
+why it is a rule the company switches on, with a plain warning, and `pinProblem` refuses repeated digits and runs.

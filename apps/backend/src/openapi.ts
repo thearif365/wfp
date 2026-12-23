@@ -12,7 +12,7 @@ export const openapi = {
     '/health/ready': { get: { summary: 'The API can reach the database', responses: { 200: { description: 'ready' }, 503: { description: 'database unavailable' } } } },
     '/api/v1/themes': { get: { summary: 'Colour themes users can pick', responses: ok('List of themes') } },
     '/api/v1/meta': { get: { summary: 'Modules, list kinds, settings and number series', responses: ok('Registries') } },
-    '/api/v1/auth/login': { post: { summary: 'Sign in with User ID and password; returns a token, or { phoneCode: true } when a code is needed (send again with "code": from the phone, or a recovery code)', responses: { 200: { description: 'token' }, 401: { description: 'wrong User ID or password' }, 423: { description: 'locked after too many wrong passwords' } } } },
+    '/api/v1/auth/login': { post: { summary: 'Sign in with User ID and password, or { mobile, pin } where the company rule keeperSignIn allows PIN sign-in; returns a token, or { phoneCode: true } when a code is needed (send again with "code": from the phone, or a recovery code)', responses: { 200: { description: 'token' }, 401: { description: 'wrong User ID or password' }, 423: { description: 'locked after too many wrong passwords' } } } },
     '/api/v1/auth/logout': { post: { ...secured, summary: 'Sign out on every device', responses: ok('ok') } },
     '/api/v1/auth/me': { get: { ...secured, summary: 'Signed-in user, company, settings, theme, sites and permissions', responses: ok('me') } },
     '/api/v1/auth/me/theme': { put: { ...secured, summary: 'Save my theme', responses: ok('ok') } },
@@ -22,6 +22,10 @@ export const openapi = {
     '/api/v1/auth/me/phone-code/confirm': { post: { ...secured, summary: 'Phone code, step 2: { code } switches it on; returns recovery codes (shown once) and a fresh token', responses: ok('recoveryCodes, token') } },
     '/api/v1/auth/me/phone-code/off': { post: { ...secured, summary: 'Switch my phone code off ({ password, code })', responses: ok('ok') } },
     '/api/v1/auth/me/phone-code/recovery': { post: { ...secured, summary: 'New recovery codes ({ password, code }); the old ones stop working', responses: ok('recoveryCodes') } },
+    '/api/v1/users/{id}/pin': {
+      put: { ...secured, summary: 'Super Administrator: give a user a mobile number and a 6-digit PIN for PIN sign-in (rule keeperSignIn = pin); signs them out', responses: ok('pin') },
+      delete: { ...secured, summary: 'Super Administrator: take PIN sign-in away from a user', responses: ok('ok') },
+    },
     '/api/v1/users/{id}/phone-code/off': { post: { ...secured, summary: "Super Administrator: switch off a user's phone code (lost phone)", responses: ok('ok') } },
     '/api/v1/platform/companies': {
       get: { ...secured, summary: 'Platform owner: list companies (?q= search)', responses: ok('companies') },
