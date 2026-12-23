@@ -4,6 +4,17 @@ Every page of the program, for everyone who uses it. You see only the pages your
 guides: the **Timekeeper guide** (English and اردو), the **HR guide** and, for the Super Administrator, the **Go-live checklist**.
 Open **User manual** in the menu, then pick one at the top. Print or save any of them as PDF.
 
+## What's new
+
+**Version 1.1.0.** Choices made while the program was built are now business rules you can change (Company, Business rules):
+whether people may switch off notifications, the language of wage slips and payslips, marking pay per person or for the whole payroll,
+the dashboards on Home or on their own page, Urdu screens for timekeepers, and attendance without internet. The platform owner decides
+how a demo company is marked and how a new company starts, and can copy the setup of one company into a new one. Timekeepers may sign in
+with their **mobile number and a PIN** where the company allows it (see **Signing in**).
+
+**Version 1.0.0.** The first full version: workers and staff, daily attendance, leave and medical leave, labor and staff payroll,
+dashboards and reports, backups, the server kit and the desktop version.
+
 ## Signing in
 
 Type your User ID and password and choose **Sign in**. After several wrong passwords in a row the account locks for a
