@@ -39,7 +39,7 @@ leaveRouter.post('/leave/:id/cancel', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => svc.cancelLeave(tx, req.ctx!, id, reason)) });
 }));
 /** The leave register: per person, the days of each kind of leave in a period. */
-export const registerQuery = z.object({ from: day, to: day, siteId: uuid.optional(), category, q: z.string().trim().max(100).optional() });
+export const registerQuery = z.object({ from: day, to: day, siteId: uuid.optional(), projectId: uuid.optional(), category, employeeId: uuid.optional(), q: z.string().trim().max(100).optional() });
 leaveRouter.get('/leave/register', h(async (req, res) => {
   const q = registerQuery.parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => svc.leaveRegister(tx, req.ctx!, q)) });

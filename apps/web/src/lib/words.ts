@@ -88,7 +88,7 @@ export const LOGIN_WORDS: Record<Language, LoginWords> = { en: loginEn, ur: logi
 // ---- Lists of attendance: History, Pending, Corrections ----
 
 const listsEn = {
-  site: 'Site', allSites: 'All sites', laborOrStaff: 'Labor or staff', both: 'Labor and staff', labor: 'Labor', staff: 'Staff', state: 'State', from: 'From', to: 'To',
+  site: 'Site', allSites: 'All sites', project: 'Project', allProjects: 'All projects', laborOrStaff: 'Labor or staff', both: 'Labor and staff', labor: 'Labor', staff: 'Staff', state: 'State', from: 'From', to: 'To',
   date: 'Date', who: 'Who', name: 'Name', overtime: 'Overtime', hours: (h: number) => `${h} h`, today: 'Today', open: 'Open', status: 'Status',
   person: 'person', people: 'people', peopleCount: (n: number) => (n === 1 ? '1 person' : `${n} people`), sheet: 'sheet', sheets: 'sheets',
   fromDate: (d: string) => `from ${d}`, toDate: (d: string) => `to ${d}`,
@@ -120,7 +120,7 @@ const listsEn = {
 };
 export type ListWords = typeof listsEn;
 const listsUr: ListWords = {
-  site: 'سائٹ', allSites: 'سب سائٹیں', laborOrStaff: 'مزدور یا عملہ', both: 'مزدور اور عملہ', labor: 'مزدور', staff: 'عملہ', state: 'حالت', from: 'سے', to: 'تک',
+  site: 'سائٹ', allSites: 'سب سائٹیں', project: 'منصوبہ', allProjects: 'سب منصوبے', laborOrStaff: 'مزدور یا عملہ', both: 'مزدور اور عملہ', labor: 'مزدور', staff: 'عملہ', state: 'حالت', from: 'سے', to: 'تک',
   date: 'تاریخ', who: 'کون', name: 'نام', overtime: 'اوور ٹائم', hours: (h) => `${h} گھنٹے`, today: 'آج', open: 'کھولیں', status: 'حالت',
   person: 'فرد', people: 'افراد', peopleCount: (n) => `${n} افراد`, sheet: 'شیٹ', sheets: 'شیٹیں',
   fromDate: (d) => `${d} سے`, toDate: (d) => `${d} تک`,

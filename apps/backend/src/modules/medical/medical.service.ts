@@ -5,7 +5,7 @@ import {
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
-import { assertCan } from '../../services/access';
+import { assertCan, inProject } from '../../services/access';
 import { audit } from '../../services/audit';
 import { fileType, saveFile } from '../../services/files';
 import { members, notify, settle } from '../../services/notify';
@@ -383,10 +383,10 @@ export async function medicalRegister(tx: Tx, ctx: AuthCtx, q: RegisterQuery): P
   const c = await look(tx, ctx);
   assertCan(c.access, 'medical', 'view');
   checkPeriod(q.from, q.to);
-  const siteIds = c.access.sites.map((s) => s.id).filter((id) => sees(c, id) && (!q.siteId || id === q.siteId));
+  const siteIds = await inProject(tx, c.access.sites.map((s) => s.id).filter((id) => sees(c, id) && (!q.siteId || id === q.siteId)), q.projectId);
   const all = await tx.medicalLeave.findMany({
     where: { AND: [{ siteId: { in: siteIds } }, { status: { in: ['approved', 'pending'] } }, { fromDate: { lte: toDate(q.to) } }, { toDate: { gte: toDate(q.from) } },
-      ...(q.category ? [{ category: q.category }] : []), ...named(q.q)] },
+      ...(q.category ? [{ category: q.category }] : []), ...(q.employeeId ? [{ employeeId: q.employeeId }] : []), ...named(q.q)] },
     include: WITH, orderBy: [{ fromDate: 'asc' }, { id: 'asc' }],
   });
   const byPerson = new Map<string, Full[]>();

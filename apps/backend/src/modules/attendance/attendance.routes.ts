@@ -61,11 +61,11 @@ const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pick a month');
 const dates = { category: z.enum(['labor', 'staff']).optional(), from: z.string().optional(), to: z.string().optional() };
 
 attendanceRouter.get('/attendance/days', h(async (req, res) => {
-  const q = z.object({ ...page, ...dates, state: z.enum(history.DAY_FILTERS).optional() }).parse(given(req.query));
+  const q = z.object({ ...page, ...dates, projectId: uuid.optional(), state: z.enum(history.DAY_FILTERS).optional() }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => history.listDays(tx, req.ctx!, q)) });
 }));
 attendanceRouter.get('/attendance/month', h(async (req, res) => {
-  const q = z.object({ ...page, month, category: dates.category, employeeId: uuid.optional() }).parse(given(req.query));
+  const q = z.object({ ...page, month, category: dates.category, projectId: uuid.optional(), employeeId: uuid.optional() }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => history.listMonth(tx, req.ctx!, q)) });
 }));
 attendanceRouter.get('/attendance/pending', h(async (req, res) => {

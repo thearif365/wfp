@@ -5,7 +5,7 @@ import {
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
-import { assertCan } from '../../services/access';
+import { assertCan, inProject } from '../../services/access';
 import { loadRules } from '../../services/rules';
 import { badRequest } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
@@ -26,7 +26,7 @@ const CATEGORIES: EmployeeCategory[] = ['labor', 'staff'];
 const has = (q: string) => ({ contains: q, mode: 'insensitive' as const });
 const during = (from: Date, to: Date) => ({ fromDate: { lte: to }, OR: [{ toDate: null }, { toDate: { gte: from } }] });
 
-export async function listDays(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & Dates & { state?: (typeof DAY_FILTERS)[number] }) {
+export async function listDays(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & Dates & { projectId?: string; state?: (typeof DAY_FILTERS)[number] }) {
   const c = await context(tx, ctx);
   assertCan(c.access, 'attendance', 'view');
   for (const d of [q.from, q.to]) if (d) checkDate(d, 'the list');
@@ -35,7 +35,7 @@ export async function listDays(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & Dates 
     draft: { status: 'draft' }, submitted: { status: 'submitted', OR: [{ lockedAt: null }, { lockedAt: { gt: now } }] }, frozen: { lockedAt: { lte: now } }, late: { late: true }, waiting: { approval: 'waiting' },
   };
   const where: Prisma.AttendanceDayWhereInput = { AND: [
-    { siteId: { in: sitesOf(c, sees, q.siteId) } }, states[q.state ?? ''] ?? {}, ...(q.category ? [{ category: q.category }] : []),
+    { siteId: { in: await inProject(tx, sitesOf(c, sees, q.siteId), q.projectId) } }, states[q.state ?? ''] ?? {}, ...(q.category ? [{ category: q.category }] : []),
     ...(q.from ? [{ date: { gte: toDate(q.from) } }] : []), ...(q.to ? [{ date: { lte: toDate(q.to) } }] : []), ...(q.q ? [{ OR: [{ submittedBy: has(q.q) }, { site: { name: has(q.q) } }] }] : []),
   ] };
   const total = await tx.attendanceDay.count({ where });
@@ -64,13 +64,13 @@ export async function listDays(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & Dates 
 }
 
 /** Everybody who was at the sites during a month, one value per day. Days at a site the reader may not see are left out without a word. */
-export async function listMonth(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & { month: string; category?: EmployeeCategory; employeeId?: string }) {
+export async function listMonth(tx: Tx, ctx: AuthCtx, q: AttendanceQuery & { month: string; category?: EmployeeCategory; projectId?: string; employeeId?: string }) {
   const c = await context(tx, ctx);
   assertCan(c.access, 'attendance', 'view');
   const first = `${q.month}-01`;
   checkDate(first, 'the month');
   const last = addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1), from = toDate(first), to = toDate(last);
-  const page = q.page ?? 1, pageSize = q.pageSize ?? MONTH_PAGE, siteIds = sitesOf(c, sees, q.siteId);
+  const page = q.page ?? 1, pageSize = q.pageSize ?? MONTH_PAGE, siteIds = await inProject(tx, sitesOf(c, sees, q.siteId), q.projectId);
   const here = { siteId: { in: siteIds }, ...during(from, to) };
   const where: Prisma.EmployeeWhereInput = { AND: [
     { assignments: { some: here } }, ...(q.employeeId ? [{ id: q.employeeId }] : []), ...(q.category ? [{ category: q.category }] : []), ...(q.q ? [{ OR: [{ name: has(q.q) }, { number: has(q.q) }] }] : []),

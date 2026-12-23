@@ -10,6 +10,7 @@ import { useFormat } from '@/lib/format';
 import { PAYROLL_RUNS, PAYROLL_SUMMARY } from '@/lib/payroll';
 import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
+import { useProjectBox } from '@/components/ProjectBox';
 import { placeOf } from './PayrollListPage';
 import { PAY, runPath } from '@/lib/payroll-words';
 
@@ -35,6 +36,7 @@ export function PayrollHistoryPage() {
   const [from, setFrom] = useState(() => threeMonths(fmt.today())), [to, setTo] = useState(() => fmt.today());
   const site = scoped || siteId;
   const siteName = sites.find((s) => s.id === site)?.name;
+  const project = useProjectBox(!!site);
   const dates = from && to ? `${fmt.date(from)} to ${fmt.date(to)}` : '';
   const tabs = <>
     <Segmented<Which> label="Payroll" value={category} onChange={(c) => go(tab, c)} options={[{ value: 'labor', label: 'Labor' }, { value: 'staff', label: 'Staff' }, { value: 'all', label: 'All' }]} />
@@ -42,26 +44,27 @@ export function PayrollHistoryPage() {
   </>;
   const filters = <>
     {tabs}
+    {project.box}
     {!scoped && sites.length > 1 && <select aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">All sites</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
     <label className="from-to">From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
     <label className="from-to">To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
   </>;
   return (
     <div className="report-page">
-      {tab === 'sites' ? <BySite key={category} category={category} filters={filters} from={from} to={to} site={site} details={[WHICH_TITLE[category], siteName, dates]} /> : <Runs key={category} category={category} filters={filters} from={from} to={to} site={site} details={[WHICH_TITLE[category], siteName, dates]} />}
+      {tab === 'sites' ? <BySite key={category} category={category} filters={filters} from={from} to={to} site={site} projectId={project.projectId} details={[WHICH_TITLE[category], project.name, siteName, dates]} /> : <Runs key={category} category={category} filters={filters} from={from} to={to} site={site} projectId={project.projectId} details={[WHICH_TITLE[category], project.name, siteName, dates]} />}
     </div>
   );
 }
 
-interface TabProps { category: Which; filters: ReactNode; from: string; to: string; site: string; details: (string | undefined)[] }
+interface TabProps { category: Which; filters: ReactNode; from: string; to: string; site: string; projectId: string; details: (string | undefined)[] }
 
-function Runs({ category, filters, from, to, site, details }: TabProps) {
+function Runs({ category, filters, from, to, site, projectId, details }: TabProps) {
   const fmt = useFormat();
   const [typed, setTyped] = useState(''), [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   useEffect(() => { const t = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(t); }, [typed]);
   useEffect(() => setPage(1), [q, from, to, site]);
-  const key = new URLSearchParams({ ...(category === 'all' ? {} : { category }), status: 'done', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(site ? { siteId: site } : {}), ...(q ? { q } : {}) }).toString();
+  const key = new URLSearchParams({ ...(category === 'all' ? {} : { category }), status: 'done', ...(from ? { from } : {}), ...(to ? { to } : {}), ...(site ? { siteId: site } : {}), ...(projectId ? { projectId } : {}), ...(q ? { q } : {}) }).toString();
   const load = (p: number, size = '') => get<PayrollRunPage>(`${PAYROLL_RUNS}?${key}&page=${p}${size && `&pageSize=${size}`}`);
   const data = useQuery({ queryKey: ['payroll', 'runs', key, page], queryFn: () => load(page), placeholderData: keepPreviousData });
   const { all, rows, pages, loadAll } = useWholeList<PayrollRunRow>(key, data, load);
@@ -110,14 +113,14 @@ const add = (rows: PayrollSiteSum[]): Totals => {
   return t;
 };
 
-function BySite({ category, filters, from, to, site, details }: TabProps) {
+function BySite({ category, filters, from, to, site, projectId, details }: TabProps) {
   const fmt = useFormat();
   const ready = !!from && !!to && from <= to;
   const ask = new URLSearchParams({ ...(category === 'all' ? {} : { category }), from, to }).toString();
   const data = useQuery({ queryKey: ['payroll', 'summary', ask], queryFn: () => get<PayrollSummary>(`${PAYROLL_SUMMARY}?${ask}`), enabled: ready, placeholderData: keepPreviousData });
   const [typed, setTyped] = useState('');
   const words = typed.trim().toLowerCase();
-  const rows = (data.data?.rows ?? []).filter((r) => (!site || r.site.id === site) && (!words || [r.site.name, r.site.code, r.project?.name ?? '', r.project?.code ?? ''].some((t) => t.toLowerCase().includes(words))));
+  const rows = (data.data?.rows ?? []).filter((r) => (!site || r.site.id === site) && (!projectId || r.project?.id === projectId) && (!words || [r.site.name, r.site.code, r.project?.name ?? '', r.project?.code ?? ''].some((t) => t.toLowerCase().includes(words))));
   const projects = [...new Map(rows.map((r) => [r.project?.id ?? '', r.project])).entries()];
   const total = add(rows);
   const both = category === 'all';

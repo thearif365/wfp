@@ -6,7 +6,7 @@ import {
 } from '@wfp/shared';
 import type { Tx } from '../../db/prisma';
 import type { AuthCtx } from '../../middleware/auth';
-import { assertCan } from '../../services/access';
+import { assertCan, inProject } from '../../services/access';
 import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
@@ -491,7 +491,7 @@ export async function leaveRegister(tx: Tx, ctx: AuthCtx, q: RegisterQuery): Pro
   const c = await look(tx, ctx);
   assertCan(c.access, 'leave', 'view');
   checkPeriod(q.from, q.to);
-  const siteIds = c.access.sites.map((s) => s.id).filter((id) => sees(c, id) && (!q.siteId || id === q.siteId));
+  const siteIds = await inProject(tx, c.access.sites.map((s) => s.id).filter((id) => sees(c, id) && (!q.siteId || id === q.siteId)), q.projectId);
   const kinds = (await tx.attendanceStatus.findMany({ where: { meaning: { in: ['paid_leave', 'unpaid_leave'] } }, orderBy: [{ sort: 'asc' }, { code: 'asc' }] }));
   const lines = siteIds.length ? await tx.$queryRaw<{ employee_id: string; code: string; days: number; last: Date; site_id: string }[]>`
     SELECT e.employee_id, s.code, count(*)::int AS days, max(e.date) AS last,
@@ -499,6 +499,7 @@ export async function leaveRegister(tx: Tx, ctx: AuthCtx, q: RegisterQuery): Pro
     FROM attendance_entries e JOIN attendance_days d ON d.id = e.day_id JOIN attendance_statuses s ON s.id = e.status_id
     WHERE e.date BETWEEN ${q.from}::date AND ${q.to}::date AND d.site_id = ANY(${siteIds}::uuid[])
       AND s.meaning IN ('paid_leave', 'unpaid_leave') ${q.category ? Prisma.sql`AND d.category = ${q.category}` : Prisma.empty}
+      ${q.employeeId ? Prisma.sql`AND e.employee_id = ${q.employeeId}::uuid` : Prisma.empty}
     GROUP BY e.employee_id, s.code` : [];
   const ids = [...new Set(lines.map((l) => l.employee_id))];
   const text = q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' as const } }, { number: { contains: q.q, mode: 'insensitive' as const } }] } : {};

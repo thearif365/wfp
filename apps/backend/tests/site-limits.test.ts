@@ -130,9 +130,9 @@ Object.assign(SITE, {
   'get /notifications': [{ path: () => '/notifications', status: 200 }, { path: () => '/notifications?unread=1', status: 200 }],
   'post /notifications/read': [{ path: () => '/notifications/read', body: () => ({ ids: [w.notice] }), status: 200 }, { path: () => '/notifications/read', body: () => ({ all: true }), status: 200 }],
   'get /attendance/sites': [{ path: () => '/attendance/sites', status: 200 }, { path: () => '/attendance/sites?all=1', status: 200 }],
-  'get /attendance/days': ['', `?q=${MARK}`, '?state=waiting'].map((q) => ({ path: () => `/attendance/days${q}`, status: 200 })).concat([{ path: () => `/attendance/days?siteId=${w.hidden}`, status: 200 }]),
+  'get /attendance/days': ['', `?q=${MARK}`, '?state=waiting'].map((q) => ({ path: () => `/attendance/days${q}`, status: 200 })).concat([{ path: () => `/attendance/days?siteId=${w.hidden}`, status: 200 }, { path: () => `/attendance/days?projectId=${w.hiddenProject}`, status: 200 }]),
   // "moved" was at the hidden site in January, at their own in March.
-  'get /attendance/month': [() => 'month=2026-06', () => `month=2026-06&siteId=${w.hidden}`, () => `month=2026-06&employeeId=${w.worker}`, () => `month=2026-01&employeeId=${w.moved}`, () => `month=2026-03&employeeId=${w.moved}`].map((q) => ({ path: () => `/attendance/month?${q()}`, status: 200 })),
+  'get /attendance/month': [() => 'month=2026-06', () => `month=2026-06&siteId=${w.hidden}`, () => `month=2026-06&projectId=${w.hiddenProject}`, () => `month=2026-06&employeeId=${w.worker}`, () => `month=2026-01&employeeId=${w.moved}`, () => `month=2026-03&employeeId=${w.moved}`].map((q) => ({ path: () => `/attendance/month?${q()}`, status: 200 })),
   'get /attendance/pending': [() => '', () => '?from=2026-05-20&to=2026-06-10', () => `?from=2026-05-20&to=2026-06-10&siteId=${w.hidden}`, () => `?q=${MARK}`].map((q) => ({ path: () => `/attendance/pending${q()}`, status: 200 })),
   // "moved" was at the hidden site in January: my sheet of that day must not say where they were.
   'get /attendance/register': [
@@ -162,17 +162,17 @@ Object.assign(SITE, {
   'post /attendance/overtime/decide': [true, false].map((approve) => ({ path: () => '/attendance/overtime/decide', body: () => ({ items: [{ id: w.overtime, overtime: 2 }], approve }), status: 404 })),
   'get /leave': ['', '?status=all', `?q=${MARK}`].map((q) => ({ path: () => `/leave${q}`, status: 200 }))
     .concat([{ path: () => `/leave?siteId=${w.hidden}`, status: 200 }, { path: () => `/leave?employeeId=${w.worker}`, status: 200 }]),
-  'get /leave/register': ['', `&q=${MARK}`, `&siteId=${w.hidden}`, '&category=labor'].map((q) => ({ path: () => `/leave/register?from=2026-06-01&to=2026-06-30${q}`, status: 200 })),
+  'get /leave/register': [() => '', () => `&q=${MARK}`, () => `&siteId=${w.hidden}`, () => `&projectId=${w.hiddenProject}`, () => `&employeeId=${w.worker}`, () => '&category=labor'].map((q) => ({ path: () => `/leave/register?from=2026-06-01&to=2026-06-30${q()}`, status: 200 })),
   'post /leave/preview': [{ path: () => '/leave/preview', body: () => ({ employeeId: w.worker, statusId: w.paidLeave, from: '2026-06-02', to: '2026-06-02' }), status: 404 }],
   'post /leave': [{ path: () => '/leave', body: () => ({ employeeId: w.worker, statusId: w.paidLeave, from: '2026-06-02', to: '2026-06-02', reason: 'x' }), status: 404 }],
   'post /leave/decide': [true, false].map((approve) => ({ path: () => '/leave/decide', body: () => ({ ids: [w.leave], approve }), status: 404 })),
   'post /leave/:id/cancel': [{ path: () => `/leave/${w.leave}/cancel`, status: 404 }],
-  'get /leave/balances': ['', `&q=${MARK}`, `&siteId=${w.hidden}`].map((q) => ({ path: () => `/leave/balances?month=2026-06${q}`, status: 200 })),
+  'get /leave/balances': [() => '', () => `&q=${MARK}`, () => `&siteId=${w.hidden}`].map((q) => ({ path: () => `/leave/balances?month=2026-06${q()}`, status: 200 })),
   // "moved" works at their own site now: their balance can be seen, without anything from the hidden site.
   'get /leave/balances/:employeeId': [{ path: () => `/leave/balances/${w.worker}?month=2026-06`, status: 404 }, { path: () => `/leave/balances/${w.moved}?month=2026-02`, status: 200 }],
   'get /medical-leave': ['', '?status=all', `?q=${MARK}`, '?mine=true'].map((q) => ({ path: () => `/medical-leave${q}`, status: 200 }))
     .concat([{ path: () => `/medical-leave?siteId=${w.hidden}`, status: 200 }, { path: () => `/medical-leave?employeeId=${w.worker}`, status: 200 }]),
-  'get /medical-leave/register': ['', `&q=${MARK}`, `&siteId=${w.hidden}`, '&category=labor'].map((q) => ({ path: () => `/medical-leave/register?from=2026-06-01&to=2026-06-30${q}`, status: 200 })),
+  'get /medical-leave/register': [() => '', () => `&q=${MARK}`, () => `&siteId=${w.hidden}`, () => `&projectId=${w.hiddenProject}`, () => `&employeeId=${w.worker}`, () => '&category=labor'].map((q) => ({ path: () => `/medical-leave/register?from=2026-06-01&to=2026-06-30${q()}`, status: 200 })),
   'post /medical-leave/preview': [{ path: () => '/medical-leave/preview', body: () => ({ employeeId: w.worker, from: '2026-06-04', to: '2026-06-04' }), status: 404 }],
   'post /medical-leave': [{ path: () => '/medical-leave', body: () => ({ employeeId: w.worker, from: '2026-06-04', to: '2026-06-04', note: 'x' }), status: 404 }],
   'post /medical-leave/decide': [true, false].map((approve) => ({ path: () => '/medical-leave/decide', body: () => ({ ids: [w.medical], approve }), status: 404 })),
@@ -194,7 +194,7 @@ Object.assign(SITE, {
     .concat([{ path: () => `/pay-adjustments?siteId=${w.hidden}`, status: 200 }, { path: () => `/pay-adjustments?employeeId=${w.worker}`, status: 200 }]),
   'post /pay-adjustments': [{ path: () => '/pay-adjustments', body: () => ({ employeeId: w.worker, kind: 'earning', amount: 1, forDate: '2026-06-01', reason: 'x' }), status: 404 }],
   'delete /pay-adjustments/:id': [{ path: () => `/pay-adjustments/${w.payAdj}`, status: 404 }],
-  'get /payroll/runs': ['?category=labor', '?category=labor&status=all', '?category=labor&status=done&from=2026-01-01&to=2026-12-31', `?category=labor&siteId=${w.hidden}`, `?category=labor&q=${MARK}`, `?category=labor&q=LP-`].map((q) => ({ path: () => `/payroll/runs${q}`, status: 200 })),
+  'get /payroll/runs': [() => '?category=labor', () => '?category=labor&status=all', () => '?category=labor&status=done&from=2026-01-01&to=2026-12-31', () => `?category=labor&siteId=${w.hidden}`, () => `?category=labor&projectId=${w.hiddenProject}`, () => `?category=labor&q=${MARK}`, () => `?category=labor&q=LP-`].map((q) => ({ path: () => `/payroll/runs${q()}`, status: 200 })),
   'post /payroll/runs': [{ path: () => '/payroll/runs', body: () => ({ category: 'labor', date: '2026-06-10', scope: 'site', siteId: w.hidden }), status: 404 },
     { path: () => '/payroll/runs', body: () => ({ category: 'labor', date: '2026-06-10', scope: 'project', projectId: w.hiddenProject }), status: 403 },
     { path: () => '/payroll/runs', body: () => ({ category: 'labor', date: '2026-06-10', scope: 'company' }), status: 403 }],

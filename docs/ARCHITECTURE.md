@@ -44,6 +44,9 @@ Three walls, from the outside in:
   so the name comes back empty and is shown as "Platform support". The detailed log row is visible to the platform owner only.
 - Site separation is in the API, not in RLS, because one request often spans sites (transfers, consolidated payroll). Company
   separation, where a mistake would be worst, stays in the database.
+- A project filter on a list (registers, attendance history, payroll history) only narrows the sites the reader already sees (`inProject`):
+  a project with none of their sites gives an empty list, never another site's rows. The probes in `site-limits.test.ts` build their addresses
+  only when they run, so a hidden site or project is really asked for.
 
 ### Phone code at sign-in
 

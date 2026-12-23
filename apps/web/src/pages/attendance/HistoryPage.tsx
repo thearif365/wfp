@@ -13,6 +13,7 @@ import { useFormat } from '@/lib/format';
 import { useRegisterSites } from '@/lib/register';
 import { useWholeList } from '@/lib/wholeList';
 import { filterSite, useWorkSite } from '@/lib/workSite';
+import { useProjectBox } from '@/components/ProjectBox';
 import { MonthPick } from './MonthPick';
 
 /** Attendance & Leave → Attendance History: the sheets of every day, or a month with one column per day. ?view=month keeps the choice. */
@@ -57,7 +58,8 @@ function DaysView({ pick, lang, w }: { pick: ReactNode } & Said) {
   const [category, setCategory] = useState('');
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
   const [page, setPage] = useState(1);
-  const key = new URLSearchParams({ state, q, siteId: s.siteId, category, from, to }).toString();
+  const project = useProjectBox(!!s.siteId, w);
+  const key = new URLSearchParams({ state, q, siteId: s.siteId, projectId: project.projectId, category, from, to }).toString();
   useEffect(() => setPage(1), [key]);
   const load = (p: number, size = '') => get<DaysPage>(`${DAYS}?${key}&page=${p}${size && `&pageSize=${size}`}`);
   const data = useQuery({ queryKey: ['attendance', 'days', key, page], queryFn: () => load(page), enabled: !!s.sites.data, placeholderData: keepPreviousData });
@@ -74,12 +76,12 @@ function DaysView({ pick, lang, w }: { pick: ReactNode } & Said) {
       <ListHeader title={w.history} subtitle={w.historySub} search={typed} onSearch={setTyped} tools={<ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />}
         filters={<>{pick}
           <select aria-label={w.state} value={state} onChange={(e) => setState(e.target.value as State)}>{STATE_KEYS.map((x) => <option key={x} value={x}>{w.states[x]}</option>)}</select>
-          {s.box}
+          {project.box}{s.box}
           <CategoryBox value={category} onChange={setCategory} all w={w} />
           <label className="from-to">{w.from}<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="from-to">{w.to}<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
         </>} />
-      <PrintHead title={w.sheetsTitle} details={[w.states[state], s.name, category && (category === 'labor' ? w.labor : w.staff), dates, q && ui.filtered(q), !all && pages > 1 && ui.pageOf(page, pages)]} />
+      <PrintHead title={w.sheetsTitle} details={[w.states[state], project.name, s.name, category && (category === 'labor' ? w.labor : w.staff), dates, q && ui.filtered(q), !all && pages > 1 && ui.pageOf(page, pages)]} />
       <div className="table-wrap table-scroll">
         <table className="grid phone-cards phone-list">
           <thead><tr><th>{w.date}</th>{s.many && <th>{w.site}</th>}<th>{w.who}</th><th>{w.marks}</th><th className="num">{w.overtime}</th><th>{w.submittedBy}</th><th>{w.state}</th></tr></thead>
@@ -116,7 +118,8 @@ function MonthView({ pick, lang, w }: { pick: ReactNode } & Said) {
   const [month, setMonth] = useState(thisMonth);
   const [category, setCategory] = useState('labor');
   const [page, setPage] = useState(1);
-  const key = new URLSearchParams({ month, category, q, siteId: s.siteId }).toString();
+  const project = useProjectBox(!!s.siteId, w);
+  const key = new URLSearchParams({ month, category, q, siteId: s.siteId, projectId: project.projectId }).toString();
   useEffect(() => setPage(1), [key]);
   const load = (p: number, size = '') => get<MonthPage>(`${MONTH}?${key}&page=${p}${size && `&pageSize=${size}`}`);
   const data = useQuery({ queryKey: ['attendance', 'month', key, page], queryFn: () => load(page), enabled: !!s.sites.data, placeholderData: keepPreviousData });
@@ -134,8 +137,8 @@ function MonthView({ pick, lang, w }: { pick: ReactNode } & Said) {
   return (
     <Speaks lang={lang} className="report-page wide-paper">
       <ListHeader title={w.history} subtitle={w.historySub} search={typed} onSearch={setTyped} tools={<ExportButtons disabled={!rows.length} rows={excel} prepare={loadAll} />}
-        filters={<>{pick}<MonthPick month={month} last={thisMonth} onChange={setMonth} lang={lang} /><CategoryBox value={category} onChange={setCategory} w={w} />{s.box}</>} />
-      <PrintHead title={w.monthTitle((category === 'labor' ? w.labor : w.staff).toLowerCase(), monthName(shownMonth, lang))} details={[s.name, q && ui.filtered(q), !all && pages > 1 && ui.pageOf(page, pages)]} />
+        filters={<>{pick}<MonthPick month={month} last={thisMonth} onChange={setMonth} lang={lang} /><CategoryBox value={category} onChange={setCategory} w={w} />{project.box}{s.box}</>} />
+      <PrintHead title={w.monthTitle((category === 'labor' ? w.labor : w.staff).toLowerCase(), monthName(shownMonth, lang))} details={[project.name, s.name, q && ui.filtered(q), !all && pages > 1 && ui.pageOf(page, pages)]} />
       <div className="table-wrap table-scroll">
         {rows.length > 0 && <table className="grid month-grid">
           <thead><tr><th>{w.name}</th>{dates.map((x) => <th key={x} className={x === d?.today ? 'today' : undefined} title={weekdayOf(x, lang)}><div>{Number(x.slice(8))}</div><div className="cell-sub">{lang === 'ur' ? weekdayOf(x, lang) : weekdayOf(x).slice(0, 2)}</div></th>)}

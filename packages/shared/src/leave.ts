@@ -148,7 +148,7 @@ export interface AdjustmentRow { id: string; month: string; kind: AdjustmentKind
 
 // ---- The registers: per person, what the register holds for a period ----
 
-export interface RegisterQuery { from: string; to: string; siteId?: string; category?: EmployeeCategory; q?: string }
+export interface RegisterQuery { from: string; to: string; siteId?: string; projectId?: string; category?: EmployeeCategory; employeeId?: string; q?: string }
 /** Leave register: days of each kind of leave on the register in the period, at the sites the reader may see. */
 export interface LeaveRegisterRow {
   /** The person's id. */ id: string;

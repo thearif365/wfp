@@ -63,7 +63,7 @@ export async function periodOf(tx: Tx, ctx: AuthCtx, category: EmployeeCategory,
 }
 
 /** done = finalized, paid or reversed (Payroll History). from/to: the period touches these days. siteId: the run pays at that site. */
-export interface RunQuery { /** Leave out for both. */ category?: EmployeeCategory; status?: RunStatus | 'open' | 'done' | 'all'; q?: string; from?: string; to?: string; siteId?: string; page?: number; pageSize?: number }
+export interface RunQuery { /** Leave out for both. */ category?: EmployeeCategory; status?: RunStatus | 'open' | 'done' | 'all'; q?: string; from?: string; to?: string; siteId?: string; projectId?: string; page?: number; pageSize?: number }
 
 export async function listRuns(tx: Tx, ctx: AuthCtx, q: RunQuery): Promise<PayrollRunPage> {
   const c = await context(tx, ctx);
@@ -79,7 +79,8 @@ export async function listRuns(tx: Tx, ctx: AuthCtx, q: RunQuery): Promise<Payro
   });
   const all = await tx.site.findMany({ select: { id: true, projectId: true } });
   const sitesOf = (r: typeof runs[number]) => (r.scope === 'site' ? [r.siteId!] : all.filter((s) => r.scope === 'company' || s.projectId === r.projectId).map((s) => s.id));
-  const visible = runs.filter((r) => mayAt(c, sitesOf(r), 'view') && (!q.siteId || sitesOf(r).includes(q.siteId)));
+  const ofProject = new Set(all.filter((s) => s.projectId === q.projectId).map((s) => s.id));
+  const visible = runs.filter((r) => mayAt(c, sitesOf(r), 'view') && (!q.siteId || sitesOf(r).includes(q.siteId)) && (!q.projectId || sitesOf(r).some((id) => ofProject.has(id))));
   const pageSize = q.pageSize ?? PAGE_SIZE, page = q.page ?? 1;
   return { page, pageSize, total: visible.length, rows: visible.slice((page - 1) * pageSize, page * pageSize).map(runRow) };
 }

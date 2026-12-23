@@ -63,3 +63,10 @@ export function assertCan(a: AccessInfo, module: ModuleKey, action: PermissionAc
   if (action === 'delete') throw forbidden(`You cannot delete entries in ${name}. Ask your administrator to give you Delete.`);
   throw forbidden();
 }
+
+/** The sites of `siteIds` that belong to a project; all of them when no project is asked for. */
+export async function inProject(tx: Tx, siteIds: string[], projectId?: string) {
+  if (!projectId) return siteIds;
+  const mine = new Set((await tx.site.findMany({ where: { projectId, id: { in: siteIds } }, select: { id: true } })).map((s) => s.id));
+  return siteIds.filter((id) => mine.has(id));
+}

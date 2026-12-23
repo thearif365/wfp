@@ -4,7 +4,7 @@ For an Urdu reader at the company to check. Each line gives the English, then th
 Where the Urdu is right, leave the last column empty. Where it could be better, write the better Urdu there.
 `{1}`, `{2}` and `{name}` stand for a name, a number or a date that the program fills in.
 
-This list is made from the program itself (`pnpm --filter @wfp/web words`): 508 lines. Do not change it by hand; send the corrections back.
+This list is made from the program itself (`pnpm --filter @wfp/web words`): 513 lines. Do not change it by hand; send the corrections back.
 
 ## Sign-in
 
@@ -75,6 +75,9 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 508 
 | /medical-leave | Medical Leave | <span dir="rtl">بیماری کی چھٹی</span> | |
 | /projects | Projects and Sites | <span dir="rtl">منصوبے اور سائٹیں</span> | |
 | /reports | Reports | <span dir="rtl">رپورٹیں</span> | |
+| /reports/daily-cost | Daily Cost | <span dir="rtl">روزانہ لاگت</span> | |
+| /reports/site-comparison | Site Comparison | <span dir="rtl">سائٹوں کا موازنہ</span> | |
+| /reports/monthly-expenses | Monthly Expenses | <span dir="rtl">ماہانہ اخراجات</span> | |
 | /payroll/labor | Labor Payroll | <span dir="rtl">مزدوروں کی اجرت</span> | |
 | /payroll/staff | Staff Payroll | <span dir="rtl">عملے کی تنخواہ</span> | |
 | /payroll/approval | Payroll Approval | <span dir="rtl">تنخواہ کی منظوری</span> | |
@@ -249,6 +252,8 @@ This list is made from the program itself (`pnpm --filter @wfp/web words`): 508 
 |---|---|---|---|
 | site | Site | <span dir="rtl">سائٹ</span> | |
 | allSites | All sites | <span dir="rtl">سب سائٹیں</span> | |
+| project | Project | <span dir="rtl">منصوبہ</span> | |
+| allProjects | All projects | <span dir="rtl">سب منصوبے</span> | |
 | laborOrStaff | Labor or staff | <span dir="rtl">مزدور یا عملہ</span> | |
 | both | Labor and staff | <span dir="rtl">مزدور اور عملہ</span> | |
 | labor | Labor | <span dir="rtl">مزدور</span> | |

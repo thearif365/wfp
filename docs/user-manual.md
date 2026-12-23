@@ -337,7 +337,7 @@ For HR (the right **Approve attendance**): **Attendance & Leave**, **Overtime Ap
 - Paid leave above what is left becomes unpaid leave, is taken from next month's, or is refused, as the leave rules say.
 - **Balances** shows one month for everybody: what came from before, the allowance, your changes, what was used, what waits, and what is left.
   **Change** adds or takes days (write -2 to take two), or sets the balance at the start of the month, for example from the old leave register.
-- **Register** is the leave register: pick a period (this month to start with, at most a year), labor or staff, and a site. Each person with leave in
+- **Register** is the leave register: pick a period (this month to start with, at most a year), labor or staff, a project and a site. Each person with leave in
   that period has a line with the days of each kind of leave as written on the register, all paid and all unpaid days, and the paid leave left at the
   end of the month of the last day. The last line adds them up. Print, PDF, Excel and Email work as on every list.
 - When somebody changes a day of approved leave on the register (a timekeeper, where the rule allows it), the leave becomes one day shorter and
@@ -370,7 +370,7 @@ report HR has not decided yet. A timekeeper can never approve medical leave.
 - Leave and medical leave never overlap: cancel the leave first.
 - **Register** is the medical leave register: for a period, each person's approved medical leaves and days, how many were paid and unpaid, how many
   also used up ordinary paid leave, and what is still to do (reports waiting for a decision, certificates missing). Days of a report count only once it
-  is approved. Management, who may only look, see the list and the register too.
+  is approved. It filters like the leave register: period, labor or staff, project, site, or a name typed in. Management, who may only look, see the list and the register too.
 - When a day of approved medical leave is changed on the register, the people who approve medical leave at that site are told, as for leave.
 
 The rules (**HR and payroll rules**, Medical leave): whether it is paid, in part, and how many days a year or a month; which year counts (the calendar
@@ -507,7 +507,7 @@ calculate again, the steps from calculated to paid, approval, reversal, correcti
 ## Payroll History
 
 **Payroll**, **Payroll History** lists the labor or staff payrolls, or **All** of them (pick at the top), that were finalized, paid or reversed, for the dates picked (three months to start with) and,
-if you work at several sites, one site. A payroll is listed when its period touches those dates. The total at the foot leaves out reversed payrolls.
+if you work at several sites, one project or one site. A payroll is listed when its period touches those dates. The total at the foot leaves out reversed payrolls.
 
 **By site** sums finalized and paid payrolls whose period **ends** in those dates, one line per site, grouped by project, with a total: people,
 days, overtime hours, basic, overtime, allowances, gross, deductions, advances, rounding (when there is some) and net. This is the summary for the
@@ -575,7 +575,7 @@ on paper: it is never added to payroll. What was really paid comes only from fin
 **Attendance & Leave**, **Attendance History** looks back at what was entered. You see only your own sites, also the ones that are switched off by now.
 
 - **Days** lists every sheet, the newest first: how many were present, absent or on leave, the overtime, who submitted it and when. Filter by
-  site, dates, labor or staff, and by state: locked, drafts, late, or waiting for approval. The date opens the register of that day.
+  project, site, dates, labor or staff, and by state: locked, drafts, late, or waiting for approval. The date opens the register of that day.
 - **Month** shows everybody with one column for each day, and the totals at the end. The arrows change the month. **+2** under a mark is overtime
   in hours; refused overtime is left out. Pale marks come from a draft. A dot means not marked, a dash means not at this site. Press a mark to open that day.
 - Press a name, or open a person and choose **Attendance**, to see one person's month with hours, overtime and notes.
