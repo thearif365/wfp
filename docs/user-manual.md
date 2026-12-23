@@ -6,6 +6,8 @@ Open **User manual** in the menu, then pick one at the top. Print or save any of
 
 ## What's new
 
+**Version 1.1.1.** The HR guide on Help explains the new business rules where HR meets them: the dashboard on its own page, notification choices, the language of slips, marking the whole payroll paid, and timekeepers signing in with a PIN or without internet.
+
 **Version 1.1.0.** Choices made while the program was built are now business rules you can change (Company, Business rules):
 whether people may switch off notifications, the language of wage slips and payslips, marking pay per person or for the whole payroll,
 the dashboards on Home or on their own page, Urdu screens for timekeepers, and attendance without internet. The platform owner decides

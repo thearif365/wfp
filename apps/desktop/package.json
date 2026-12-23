@@ -1,6 +1,6 @@
 {
   "name": "@wfp/desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "The Windows app: opens the head-office server, or keeps the data on this computer with its own PostgreSQL.",
   "main": "dist/main.js",
