@@ -59,6 +59,22 @@ export const SETTINGS: SettingDef[] = [
   { key: 'supportWebsite', label: 'Website', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true },
   { key: 'printFooter', label: 'Footer on printouts', type: 'text', scope: 'system', section: 'Branding', default: '', optional: true, help: 'A small line at the bottom of printed pages and PDFs. Empty = none' },
 
+  // The whole installation (platform owner): demo companies and how a new company starts.
+  { key: 'demoMark', label: 'How is a demo company marked?', type: 'select', scope: 'system', section: 'Demo and new companies', default: 'fence',
+    options: [
+      { value: 'fence', label: 'Mark and fence: a strip on every page and printout, and its payroll cannot be marked paid' },
+      { value: 'strip', label: 'Strip only: a strip on every page and printout; payroll can be marked paid, to show every step' },
+      { value: 'none', label: 'Nothing more: it looks like a live company (Demo stays on your company list)' },
+    ],
+    help: 'A demo company holds made-up people. Which companies are demo is set on Companies.' },
+  { key: 'newCompanyStart', label: 'How does a new company start?', type: 'select', scope: 'system', section: 'Demo and new companies', default: 'checklist',
+    options: [
+      { value: 'checklist', label: 'Empty, with "Getting ready" on Home until it is ready to go live' },
+      { value: 'copy', label: 'Copy the setup of a company: lists, attendance statuses, rules, holidays, number formats and business rules; never people or pay' },
+      { value: 'empty', label: 'Empty only: no "Getting ready" list' },
+    ],
+    help: 'What Add company picks at first. You can still pick another way for each company you add.' },
+
   // Changed by the company's Super Administrator.
   { key: 'fiscalYearStartMonth', label: 'Financial year start month', type: 'number', scope: 'company', default: 7,
     help: '1-12 (7 = July). Document numbers restart each financial year.' },

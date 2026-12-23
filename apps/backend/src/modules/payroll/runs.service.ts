@@ -12,6 +12,7 @@ import { assertCan } from '../../services/access';
 import { audit } from '../../services/audit';
 import { loadRules } from '../../services/rules';
 import { nextDocNumber } from '../../services/sequence';
+import { getPlatformSettings } from '../../services/settings';
 import { AppError, badRequest, forbidden, inUse, notFound } from '../../utils/errors';
 import { loadHolidays } from '../calendar/holidays.service';
 import { checkDate, context, iso, toDate, type Context } from '../employees/employees.service';
@@ -157,9 +158,13 @@ export async function deleteRun(tx: Tx, ctx: AuthCtx, id: string) {
 export const FROZEN: RunStatus[] = ['approved', 'finalized', 'paid', 'reversed'];
 /** May approve, finalize and reverse: the right "Approve payroll" at every site of the run. */
 export const approvesAt = (c: Context, sites: string[]) => sites.length > 0 && sites.every((id) => can(c.access, 'payroll', 'view', id) && hasRight(c.access, 'payroll.approve', id));
-/** A demo company (made-up people): its payroll is never marked paid, so a demo can never pass for real pay. */
+/**
+ * A fenced demo company (made-up people): its payroll is never marked paid, so a demo can never pass for real pay.
+ * The platform setting demoMark decides: fence (the default) refuses; strip and none let a demo show every step.
+ */
 export async function inDemo(tx: Tx, ctx: AuthCtx) {
-  return !!ctx.tenantId && (await tx.company.findUnique({ where: { id: ctx.tenantId }, select: { isDemo: true } }))?.isDemo === true;
+  if (!ctx.tenantId || (await tx.company.findUnique({ where: { id: ctx.tenantId }, select: { isDemo: true } }))?.isDemo !== true) return false;
+  return String((await getPlatformSettings(tx)).demoMark ?? 'fence') === 'fence';
 }
 export async function refuseInDemo(tx: Tx, ctx: AuthCtx) {
   if (await inDemo(tx, ctx)) throw new AppError(409, 'demo_company', 'This is a demo company with made-up people, so its payroll cannot be marked paid. Do real payroll in your own company.');

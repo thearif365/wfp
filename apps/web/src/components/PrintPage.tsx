@@ -8,6 +8,7 @@ import { toast } from '@/lib/toast';
 import { useWords } from '@/lib/language';
 import { UI_WORDS } from '@/lib/words';
 import { makeXlsx, type XlsxCell } from '@/lib/xlsx';
+import { demoShown } from '@/lib/demo';
 
 /**
  * Print · PDF · Excel · Email, the same four buttons on every list, report and printable working page (attendance register,
@@ -219,7 +220,7 @@ export function PrintHead({ title, details }: { title: string; details: (string 
   }, [title, details.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="report-print-head print-head">
-      <div className="cell-main">{me?.company?.name ?? currentBrand().name}{me?.company?.isDemo ? ' (demo company: made-up people)' : ''}</div>
+      <div className="cell-main">{me?.company?.name ?? currentBrand().name}{demoShown(me) ? ' (demo company: made-up people)' : ''}</div>
       <div><strong>{title}</strong>{details.filter(Boolean).map((d) => ` · ${d}`).join('')}</div>
       <div className="print-stamp">Printed {fmt.date(fmt.today())} by {me?.user.name}</div>
     </div>

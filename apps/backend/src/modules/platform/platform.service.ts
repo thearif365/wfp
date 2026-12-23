@@ -5,6 +5,7 @@ import type { AuthCtx } from '../../middleware/auth';
 import { audit, OWN_ACCOUNT_ACTIONS } from '../../services/audit';
 import { PHONE_CODE_OFF } from '../auth/phone-code.service';
 import { provisionCompany } from '../../services/company-setup';
+import { readSetup, writeSetup, type Setup } from '../../services/copy-setup';
 import { cleanSettings, getPlatformSettings, getSettings, saveCompanySettings, signInRules } from '../../services/settings';
 import { AppError, badRequest, inUse, notFound } from '../../utils/errors';
 import { findLogin } from '../auth/auth.service';
@@ -27,6 +28,9 @@ export interface CompanyInput {
 export interface NewCompanyInput extends CompanyInput {
   owner: { loginId: string; name: string; password: string };
   firstSite?: { code: string; name: string };
+  /** checklist: empty, with "Getting ready" on Home; copy: the setup of copyFrom; empty: no "Getting ready". Left out: the setting newCompanyStart. */
+  start?: 'checklist' | 'copy' | 'empty';
+  copyFrom?: string;
 }
 
 const cleanModules = (mods: string[]) => {
@@ -69,6 +73,15 @@ export async function createCompany(tx: Tx, ctx: AuthCtx, input: NewCompanyInput
   const loginId = await checkNewLoginId(input.owner.loginId);
   const problem = passwordProblem(input.owner.password);
   if (problem) throw badRequest(problem);
+  const start = input.start ?? String((await getPlatformSettings(tx)).newCompanyStart ?? 'checklist');
+  let setup: Setup | null = null;
+  if (start === 'copy') {
+    if (!input.copyFrom) throw badRequest('Pick the company whose setup to copy.');
+    if (!(await tx.company.findUnique({ where: { id: input.copyFrom }, select: { id: true } }))) throw notFound('Company to copy from');
+    await asCompany(tx, ctx, input.copyFrom);
+    setup = await readSetup(tx, input.copyFrom);
+    await asPlatform(tx, ctx);
+  }
 
   const company = await tx.company.create({
     data: {
@@ -81,7 +94,9 @@ export async function createCompany(tx: Tx, ctx: AuthCtx, input: NewCompanyInput
   const site = await tx.site.create({
     data: { tenantId: company.id, code: input.firstSite?.code ?? 'HO', name: input.firstSite?.name ?? 'Head Office', kind: 'head_office' },
   });
-  await provisionCompany(tx, company.id);
+  const copied = setup ? await writeSetup(tx, company.id, setup, { id: ctx.userId!, name: 'Platform support' }) : null;
+  await provisionCompany(tx, company.id); // after a copy it only adds what the source lacks
+  if (start === 'empty') await saveCompanySettings(tx, company.id, [{ key: 'showGettingReady', value: false }]);
   const owner = await tx.user.create({
     data: { tenantId: company.id, loginId, name: input.owner.name, role: 'company_owner', passwordHash: await argon2.hash(input.owner.password) },
   });
@@ -89,8 +104,9 @@ export async function createCompany(tx: Tx, ctx: AuthCtx, input: NewCompanyInput
   await audit(tx, cctx, { action: 'create', entity: 'company', recordId: company.id, after: { ...company, settings } });
   await audit(tx, cctx, { action: 'create', entity: 'site', recordId: site.id, siteId: site.id, after: site });
   await audit(tx, cctx, { action: 'create', entity: 'user', recordId: owner.id, after: { loginId, name: owner.name, role: owner.role } });
+  if (setup) await audit(tx, cctx, { action: 'copy_setup', entity: 'company', recordId: company.id, after: { from: input.copyFrom, fromName: setup.name, ...copied } });
   await asPlatform(tx, ctx);
-  return company;
+  return { ...company, start, copied };
 }
 
 export async function updateCompany(tx: Tx, ctx: AuthCtx, id: string, input: CompanyInput) {

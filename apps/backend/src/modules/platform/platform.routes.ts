@@ -37,6 +37,9 @@ const companySchema = z.object({
 const newCompanySchema = companySchema.extend({
   owner: z.object({ loginId: z.string().trim().min(1), name: z.string().trim().min(1).max(120), password: z.string() }),
   firstSite: z.object({ code, name: z.string().trim().min(1).max(120) }).optional(),
+  /** checklist | copy | empty; left out = the platform setting newCompanyStart. copy needs copyFrom (a company id). */
+  start: z.enum(['checklist', 'copy', 'empty']).optional(),
+  copyFrom: z.string().uuid().optional(),
 });
 
 platformRouter.get('/companies', h(async (req, res) => {

@@ -237,6 +237,13 @@ what it still needs before go-live; every line is worked out from the company's 
 `packages/shared/src/getting-ready.ts`), none is ticked by hand, so it cannot say done when it is not. The company setting
 `showGettingReady` hides it; a demo company never shows it.
 
+Two installation settings (scope `system`, platform owner) turn the answers of that slice into choices. `demoMark`: fence (the
+default; `inDemo` refuses paid marks), strip (strip and printout note only) or none (`demoShown` in the web hides both).
+`newCompanyStart` is what Add company picks first (`start` on `POST /platform/companies`): checklist, empty (saves
+`showGettingReady = false`) or copy (`copyFrom`). The copy (`services/copy-setup.ts`) reads the source in its own context and
+writes in the new one, so row-level security keeps the two apart; then `provisionCompany` adds only what the source lacked. Rules
+are inserted directly rather than through `changeRules`: the company is new, nothing has used them, and there is nobody to approve yet.
+
 ### Manual and guides on Help (Phase 10)
 
 The user manual and three short guides are Markdown files in `docs/`, built into the web app (`?raw` imports) and shown on Help by

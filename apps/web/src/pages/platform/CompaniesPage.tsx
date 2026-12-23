@@ -21,11 +21,17 @@ interface CompanyRow {
 interface Form {
   id?: string;
   /** New company only. */
-  owner: { loginId: string; name: string; password: string }; siteCode: string; siteName: string;
+  owner: { loginId: string; name: string; password: string }; siteCode: string; siteName: string; start: Start; copyFrom: string;
   code: string; name: string; address: string; phone: string; email: string; status: string; isDemo: boolean;
   enabledModules: string[]; settings: Record<string, Value>;
 }
 
+type Start = 'checklist' | 'copy' | 'empty';
+const START_OPTIONS: { value: Start; label: string }[] = [
+  { value: 'checklist', label: 'Empty, with "Getting ready" on Home' },
+  { value: 'copy', label: 'Copy the setup of another company' },
+  { value: 'empty', label: 'Empty only' },
+];
 const PLATFORM_KEYS = PLATFORM_ASSIGNED_SETTINGS.map((s) => s.key);
 const MODULE_OPTIONS = MODULES.filter((m) => !CORE_MODULES.includes(m.key)).map((m) => ({ value: m.key, label: m.name, icon: m.icon }));
 
@@ -43,7 +49,10 @@ export function CompaniesPage() {
   const themes = useQuery({ queryKey: ['themes'], queryFn: () => get<ThemeRow[]>('/api/v1/themes') });
 
   const defaults = useQuery({ queryKey: ['platform-settings'], queryFn: () => get<{ settings: Record<string, Value>; enabledModules: string[] }>('/api/v1/platform/settings') });
-  const noOwner = { owner: { loginId: '', name: '', password: '' }, siteCode: 'HO', siteName: 'Head Office' };
+  const startAs = String(defaults.data?.settings.newCompanyStart ?? 'checklist') as Start;
+  // Copy from: a live company first (its setup is the one in real use), else any.
+  const firstSource = () => { const c = all.data ?? []; return (c.find((x) => !x.isDemo) ?? c[0])?.id ?? ''; };
+  const noOwner = { owner: { loginId: '', name: '', password: '' }, siteCode: 'HO', siteName: 'Head Office', start: startAs, copyFrom: startAs === 'copy' ? firstSource() : '' };
   // Registry defaults until the platform's own have loaded (Create → Company opens this at once).
   const openNew = () => setForm({
     ...noOwner, code: '', name: '', address: '', phone: '', email: '', status: 'active', isDemo: false,
@@ -61,7 +70,7 @@ export function CompaniesPage() {
     mutationFn: (f: Form) => {
       const body = { code: f.code, name: f.name, address: f.address, phone: f.phone, email: f.email, status: f.status, isDemo: f.isDemo, enabledModules: f.enabledModules, settings: f.settings };
       if (f.id) return put(`/api/v1/platform/companies/${f.id}`, body);
-      return post('/api/v1/platform/companies', { ...body, owner: f.owner, firstSite: { code: f.siteCode, name: f.siteName } });
+      return post('/api/v1/platform/companies', { ...body, owner: f.owner, firstSite: { code: f.siteCode, name: f.siteName }, start: f.start, ...(f.start === 'copy' && f.copyFrom ? { copyFrom: f.copyFrom } : {}) });
     },
     onSuccess: () => { close(); qc.invalidateQueries({ queryKey: ['companies'] }); },
   });
@@ -122,7 +131,7 @@ export function CompaniesPage() {
                 <Field label="Status" hint="Suspended: nobody in it can sign in">
                   <select value={form.status} onChange={(e) => set({ status: e.target.value })}><option value="active">Active</option><option value="suspended">Suspended</option></select>
                 </Field>
-                <Field label="Kind" span={2} hint="Demo: made-up people for practice. Every page says so, and its payroll cannot be marked paid">
+                <Field label="Kind" span={2} hint="Demo: made-up people for practice. How a demo is marked is set on Platform, Settings">
                   <select value={form.isDemo ? 'demo' : 'live'} onChange={(e) => set({ isDemo: e.target.value === 'demo' })}><option value="live">Live company (real people and pay)</option><option value="demo">Demo company (made-up people)</option></select>
                 </Field>
               </FormGrid>
@@ -138,6 +147,26 @@ export function CompaniesPage() {
                   <Field label="Password" needed hint={`At least ${PASSWORD_MIN} characters`}>
                     <input type="password" autoComplete="new-password" maxLength={PASSWORD_MAX} value={form.owner.password} onChange={(e) => set({ owner: { ...form.owner, password: e.target.value } })} />
                   </Field>
+                </FormGrid>
+              </FormSection>
+            )}
+
+            {!form.id && (
+              <FormSection title="How it starts" description="Copying takes lists, attendance statuses, rules, holidays, number formats and business rules. Never people, sites or pay.">
+                <FormGrid cols={3}>
+                  <Field label="Start" span={form.start === 'copy' ? undefined : 'full'}>
+                    <select value={form.start} onChange={(e) => { const start = e.target.value as Start; set({ start, copyFrom: start === 'copy' && !form.copyFrom ? firstSource() : form.copyFrom }); }}>
+                      {START_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </Field>
+                  {form.start === 'copy' && (
+                    <Field label="Copy from" needed span={2}>
+                      <select value={form.copyFrom} onChange={(e) => set({ copyFrom: e.target.value })}>
+                        <option value="">Pick a company</option>
+                        {all.data?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.isDemo ? ' (demo)' : ''}</option>)}
+                      </select>
+                    </Field>
+                  )}
                 </FormGrid>
               </FormSection>
             )}

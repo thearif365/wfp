@@ -697,6 +697,18 @@ starts empty, with the starting rules, lists and attendance statuses, and its Su
 A server or a desktop set up for real use has no demo company at all. The platform owner sees a **Demo** badge in the company list,
 and can change a company's **Kind** (live or demo) there.
 
+**Platform settings**, **Demo and new companies** (platform owner):
+
+- **How is a demo company marked?** **Mark and fence** (the default): the strip, the note on printouts, and no paid marks.
+  **Strip only**: the strip and the note, but payroll can be marked paid, to show every step in training. **Nothing more**: it looks
+  like a live company; only the Demo badge on the company list remains.
+- **How does a new company start?** What **Add company** picks at first, under **How it starts**; each company can be given another way:
+  **Empty, with "Getting ready" on Home** (the default); **Copy the setup of another company**: its lists (designations, departments,
+  allowances and deductions, payment methods …), attendance statuses, number formats, company-wide rules in force today or later,
+  company-wide public holidays from this year on, and the Super Administrator's settings and business rules. Never people, projects,
+  sites, users, attendance or pay, and nothing set for one project, site or person. Copied rules say "Copied from …", by Platform support.
+  Roles are the same built-in templates in every company, so there is nothing to copy. **Empty only**: no "Getting ready" list.
+
 ## Setting up the company
 
 For the Super Administrator, under **Settings**:

@@ -52,7 +52,7 @@ export function PlatformSettingsPage() {
           ))}
           {settingSections(SYSTEM_SETTINGS).map(({ section, keys }) => (
             <FormSection key={section} title={section}
-              description={section === 'Branding' ? 'Your name and logo on the sign-in page, the menu, the browser tab and printouts. The logo is saved as soon as you pick it.' : 'For the whole installation. Backups are listed under Platform → Backups.'}>
+              description={section === 'Branding' ? 'Your name and logo on the sign-in page, the menu, the browser tab and printouts. The logo is saved as soon as you pick it.' : section === 'Demo and new companies' ? 'For every company. Which companies are demo, and how each new one starts, you pick on Companies.' : 'For the whole installation. Backups are listed under Platform → Backups.'}>
               {section === 'Branding' && (
                 <FormGrid cols={2}>
                   {([['main', 'Logo', brand.logo, 'PNG, JPG or WebP, under 300 KB. Square works best.'],

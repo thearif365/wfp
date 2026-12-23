@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MODULE_KEYS, rolePermissions, SETTINGS, type Me } from '@wfp/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { say, slipRule } from '@/pages/payroll/PayrollPrintPage';
+import { demoShown } from './demo';
 import { deviceLanguage, setDeviceLanguage, setUrduAllowed } from './language';
 import { buildNav, dashboardOf } from './nav';
 import { forgetTyped, keepUnsaved, readUnsaved, setKeepTyping } from './register';
@@ -23,6 +24,17 @@ describe('answers as business rules', () => {
       const s = SETTINGS.find((x) => x.key === key)!;
       expect([s.scope, s.group, s.options!.some((o) => o.value === s.default)]).toEqual(['company', 'rules', true]);
     }
+  });
+
+  it('demo mark and new company start: platform settings, starting at "mark and fence" and "empty with Getting ready"', () => {
+    for (const [key, start] of [['demoMark', 'fence'], ['newCompanyStart', 'checklist']]) {
+      const s = SETTINGS.find((x) => x.key === key)!;
+      expect([s.scope, s.default, s.options!.length]).toEqual(['system', start, 3]);
+    }
+    const demo = (demoMark?: string): Me => ({ ...person('company_owner', []), company: { id: 'c', code: 'C', name: 'C', isDemo: true }, settings: demoMark ? { demoMark } : {} });
+    expect([demoShown(demo()), demoShown(demo('fence')), demoShown(demo('strip')), demoShown(demo('none'))]).toEqual([true, true, true, false]);
+    expect(demoShown(person('company_owner', []))).toBe(false);
+    expect(demoShown(null)).toBe(false);
   });
 
   it('slips: both languages, English only, or Urdu only when picked at printing', () => {

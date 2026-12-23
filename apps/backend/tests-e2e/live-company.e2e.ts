@@ -29,7 +29,9 @@ afterAll(async () => {
   await app?.stop();
   await dropCompany('T_E2EL');
   await dropCompany('T_E2ED');
-  await admin.user.deleteMany({ where: { loginId: 't_e2el_platform' } });
+  await dropCompany('T_E2EC');
+  await admin.user.deleteMany({ where: { loginId: { in: ['t_e2el_platform', 't_e2el_copy'] } } });
+  await admin.platformSetting.deleteMany({ where: { key: 'demoMark' } });
   await admin.$disconnect();
   fs.rmSync(process.env.BACKUP_DIR!, { recursive: true, force: true });
 });
@@ -99,6 +101,39 @@ describe('a live company apart from the demo, in a browser', () => {
     await d.waitFor({ state: 'detached' });
     await page.getByRole('row', { name: /Test Live Builders/ }).getByText('Demo', { exact: true }).waitFor();
     expect((await admin.company.findUniqueOrThrow({ where: { code: 'T_E2EL' } })).isDemo).toBe(true);
+    await page.context().close();
+  });
+
+  it('a demo company shows no strip where the platform chose "nothing more"', async () => {
+    await admin.platformSetting.upsert({ where: { key: 'demoMark' }, create: { key: 'demoMark', value: 'none' }, update: { value: 'none' } });
+    const boss = await app.signIn('t_e2el_demo', PW);
+    await boss.getByRole('heading', { name: /Hello/ }).waitFor();
+    expect(await boss.locator('.demo-strip').count()).toBe(0);
+    await boss.context().close();
+    await admin.platformSetting.deleteMany({ where: { key: 'demoMark' } });
+  });
+
+  it('the platform owner adds a company with the setup of another one', async () => {
+    const live = await admin.company.findUniqueOrThrow({ where: { code: 'T_E2EL' } });
+    await admin.listItem.create({ data: { tenantId: live.id, kind: 'designation', code: 'STEEL', name: 'Steel Fixer E2E', extra: { category: 'labor' } } });
+    const page = await app.signIn('t_e2el_platform', PW);
+    await page.goto(`${app.url}/platform/companies`);
+    await page.getByRole('button', { name: 'Add company' }).click();
+    const d = page.getByRole('dialog');
+    await d.getByLabel('Company name').fill('Test Copy Builders');
+    await d.getByLabel('Code', { exact: false }).first().fill('T_E2EC');
+    await d.getByLabel('Administrator name').fill('Copy Boss');
+    await d.getByLabel('User ID').fill('t_e2el_copy');
+    await d.getByLabel('Password').fill(PW);
+    await d.getByLabel('Start').selectOption('copy');
+    await d.getByLabel('Copy from').selectOption({ label: 'Test Live Builders (demo)' });
+    await app.shot(page, 'l5-copy-setup');
+    await d.getByRole('button', { name: 'Save', exact: true }).click();
+    await d.waitFor({ state: 'detached' });
+    await page.getByRole('row', { name: /Test Copy Builders/ }).waitFor();
+    const made = await admin.company.findUniqueOrThrow({ where: { code: 'T_E2EC' } });
+    expect(await admin.listItem.count({ where: { tenantId: made.id, code: 'STEEL' } })).toBe(1);
+    expect(await admin.employee.count({ where: { tenantId: made.id } })).toBe(0);
     await page.context().close();
   });
 });

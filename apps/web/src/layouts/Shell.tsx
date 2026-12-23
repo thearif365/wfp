@@ -17,6 +17,7 @@ import { favoriteItems, useFavorites } from '@/lib/favorites';
 import { allNavItems, buildNav, itemIn, navIn, type NavItem } from '@/lib/nav';
 import { useLanguage, useUrduAllowed, type Language } from '@/lib/language';
 import { SHELL_WORDS, type ShellWords } from '@/lib/words';
+import { demoShown } from '@/lib/demo';
 
 const COLLAPSED_KEY = 'wfp.navCollapsed';
 const readCollapsed = (): string[] => { try { return JSON.parse(window.localStorage?.getItem(COLLAPSED_KEY) ?? '[]'); } catch { return []; } };
@@ -186,7 +187,7 @@ export function Shell() {
           <NotificationBell />
           <OfflineKeeper />
         </header>
-        {me.company?.isDemo && <div className="demo-strip no-print" role="note"><Icon name="FlaskConical" size={16} /><span>{w.demo}</span></div>}
+        {demoShown(me) && <div className="demo-strip no-print" role="note"><Icon name="FlaskConical" size={16} /><span>{w.demo}</span></div>}
         <main className="page">
           <Outlet />
         </main>

@@ -25,7 +25,7 @@ export const openapi = {
     '/api/v1/users/{id}/phone-code/off': { post: { ...secured, summary: "Super Administrator: switch off a user's phone code (lost phone)", responses: ok('ok') } },
     '/api/v1/platform/companies': {
       get: { ...secured, summary: 'Platform owner: list companies (?q= search)', responses: ok('companies') },
-      post: { ...secured, summary: 'Platform owner: create a company with first site and owner', responses: { 201: { description: 'created' } } },
+      post: { ...secured, summary: 'Platform owner: create a company with first site and owner. start: checklist, empty or copy (with copyFrom, a company id: its lists, statuses, number formats, rules, holidays and business rules); left out = the setting newCompanyStart', responses: { 201: { description: 'created' } } },
     },
     '/api/v1/platform/companies/{id}': {
       put: { ...secured, summary: 'Platform owner: change a company (profile, modules, status, isDemo, assigned settings). isDemo: made-up people; a strip on every page, no paid marks', responses: ok('company') },
