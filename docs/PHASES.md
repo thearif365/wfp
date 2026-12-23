@@ -17,7 +17,7 @@ updated, and the owner has tried it and said "commit".
 | 7 (done) | Labor payroll | First complete payroll | 6, 7, 9 |
 | 8 (done) | Staff payroll | Monthly salaries and payslips | 4, 5, 8 |
 | 9 (done) | Dashboards, daily cost and reports | Head Office sees the day; every report | 10 |
-| 10 | Hardening and go-live | Checked, installed and in use at Head Office | All, run together |
+| 10 (built) | Hardening and go-live | Checked, installed and in use at Head Office | All, run together |
 
 ## 1. Foundation, projects and sites
 
@@ -115,6 +115,10 @@ updated, and the owner has tried it and said "commit".
 - Trial at one or two sites, then the rest.
 - One labor period and one staff month run beside Tameer's present method. Every difference is explained before the
   new system is used to pay people.
+
+Built: gaps 1 to 10 (project filter, comparison with the old sheet, security check, speed test, backup and restore rehearsal,
+acceptance tests in a browser, server kit, desktop version, live company apart from the demo, manual and guides). Version 1.0.0.
+The trial at one or two sites and the run beside the present method are Tameer's part: parts 5 and 6 of the go-live checklist (Help).
 
 ## Needed from Tameer
 

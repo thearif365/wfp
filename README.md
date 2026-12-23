@@ -2,6 +2,8 @@
 
 Attendance, payroll and HR for construction companies with a head office and many sites.
 Plan: [docs/PHASES.md](docs/PHASES.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Rules for developers: [CLAUDE.md](CLAUDE.md).
+For users: [the manual](docs/user-manual.md), the [timekeeper guide](docs/guide-timekeeper.md) ([اردو](docs/guide-timekeeper-ur.md)),
+the [HR guide](docs/guide-hr.md) and the [go-live checklist](docs/go-live-checklist.md), also inside the program under Help.
 
 ## First-time setup (Windows, PowerShell)
 
