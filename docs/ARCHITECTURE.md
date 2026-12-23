@@ -617,6 +617,13 @@ stateDiagram-v2
   comparison calls `payrollSummary` (Payroll History → By site) once a month, so the two can never disagree: a run counts in the month its
   period ends, days at the site worked, the rest at the paying site. Cost = gross less deductions. Needs Reports and Payroll "View";
   only sites with both are counted. At most 24 months. Never estimates: daily cost stays apart.
+- **Reports home and line reports** (P9, `pages/reports/ReportsPage.tsx`, `REPORTS` in `packages/shared/src/reports.ts`): every report
+  of section 15 is one registry entry with the module whose "View" opens it; registers that live with their work (`page: true`) are
+  linked, not copied, so there is one version of each. The search box lists the registry too. New reports share one engine each:
+  `GET /reports/attendance-lines/{absent|overtime}` (entries, at the site of the day) and `GET /reports/payroll-lines/{overtime|deductions|advances}`
+  (lines of finalized and paid runs whose period ends in the dates, at the paying site), `modules/reports/lines.service.ts`, with the
+  same filters (dates, at most 366 days; site; project; category; employee) and the same site check: Reports "View", plus Payroll "View"
+  for payroll lines. Monthly Workforce Expenses reads the site comparison's month totals.
 
 ## 9. Rights
 

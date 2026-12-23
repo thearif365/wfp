@@ -30,6 +30,10 @@ import { PayrollPrintPage } from './pages/payroll/PayrollPrintPage';
 import { PayrollHistoryPage } from './pages/payroll/PayrollHistoryPage';
 import { DailyCostPage } from './pages/reports/DailyCostPage';
 import { SiteComparisonPage } from './pages/reports/SiteComparisonPage';
+import { AttendanceLinesPage } from './pages/reports/AttendanceLinesPage';
+import { MonthlyExpensesPage } from './pages/reports/MonthlyExpensesPage';
+import { PayLinesPage } from './pages/reports/PayLinesPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 import { ProjectsPage } from './pages/projects/ProjectsPage';
 import { HolidaysPage } from './pages/calendar/HolidaysPage';
 import { StatusesPage } from './pages/calendar/StatusesPage';
@@ -110,6 +114,13 @@ export function App() {
         <Route path="payroll/history" element={<Allowed module="payroll"><PayrollHistoryPage /></Allowed>} />
         <Route path="reports/daily-cost" element={<Allowed module="reports"><DailyCostPage /></Allowed>} />
         <Route path="reports/site-comparison" element={<Allowed module="reports"><SiteComparisonPage /></Allowed>} />
+        <Route path="reports" element={<Allowed module="reports"><ReportsPage /></Allowed>} />
+        <Route path="reports/absent" element={<Allowed module="reports"><AttendanceLinesPage key="absent" kind="absent" /></Allowed>} />
+        <Route path="reports/overtime" element={<Allowed module="reports"><AttendanceLinesPage key="overtime" kind="overtime" /></Allowed>} />
+        <Route path="reports/overtime-pay" element={<Allowed module="reports"><PayLinesPage key="overtime" kind="overtime" /></Allowed>} />
+        <Route path="reports/deductions" element={<Allowed module="reports"><PayLinesPage key="deductions" kind="deductions" /></Allowed>} />
+        <Route path="reports/advance-recoveries" element={<Allowed module="reports"><PayLinesPage key="advances" kind="advances" /></Allowed>} />
+        <Route path="reports/monthly-expenses" element={<Allowed module="reports"><MonthlyExpensesPage /></Allowed>} />
         <Route path="payroll/staff" element={<Allowed module="payroll"><PayrollListPage key="staff" /></Allowed>} />
         <Route path="payroll/staff/:id" element={<Allowed module="payroll"><PayrollRunPage key="staff" /></Allowed>} />
         <Route path="payroll/staff/:id/print/:kind" element={<Allowed module="payroll"><PayrollPrintPage key="staff" /></Allowed>} />

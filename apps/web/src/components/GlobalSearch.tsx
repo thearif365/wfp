@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { allNavItems, itemIn } from '@/lib/nav';
 import { useLanguage } from '@/lib/language';
 import { MENU_UR, SHELL_WORDS } from '@/lib/words';
+import { reportsFor } from '@/pages/reports/ReportsPage';
 import { Icon } from './Icon';
 
 interface Row { key: string; group: string; icon: string; title: string; subtitle?: string; right?: string; link: string }
@@ -45,7 +46,10 @@ export function GlobalSearch() {
     if (!me || !text.trim()) return [];
     const t = text.trim().toLowerCase();
     // A page is found by its English or its Urdu name, and shown in the language picked.
-    const pages = allNavItems(me)
+    // Reports are found too, also those not in the menu.
+    const nav = allNavItems(me);
+    const reports = reportsFor(me).filter((r) => !nav.some((p) => p.to === r.path)).map((r) => ({ to: r.path, label: r.label, icon: r.icon, keywords: r.keywords }));
+    const pages = [...nav, ...reports]
       .filter((p) => `${p.label} ${MENU_UR[p.to] ?? ''} ${p.keywords ?? ''}`.toLowerCase().includes(t))
       .map((p) => itemIn(lang, p))
       .slice(0, 5)

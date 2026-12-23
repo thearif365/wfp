@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REPORTS, type Me } from '@wfp/shared';
 
 // The frame is tested with two made-up reports.
-const made = { icon: 'X', area: 'Attendance' as const, about: 'About', keywords: '' };
+const made = { icon: 'X', area: 'Attendance' as const, about: 'About', keywords: '', module: 'reports' as const };
 REPORTS.push({ ...made, key: 't-range', path: '/reports/t-range', label: 'Register', range: true }, { ...made, key: 't-date', path: '/reports/t-date', label: 'Balances', range: false });
 
 const me = {

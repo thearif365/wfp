@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { h, inCtx } from '../../utils/http';
+import { ATTENDANCE_LINE_KINDS, PAY_REPORT_KINDS } from '@wfp/shared';
 import { siteComparison } from './comparison.service';
+import { attendanceLines, payLines } from './lines.service';
 import { dailyCost } from './cost.service';
 import { hrDashboard } from './dashboard.service';
 
@@ -27,4 +29,14 @@ const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 reportsRouter.get('/reports/site-comparison', h(async (req, res) => {
   const q = z.object({ from: month, to: month, siteId: uuid.optional(), projectId: uuid.optional() }).parse(given(req.query));
   res.json({ data: await inCtx(req, (tx) => siteComparison(tx, req.ctx!, q)) });
+}));
+
+const lines = z.object({ from: day, to: day, siteId: uuid.optional(), projectId: uuid.optional(), category: z.enum(['labor', 'staff']).optional(), employeeId: uuid.optional() });
+reportsRouter.get('/reports/attendance-lines/:kind', h(async (req, res) => {
+  const kind = z.enum(ATTENDANCE_LINE_KINDS).parse(req.params.kind), q = lines.parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => attendanceLines(tx, req.ctx!, kind, q)) });
+}));
+reportsRouter.get('/reports/payroll-lines/:kind', h(async (req, res) => {
+  const kind = z.enum(PAY_REPORT_KINDS).parse(req.params.kind), q = lines.parse(given(req.query));
+  res.json({ data: await inCtx(req, (tx) => payLines(tx, req.ctx!, kind, q)) });
 }));

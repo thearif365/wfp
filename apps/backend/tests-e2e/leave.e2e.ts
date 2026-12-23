@@ -76,7 +76,7 @@ describe('leave', () => {
 
   it('the balance shows it, and HR can change the balance', async () => {
     await hr.goto(`${app.url}/leave?tab=balances`);
-    await hr.getByLabel('Month').fill(monday.slice(0, 7));
+    await hr.getByLabel('Month', { exact: true }).fill(monday.slice(0, 7));
     const row = hr.getByRole('row', { name: /Sana Riaz/ });
     await expect.poll(() => row.locator('td[data-label="Used"]').textContent()).toBe('2');
     await row.getByRole('button', { name: 'Change' }).click();

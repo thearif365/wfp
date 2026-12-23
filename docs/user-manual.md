@@ -517,6 +517,30 @@ with All), each project's total, the labor and staff totals, and the grand total
 - Allowances, one-off amounts, deductions, advances and rounding count at the site that **paid** the worker.
 - The lines add up to the payrolls' totals. Reversed payrolls are not counted. You see only the sites you may see payroll for.
 
+## Reports
+
+**Reports** in the menu lists every report in one place, under Attendance, Payroll and Management. You see only the reports you may
+open. **Filter this list** finds one by name; the search box at the top finds them too.
+
+- Cards marked **On its own page** are registers kept with their work (the daily sheet, the monthly register, the leave and medical
+  leave registers, pending attendance, the wage and salary registers, payslips, payroll by site and project, payroll history). They
+  open there, with that page's own filters and Print, PDF and Excel.
+- The others share the same filters: dates, site, project, **All / Labor / Staff**, and one person. Click a person's name to see only
+  them; **Only …** at the top shows everyone again. At most a year at a time. Each has Print, PDF, Excel and Email.
+
+| Report | What it shows |
+|---|---|
+| **Absent Employees** | Everyone marked absent, per day or per person (days absent). The date opens that site's sheet. |
+| **Overtime Register** | Every day with overtime: hours, and whether it was approved, refused or still waits; per day or per person. |
+| **Overtime Payments** | Overtime paid by finalized payroll: hours, rate, amount, and the payroll it was in. |
+| **Salary Deductions** | Every deduction in finalized payroll: absence, charges, one-off amounts. |
+| **Advance Recoveries** | Advances taken back by finalized payroll, per person and advance. |
+| **Monthly Workforce Expenses** | Finalized payroll month by month: labor, staff salaries, overtime and the company total. |
+| **Site Comparison**, **Daily Cost** | See their own sections below. |
+
+The payroll reports count payrolls whose pay period **ends** in the dates, at the site that pays the person. Reversed payrolls are left
+out. Absent Employees and the Overtime Register come from attendance as entered, also from sheets not yet sent.
+
 ## Daily cost
 
 **Reports**, **Daily Cost** shows what each day of attendance costs, per site and project. It is an **estimate**, and says so on screen and

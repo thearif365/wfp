@@ -1433,3 +1433,16 @@ tr.row-opened > td { background: var(--hover); }
 .slip-paid { display: flex; flex-direction: column; gap: 2px; }
 .register-print .cell-main, .register-print td:nth-child(3) { white-space: nowrap; }
 @media print { .slip { background: none; } }
+
+/* Reports home (Phase 9): every report by area, as cards */
+.reports-home { display: flex; flex-direction: column; gap: 22px; }
+.reports-home h2 { font-size: 1.12rem; margin: 0 0 10px; }
+.report-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.report-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--line, var(--border)); border-radius: var(--radius); background: var(--card); color: var(--text); text-decoration: none; }
+.report-card:hover { border-color: var(--accent); }
+.report-card > svg { flex-shrink: 0; margin-top: 2px; color: color-mix(in srgb, var(--accent) 75%, var(--text)); }
+.report-card-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.report-card-where { flex-shrink: 0; white-space: nowrap; }
+.person-filter { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .report-card-where { display: none; } }
+.grid button.link.cell-main { text-align: start; padding: 0; }
