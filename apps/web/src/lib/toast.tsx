@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 /**
  * Short messages at the bottom of the screen after an action ("Payroll LP-12 saved"), with optional buttons
  * (Print, Open, Share). They go away by themselves; hovering keeps them. One place for every screen.
+ * On a phone they show at the top, and taps go through them (styles.css), so they never cover a form's buttons.
  */
 export interface ToastAction { label: string; to?: string; href?: string; onClick?: () => void }
 export interface Toast { id: number; text: string; tone: 'ok' | 'danger'; actions: ToastAction[] }

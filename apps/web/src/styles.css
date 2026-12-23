@@ -478,7 +478,12 @@ a.tp-tile:hover, .tp-hero:hover { box-shadow: var(--shadow); }
 .btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.danger-solid:hover { background: color-mix(in srgb, var(--danger) 85%, #000); }
 .cell-input-ghost::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); font-style: italic; }
-@media (max-width: 640px) { .toasts { left: 16px; right: 16px; transform: none; width: auto; } }
+/* On a phone the bottom is where a form's Save and Cancel are: the message goes to the top, and taps reach what is under it
+   (except its own buttons), so nobody waits for it to go away. */
+@media (max-width: 640px) {
+  .toasts { left: 16px; right: 16px; transform: none; width: auto; top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; pointer-events: none; }
+  .toast-btn, .toast .toast-x { pointer-events: auto; }
+}
 
 @media print {
   .toasts, .confirm-overlay { display: none !important; }

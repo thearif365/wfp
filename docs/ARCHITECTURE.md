@@ -138,6 +138,24 @@ Found and fixed by the rehearsal: the demo company could not be made in a new da
 for leave across the end of a month, got an error, because their leave balance started at the last month of the leave
 (`monthsOf` now starts no later than its first month; test in `leave.test.ts`).
 
+### Acceptance tests in a browser (Phase 10)
+
+`tests-e2e/acceptance.e2e.ts` runs the ten acceptance tests of REQUIREMENTS section 23 from start to finish in Edge or Chrome, twice:
+on a computer (1280 wide) and on a phone (390 wide), each time with its own made-up companies. Whatever a person does goes through the
+screens; the database only holds what was there before (the company, its people, earlier months of attendance). The same tests through
+the API alone are `tests/acceptance-*.test.ts`.
+
+| Test | Done on the screens |
+|---|---|
+| 1 | The Super Administrator adds a project, twelve users and twelve sites, each with its timekeeper, and gives the rights from the site. Each timekeeper sees one site and its person, also when another site's address is typed, and submits the day; Attendance History shows them that sheet only. HR sees all twelve. |
+| 2, 3 | A submitted day is locked: no marks to press, only Correct. The timekeeper asks for a half day, HR approves it on Corrections, and the audit log shows A before and HD after. |
+| 4, 5, 8 | Rules changed on the Rules page; leave asked for on Leave; medical leave reported by the timekeeper and approved by HR (told on Notifications); staff payroll made, opened line by line and finalized. A company-wide divisor from a paid month is refused with the payroll's number, then made for one site. |
+| 6, 9, 7 | The overtime multiplier from 1.5 to 2 part-way: 281.25 and 375 an hour. Finalized, then a wage change and two rule changes, each first refused for a paid day: the payroll's page reads exactly as before. The new schedule refused in the middle of a period; the new-payroll window shows the weekly periods. |
+| 10 | Three timekeepers enter and submit today; Daily Cost shows each site by labor and staff, each project, and 8,500.00; HR approves the overtime on Overtime Approval; 9,062.50 on Daily Cost and on the dashboard. |
+
+Found by running them on a phone: the message after Save sat at the bottom of the screen for six seconds, over the Save and Cancel of
+the next form. On a phone it now shows at the top and taps go through it (`styles.css`, `.toasts`).
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.

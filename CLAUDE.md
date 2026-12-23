@@ -72,7 +72,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 | `pnpm typecheck` | Everything; run before every commit |
 | `pnpm --filter @wfp/backend test` | API tests (real PostgreSQL, `_test` database from `.env.test`) |
 | `pnpm --filter @wfp/web test` | Web tests |
-| `pnpm build`, then `pnpm --filter @wfp/backend test:e2e` | Click-through tests in Edge or Chrome (`E2E_SHOTS=<folder>` saves pictures) |
+| `pnpm build`, then `pnpm --filter @wfp/backend test:e2e` | Click-through tests in Edge or Chrome (`E2E_SHOTS=<folder>` saves pictures); `tests-e2e/acceptance.e2e.ts` is the ten acceptance tests on a computer and a phone |
 | `pnpm --filter @wfp/backend perf` | Speed test: 2,000 people, a year of attendance, in the test database (`--keep`, `SLOW_QUERY_MS=200`) |
 | `pnpm --filter @wfp/backend rehearse` | Backup and restore rehearsal on scratch test databases (`--big`, `--keep`) |
 | `pnpm db:test:prepare` | Create or refresh the test database |
