@@ -10,8 +10,8 @@ import { PENDING, type PendingPage } from '@/lib/attendance';
 import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { useFormat } from '@/lib/format';
-import { Speaks } from '@/lib/language';
-import { keepMarks, mayEnterOffline, noConnection, packOf, refreshKept, sendWaiting, useOutbox, waitingFor, withWaiting } from '@/lib/offline';
+import { Speaks, useUrduAllowed } from '@/lib/language';
+import { keepMarks, mayEnterOffline, noConnection, offlineMode, packOf, refreshKept, sendWaiting, useOutbox, waitingFor, withWaiting } from '@/lib/offline';
 import {
   changed, keepUnsaved, lineProblem, marksOf, readUnsaved, REGISTER, sheetKey, toSend, totals, useLanguage, useRegisterSites, useSheet, useUnsaved, withStatus, WORDS,
   type Language, type Mark, type Marks, type ShownSheet, type Words,
@@ -30,6 +30,7 @@ export function RegisterPage() {
   const fmt = useFormat();
   const { me } = useAuth();
   const [lang, setLang] = useLanguage();
+  const urdu = useUrduAllowed();
   const w = WORDS[lang];
   const [params, setParams] = useSearchParams();
   const user = me!.user.id;
@@ -50,7 +51,7 @@ export function RegisterPage() {
       <PageHeader wideTitle title={w.title} subtitle={site && <bdi>{[site.name, site.project?.name].filter(Boolean).join(', ')}</bdi>} badge={s && <States s={s} w={w} here={waitingFor(user, { siteId: s.site.id, date: s.date, category: s.category }).some((x) => x.submit)} />}
         actions={<>
           {s && <ExportButtons name={`Attendance ${s.site.code} ${s.date} ${s.category}`} disabled={!s.people.some((p) => p.entry)} rows={() => excel(s, fmt.date(s.date))} />}
-          <Segmented<Language> label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
+          {urdu && <Segmented<Language> label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />}
         </>} />
       <div className="register-pick no-print">
         <Segmented<EmployeeCategory> label={`${w.labor}, ${w.staff}`} value={category} onChange={(c) => go({ category: c })} options={[{ value: 'labor', label: w.labor }, { value: 'staff', label: w.staff }]} />
@@ -148,7 +149,7 @@ function Register({ sheet: server, user, userName, w, lang }: { sheet: ShownShee
       if (viaPhone) return onPhone(submit);
       try {
         return await put<Sheet>(REGISTER, { siteId: here.siteId, date: here.date, category: here.category, version: typed?.version ?? sheet.version, submit, entries: toSend(edited, marks) });
-      } catch (e) { if (noConnection(e)) return onPhone(submit); throw e; }
+      } catch (e) { if (noConnection(e) && offlineMode() === 'full') return onPhone(submit); throw e; }
     },
     onSuccess: (s, submit) => {
       if (!s) { forget(); setOnly('all'); toast(submit ? w.submittedOnPhone : w.keptOnPhone); return; }

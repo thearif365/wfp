@@ -28,6 +28,7 @@ async function load(tx: Tx, ctx: AuthCtx, id: string): Promise<Ctx> {
   const { run, sites } = await findRun(tx, c, id, 'view');
   return { c, run, sites };
 }
+const byRun = (c: Context) => String(c.settings.payMarking ?? 'person') === 'run';
 const place = (run: RunRecord) => (run.scope === 'company' ? 'Whole company' : run.site?.name ?? run.project?.name ?? '');
 const stepped = (run: RunRecord, ctx: AuthCtx, step: RunStepKind, note?: string | null) =>
   [...run.steps as unknown as RunStep[], { step, by: ctx.name, at: new Date().toISOString(), ...(note ? { note } : {}) }] as unknown as Prisma.InputJsonValue;
@@ -139,6 +140,8 @@ export async function markPaid(tx: Tx, ctx: AuthCtx, id: string, i: { itemIds?: 
   if (x.run.status !== 'finalized' && x.run.status !== 'paid') throw badRequest('Only a finalized payroll can be marked paid.');
   if (i.date > x.c.today) throw badRequest('The day paid cannot be in the future.');
   if (i.date < iso(x.run.periodFrom)) throw badRequest('The day paid cannot be before the pay period.');
+  // Business rule payMarking: 'run' = the whole payroll is marked paid at once, never person by person.
+  if (byRun(x.c) && !i.all) throw badRequest('This company marks the whole payroll paid at once. Use "Mark paid" for everybody.');
   const where: Prisma.PayrollItemWhereInput = { runId: id, active: true, paidOn: null, ...(i.all ? {} : { id: { in: i.itemIds ?? [] } }) };
   const { count } = await tx.payrollItem.updateMany({ where, data: { paidOn: toDate(i.date), paidBy: ctx.name, paidById: ctx.userId! } });
   if (!count) throw badRequest(i.all ? 'Everybody in this payroll is marked paid already.' : 'Pick the people who were paid.');
@@ -152,7 +155,8 @@ export async function markUnpaid(tx: Tx, ctx: AuthCtx, id: string, itemIds: stri
   const x = await load(tx, ctx, id);
   if (!paysAt(x.c, x.sites)) throw forbidden('This needs the right "Mark payroll paid" at every site of this payroll.');
   if (x.run.status !== 'finalized' && x.run.status !== 'paid') throw badRequest('Only a finalized payroll has paid marks.');
-  const { count } = await tx.payrollItem.updateMany({ where: { runId: id, active: true, id: { in: itemIds }, paidOn: { not: null } }, data: { paidOn: null, paidBy: null, paidById: null } });
+  // With payMarking 'run' the paid mark comes off everybody together, as it went on.
+  const { count } = await tx.payrollItem.updateMany({ where: { runId: id, active: true, ...(byRun(x.c) ? {} : { id: { in: itemIds } }), paidOn: { not: null } }, data: { paidOn: null, paidBy: null, paidById: null } });
   if (!count) throw badRequest('Pick people who are marked paid.');
   await move(tx, ctx, x, 'finalized', 'unpaid', {}, count === 1 ? '1 person' : `${count} people`);
   return getRun(tx, ctx, id);

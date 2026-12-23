@@ -7,6 +7,7 @@ import { loadAccess } from '../../services/access';
 import { sendDeliveries } from '../../services/notify';
 import { getSettings } from '../../services/settings';
 import { logger } from '../../utils/logger';
+import { AppError } from '../../utils/errors';
 import { sweepOverdue } from '../attendance/notices';
 
 /**
@@ -50,8 +51,11 @@ export async function preferences(tx: Tx, ctx: AuthCtx) {
   return NOTIFICATION_KINDS.filter((k) => mayReceive(a, k.key)).map((k) => ({ key: k.key, name: k.name, about: k.about, on: !u.notificationsOff.includes(k.key) }));
 }
 
-/** `off`: the kinds this person does not want. Kinds they cannot get anyway are kept as they were. */
+/** `off`: the kinds this person does not want. Kinds they cannot get anyway are kept as they were. Refused when the company says nobody may opt out. */
 export async function setPreferences(tx: Tx, ctx: AuthCtx, off: NotificationKind[]) {
+  if (ctx.tenantId && String((await getSettings(tx, ctx.tenantId)).notifyOptOut ?? 'yes') === 'no') {
+    throw new AppError(409, 'not_allowed', 'The company has chosen that everyone gets every notification their rules send. Ask your Super Administrator.');
+  }
   const now = await preferences(tx, ctx), u = await tx.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { notificationsOff: true } });
   const shown = new Set(now.map((k) => k.key as string));
   const keep = u.notificationsOff.filter((k) => !shown.has(k));

@@ -10,7 +10,7 @@ import { PageHeader, Segmented } from '@/components/ui';
 import { SupportLine } from '@/components/BrandMark';
 import { productName } from '@/lib/brand';
 import { useAuth } from '@/lib/auth';
-import { useLanguage, type Language } from '@/lib/language';
+import { useLanguage, useUrduAllowed, type Language } from '@/lib/language';
 import { headings, Markdown, slug } from '@/lib/markdown';
 
 /** The manual without its own top title (the page header shows it). */
@@ -63,8 +63,9 @@ export function HelpPage() {
   const guide: Guide = asked && list.includes(asked) ? asked : first;
   const pick = (g: Guide) => { setFind(''); setParams(g === first ? {} : { guide: g }, { replace: true }); };
   const [deviceLang] = useLanguage();
+  const urdu = useUrduAllowed();
   const [keeperLang, setKeeperLang] = useState<Language>(deviceLang);
-  const lang: Language = guide === 'timekeeper' ? keeperLang : 'en';
+  const lang: Language = guide === 'timekeeper' && urdu ? keeperLang : 'en';
   const source = guide === 'manual' ? manual : guide === 'timekeeper' ? (lang === 'ur' ? keeperUr : keeperEn) : guide === 'hr' ? hrGuide : goLive;
   const ur = lang === 'ur';
 
@@ -87,7 +88,7 @@ export function HelpPage() {
       {list.length > 1 && (
         <div className="tab-row no-print">
           <div className="person-tabs"><Segmented<Guide> label="Guide" value={guide} onChange={pick} options={list.map((g) => ({ value: g, label: TITLES[g] }))} /></div>
-          {guide === 'timekeeper' && <div className="tools"><Segmented<Language> label="Language" value={keeperLang} onChange={(l) => { setFind(''); setKeeperLang(l); }}
+          {guide === 'timekeeper' && urdu && <div className="tools"><Segmented<Language> label="Language" value={keeperLang} onChange={(l) => { setFind(''); setKeeperLang(l); }}
             options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} /></div>}
         </div>
       )}

@@ -9,10 +9,21 @@ export type Language = 'en' | 'ur';
 const KEY = 'wfp.register.language'; // the name from when only the register had Urdu: a phone keeps its choice
 const read = (): Language => { try { return localStorage.getItem(KEY) === 'ur' ? 'ur' : 'en'; } catch { return 'en'; } };
 let current: Language = read();
+/** Business rule urduScreens: a company may keep every screen in English. The device keeps its pick for another sign-in. */
+let urduAllowed = true;
 const listeners = new Set<() => void>();
+const shown = (): Language => (urduAllowed ? current : 'en');
 
-/** The language last picked on this device. */
-export const deviceLanguage = (): Language => current;
+/** The language of this device's screens: the last pick, or English where the company does not offer Urdu. */
+export const deviceLanguage = (): Language => shown();
+/** Set from the signed-in company (true when signed out, so the sign-in page offers both). */
+export function setUrduAllowed(on: boolean) {
+  if (on === urduAllowed) return;
+  urduAllowed = on;
+  for (const f of listeners) f();
+}
+/** Does this company offer Urdu screens? Language pickers show only then. */
+export const useUrduAllowed = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => urduAllowed, () => urduAllowed);
 export function setDeviceLanguage(l: Language) {
   current = l;
   try { localStorage.setItem(KEY, l); } catch { /* private mode: for this visit only */ }
@@ -20,7 +31,7 @@ export function setDeviceLanguage(l: Language) {
 }
 /** The language of this device, and the way to change it everywhere at once. */
 export function useLanguage(): [Language, (l: Language) => void] {
-  const lang = useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => current, () => current);
+  const lang = useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, shown, shown);
   return [lang, setDeviceLanguage];
 }
 

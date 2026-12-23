@@ -87,13 +87,34 @@ export function totals(s: Sheet, m: Marks) {
 
 /**
  * Marks that are typed but not saved, kept while the person looks at another day, site or page of the program. They are gone when
- * the browser closes (it asks first). Phase 5 keeps them on the phone.
+ * the browser closes (it asks first), except where the company keeps typed marks on the phone (business rule offlineMode = typing):
+ * then they are written to the phone and come back when the program is opened again.
  */
 interface Unsaved { user: string; siteId: string; date: string; category: string; version: number; marks: Marks }
 const unsaved = new Map<string, Unsaved>();
 const listeners = new Set<() => void>();
 let list: Unsaved[] = [];
-const tell = () => { list = [...unsaved.values()]; for (const l of listeners) l(); };
+const STORE = 'wfp.register.typed';
+let onPhone = false;
+const tell = () => {
+  list = [...unsaved.values()];
+  if (onPhone) { try { localStorage.setItem(STORE, JSON.stringify(list)); } catch { /* full or private: kept in memory */ } }
+  for (const l of listeners) l();
+};
+/** offlineMode = typing: typed marks are kept on the phone. Switching it on brings back what the phone kept; off forgets the phone's copy. */
+export function setKeepTyping(on: boolean) {
+  if (on === onPhone) return;
+  onPhone = on;
+  if (!on) { try { localStorage.removeItem(STORE); } catch { /* nothing kept */ } return; }
+  try { for (const u of JSON.parse(localStorage.getItem(STORE) ?? '[]') as Unsaved[]) if (!unsaved.has(keyOf(u))) unsaved.set(keyOf(u), u); } catch { /* unreadable: start empty */ }
+  tell();
+}
+/** Signing out: this person's typed marks go (the program asks first when there are any). */
+export function forgetTyped(user: string) {
+  let gone = false;
+  for (const [k, u] of unsaved) if (u.user === user) { unsaved.delete(k); gone = true; }
+  if (gone) tell();
+}
 const keyOf = (u: Pick<Unsaved, 'user' | 'siteId' | 'date' | 'category'>) => [u.user, u.siteId, u.date, u.category].join(' ');
 const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
 export function keepUnsaved(u: Unsaved | Omit<Unsaved, 'marks' | 'version'>) {

@@ -11,6 +11,12 @@ export interface NotificationPage { unread: number; total: number; page: number;
 export interface NotificationPref { key: NotificationKind; name: string; about: string; on: boolean }
 
 /** Only people of a company have a bell. */
+/** May this person switch off kinds of notifications? The company decides (business rule notifyOptOut). */
+export function useMayOptOut() {
+  const { me } = useAuth();
+  return me?.settings.notifyOptOut !== 'no';
+}
+
 export function useHasBell() {
   const { me } = useAuth();
   return !!me?.company && me.role !== 'platform_owner';

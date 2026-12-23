@@ -38,6 +38,8 @@ export function PayrollRunPage() {
   const [itemId, setItemId] = useState<string | null>(null);
   const [noting, setNoting] = useState<Noted | null>(null), [noteKey, setNoteKey] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Business rule payMarking: 'run' = the whole payroll is marked paid at once, so there is nobody to pick.
+  const wholeRun = me?.settings.payMarking === 'run';
   const [paidOn, setPaidOn] = useState(() => fmt.today());
   const run = useQuery({ queryKey: ['payroll', 'run', id], queryFn: () => get<PayrollRunDetail>(`${PAYROLL_RUNS}/${id}`) });
   const done = (r: PayrollRunDetail) => { qc.setQueryData(['payroll', 'run', id], r); void qc.invalidateQueries({ queryKey: ['payroll'] }); void qc.invalidateQueries({ queryKey: ['notifications'] }); };
@@ -68,7 +70,7 @@ export function PayrollRunPage() {
       step.mutate({ path: 'finalize', said: 'Payroll finalized.' });
   };
   const allPaid = async () => {
-    if (await askConfirm({ title: 'Mark all paid', text: `Mark every ${w.one} of payroll ${r.number} paid on ${fmt.date(paidOn)}?`, ok: 'All paid' }))
+    if (await askConfirm({ title: wholeRun ? 'Mark the payroll paid' : 'Mark all paid', text: `Mark every ${w.one} of payroll ${r.number} paid on ${fmt.date(paidOn)}?`, ok: wholeRun ? 'Mark paid' : 'All paid' }))
       step.mutate({ path: 'paid', body: { all: true, date: paidOn }, said: 'All marked paid.' });
   };
   const pickedPaid = r.items.filter((i) => picked.has(i.id) && i.paidOn).map((i) => i.id), pickedOpen = r.items.filter((i) => picked.has(i.id) && !i.paidOn).map((i) => i.id);
@@ -130,24 +132,30 @@ export function PayrollRunPage() {
 
       {r.may.pay && <div className="paid-bar no-print">
         <label className="paid-date">Paid on <input type="date" value={paidOn} max={fmt.today()} min={r.from} onChange={(e) => setPaidOn(e.target.value)} /></label>
+        {wholeRun ? <>
+          <button type="button" className="btn" disabled={r.items.every((i) => i.paidOn) || !paidOn || step.isPending} onClick={() => void allPaid()}><Icon name="CheckCheck" size={16} />Mark the payroll paid</button>
+          {r.items.some((i) => i.paidOn) && <button type="button" className="btn" disabled={step.isPending}
+            onClick={() => step.mutate({ path: 'unpaid', body: { itemIds: r.items.filter((i) => i.paidOn).map((i) => i.id) }, said: 'Paid mark taken off.' })}><Icon name="X" size={16} />Take paid mark off</button>}
+        </> : <>
         <button type="button" className="btn" disabled={!pickedOpen.length || !paidOn || step.isPending}
           onClick={() => step.mutate({ path: 'paid', body: { itemIds: pickedOpen, date: paidOn }, said: pickedOpen.length === 1 ? 'Marked paid.' : `${pickedOpen.length} marked paid.` })}>
           <Icon name="Check" size={16} />Mark paid{pickedOpen.length ? ` (${pickedOpen.length})` : ''}</button>
         <button type="button" className="btn" disabled={r.items.every((i) => i.paidOn) || !paidOn || step.isPending} onClick={() => void allPaid()}><Icon name="CheckCheck" size={16} />All paid</button>
         {pickedPaid.length > 0 && <button type="button" className="btn" disabled={step.isPending}
           onClick={() => step.mutate({ path: 'unpaid', body: { itemIds: pickedPaid }, said: 'Paid mark taken off.' })}><Icon name="X" size={16} />Take paid mark off ({pickedPaid.length})</button>}
+        </>}
         <span className="muted">{r.items.filter((i) => i.paidOn).length} of {r.items.length} paid</span>
       </div>}
 
       <div className="table-wrap table-scroll">
         <table className="grid phone-cards phone-list pay-table">
           <thead><tr>
-            <th>{r.may.pay && <input type="checkbox" className="pick no-print" aria-label={`Pick every ${w.one}`} checked={!!r.items.length && picked.size === r.items.length}
+            <th>{r.may.pay && !wholeRun && <input type="checkbox" className="pick no-print" aria-label={`Pick every ${w.one}`} checked={!!r.items.length && picked.size === r.items.length}
               onChange={(e) => setPicked(e.target.checked ? new Set(r.items.map((i) => i.id)) : new Set())} />}Name</th>{many && <th>Site</th>}<th className="num">Days</th><th className="num">OT hours</th><th className="num">{w.basic}</th><th className="num">Overtime</th><th className="num">Allowances</th>
             <th className="num">Gross</th><th className="num">Deductions</th><th className="num">Advances</th><th className="num">Net</th>{showPaid && <th>Paid</th>}</tr></thead>
           <tbody>{r.items.map((i) => (
             <tr key={i.id}>
-              <td className="card-title">{r.may.pay && <input type="checkbox" className="pick no-print" aria-label={`Pick ${i.employee.name}`} checked={picked.has(i.id)} onChange={() => toggle(i.id)} />}<button type="button" className="link cell-main" onClick={() => setItemId(i.id)}>{i.employee.name}</button>
+              <td className="card-title">{r.may.pay && !wholeRun && <input type="checkbox" className="pick no-print" aria-label={`Pick ${i.employee.name}`} checked={picked.has(i.id)} onChange={() => toggle(i.id)} />}<button type="button" className="link cell-main" onClick={() => setItemId(i.id)}>{i.employee.name}</button>
                 <div className="cell-sub"><span className="code">{i.employee.number}</span> · {i.designation}{i.problems > 0 && <span className="text-danger no-print"> · {i.problems === 1 ? '1 problem' : `${i.problems} problems`}</span>}</div></td>
               {many && <td data-label="Site">{i.site}</td>}
               <td data-label="Days" className="num">{num(i.daysPaid)}</td>

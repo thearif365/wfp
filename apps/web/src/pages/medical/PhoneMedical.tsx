@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
 import { EMPLOYEES, type EmployeePage, type EmployeeRow } from '@/lib/employees';
 import { useFormat } from '@/lib/format';
-import { Speaks, useLanguage, type Language } from '@/lib/language';
+import { Speaks, useLanguage, useUrduAllowed, type Language } from '@/lib/language';
 import { MEDICAL, MEDICAL_STATE, MEDICAL_WORDS, type MedicalWords } from '@/lib/medical';
 import { noConnection } from '@/lib/offline';
 import { toast } from '@/lib/toast';
@@ -28,13 +28,14 @@ function Trouble({ error, w }: { error: unknown; w: MedicalWords }) {
 export function PhoneMedical() {
   const { me } = useAuth();
   const [lang, setLang] = useLanguage();
+  const urdu = useUrduAllowed();
   const w = MEDICAL_WORDS[lang];
   const [reporting, setReporting] = useState(false);
   const mayReport = me!.sites.some((s) => can(me!, 'medical', 'edit', s.id));
   return (
     <Speaks lang={lang} className="report-page phone-medical">
       <PageHeader title={w.title} subtitle={w.intro}
-        actions={<Segmented<Language> label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />} />
+        actions={urdu ? <Segmented<Language> label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} /> : undefined} />
       {reporting ? <Report w={w} onDone={() => setReporting(false)} />
         : mayReport && <button type="button" className="btn primary big-button" onClick={() => setReporting(true)}><Icon name="Stethoscope" /> {w.report}</button>}
       <Reported w={w} lang={lang} />

@@ -34,6 +34,9 @@ Corrections, Notifications and the sign-in page. Pick the language once, in the 
 register or Notifications); the phone keeps it for every screen, also after signing out. Office screens (workers, rules, settings) stay
 in English, and so do Excel files, so the office can read them. Messages from the server, such as a refused password, are in English.
 
+**For the owner:** **Company**, **Business rules**, **Language**, *May timekeepers read their screens in Urdu?* Yes (the default), or
+No: every screen in English and the language pickers are gone. The pick each phone made is kept, for when Urdu is allowed again.
+
 The Urdu words are listed, beside the English, in **docs/urdu-words.md** for someone at the company to check. The Urdu timekeeper guide
 (**docs/guide-timekeeper-ur.md**, on Help) needs the same check.
 
@@ -66,6 +69,9 @@ list** puts it away; **Company → Show "Getting ready" on Home** brings it back
 **Management sees a read-only Home** (anyone who may see Reports but not approve attendance): the same day at the sites, the cost
 estimate, payroll figures and site rows as HR, without the lines that lead to decisions. Below them, **Payroll by site, last six months**
 shows what finalized payroll cost at each site, month by month. **Site Comparison** opens the full report.
+
+**Dashboard on Home or on its own page.** **Company**, **Business rules**, **Home**, *Where are the HR and management dashboards?*
+On Home (the default), or on a page of their own: then Home keeps the site boards, and **Reports**, **Dashboard** opens the dashboard.
 
 ## Finding things
 
@@ -295,8 +301,11 @@ Good to know:
 - The phone must reach the program over **https** (as it will once it is on the internet). On the office network without https, the marks still
   wait on an open page, but the program does not open without a signal.
 
-**For the owner:** **Company**, **Business rules**, **Attendance without internet** has three choices:
+**For the owner:** **Company**, **Business rules**, **Attendance without internet** has these choices:
 
+- **May timekeepers enter attendance where there is no internet?** Yes, the phone keeps the open days (the default, all of the above);
+  **only keep what was typed**: internet is needed to open and send a day, but marks typed on the phone survive a closed browser until they are sent;
+  or **no**: internet is needed, and typed marks last only while the page is open. The three choices below count only with the first.
 - **Which days does the phone keep ready?** Days still open (the default), today only, or the last 7 days.
 - **Marks arrive, and someone else changed the same person meanwhile:** a correction request for HR (the default), the phone's marks win, or
   the office's change stays and the timekeeper is told.
@@ -461,6 +470,8 @@ the new one. The payroll keeps its own copy of the days, the wages, the rules an
   rules changed after it was calculated; a yellow line says so. Press **Calculate again** (an approved payroll: take the approval back first).
 - **Mark paid** needs the *Mark payroll paid* right. Give the day paid (not in the future, not before the period), tick the workers, press **Mark paid**;
   or **All paid** for everybody not marked yet. Tick a paid worker and press **Take paid mark off** to undo it.
+  The rule **Payroll**, *How is paying people recorded?* can change this to **the whole payroll at once**: no ticks, only **Mark the payroll paid**
+  and **Take paid mark off** for everybody.
 - **Steps** at the foot of the page lists who did what and when, with the notes.
 - **Payroll**, **Payroll Approval** lists the payrolls waiting for a step: waiting for approval, not sent yet, approved (to finalize), finalized (to pay).
 
@@ -482,7 +493,8 @@ On a payroll's page, **Print** offers three papers; each has Print, PDF, Excel a
 figures can still change. A reversed payroll still prints, marked reversed, for the record.
 - **Wage register**: every worker with father's name, designation, days, overtime hours, basic, overtime, allowances, gross, deductions, advances
   and net, a total line, a box for each worker's **signature or thumb**, and lines at the foot for who prepared, approved and paid it. It prints across the page.
-- **Wage slips**: one slip a worker, **English and Urdu together**, two to an A4 page: company, slip number, name, father's name, employee number, CNIC,
+- **Wage slips**: one slip a worker, **English and Urdu together** (the rule *Which language are the wage slips printed in?* can make them
+  English only, or let whoever prints pick English or Urdu), two to an A4 page: company, slip number, name, father's name, employee number, CNIC,
   designation, site, pay period, days paid, every line of the pay with its Urdu name, gross, net to pay, the day it was paid and a box to sign.
   Slip numbers (such as WS-S01-25-00001) are given when the payroll is **finalized**, in employee number order, from the *Wage Slip* number
   format; they never change. Before that a slip shows "Draft" and no number. To print one worker's slip, click the name on the payroll page,
@@ -510,7 +522,7 @@ calculate again, the steps from calculated to paid, approval, reversal, correcti
 - **Rule** *staff.betweenAbsences*, a holiday between two absent days: **No, the holiday stays paid** (the starting value), or **Yes, it is deducted too**.
 - Click a name to see each line (salary, each day taken off with its rate) and each day.
 
-**Papers**: the **Salary register**, **Payslips** (English and Urdu together, numbered like PS-S01-25-00001 when the payroll is finalized) and the
+**Papers**: the **Salary register**, **Payslips** (English and Urdu together unless the rule *Which language are the payslips of staff printed in?* says otherwise; numbered like PS-S01-25-00001 when the payroll is finalized) and the
 **Payment register**, as for labor. **Payroll Approval** lists labor and staff payrolls together; **Payroll History** has a **Labor** and a **Staff** tab.
 
 ## Payroll History
@@ -645,6 +657,7 @@ then marked read. **See all notifications** opens the whole list, where you can 
 - **Timekeepers** are the people named as timekeeper on the site. If nobody is named, everybody who may enter its attendance and does not approve it.
 - The words follow the language picked on this phone or computer, English or Urdu (see **English or Urdu** under Signing in).
 - On **My profile**, under **Notifications**, switch off kinds you do not need. Only kinds your rights can bring are listed.
+  When the company answers **No** to *May each person switch off kinds of notifications?*, this part is hidden and everyone gets every notification.
 - If you lose access to a site, its notifications are hidden from you (they come back if the site does).
 - The Super Administrator decides under **Company profile**, **Business rules**, **Notifications**: which submitted sheets HR hears about,
   who hears about overdue sheets (timekeepers and HR, only one of them, or nobody), and how many days notifications are kept (90 at the start).

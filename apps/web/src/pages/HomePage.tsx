@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { PENDING, type PendingPage } from '@/lib/attendance';
 import { TRANSFERS, type TransferPage } from '@/lib/employees';
 import { toDecide, useRules } from '@/lib/rules';
-import { buildNav, navIn, splitByReady } from '@/lib/nav';
+import { buildNav, dashboardOf, navIn, splitByReady } from '@/lib/nav';
 import { Speaks, useLanguage } from '@/lib/language';
 import { HOME_WORDS, type HomeWords } from '@/lib/words';
 import { HrDashboard } from './home/HrDashboard';
@@ -36,9 +36,11 @@ export function HomePage() {
   const { ready, later } = splitByReady(navIn(lang, buildNav(me)).groups);
   const maySee = me.role !== 'platform_owner' && can(me, 'projects');
   // HR (Reports "View" and approves attendance) gets the dashboard in place of the site boards; it has a row per site.
-  const hr = me.role !== 'platform_owner' && can(me, 'reports') && hasRight(me, 'attendance.approve');
   // Management (Reports "View", no attendance approval): the same day read only, and payroll by site over the last months.
-  const boss = !hr && me.role !== 'platform_owner' && can(me, 'reports');
+  // With the business rule dashboardPlace = page they are on their own Dashboard page instead, and Home keeps the site boards.
+  const onHome = me.settings.dashboardPlace !== 'page';
+  const hr = onHome && dashboardOf(me) === 'hr';
+  const boss = onHome && dashboardOf(me) === 'boss';
 
   return (
     <Speaks lang={me.role === 'platform_owner' ? 'en' : lang} className="home">

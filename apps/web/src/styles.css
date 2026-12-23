@@ -1474,3 +1474,4 @@ tr.row-opened > td { background: var(--hover); }
 @media (max-width: 640px) { .report-card-where { display: none; } }
 .grid button.link.cell-main { text-align: start; padding: 0; }
 .help-page .person-tabs .segmented { flex-wrap: wrap; row-gap: 0; }
+.slip-language { margin: 4px 0 12px; }

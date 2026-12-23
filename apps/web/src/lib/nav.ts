@@ -43,6 +43,8 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
         add(m.group, { to: `/${m.key}`, label: m.name, icon: m.icon, note });
       }
     }
+    // Business rule dashboardPlace = page: HR and management find their dashboard in the menu, not on Home.
+    if (dashboardOf(me) && me.settings.dashboardPlace === 'page') (items.reports ??= []).unshift({ to: '/dashboard', label: 'Dashboard', icon: 'LayoutDashboard', keywords: 'today overview cost payroll sites' });
     if (me.role === 'company_owner') {
       add('setup', { to: '/settings', label: 'Settings', icon: 'SlidersHorizontal', keywords: 'setup configuration all settings' });
       for (const i of RULES_ITEMS) add('setup', i);
@@ -59,6 +61,15 @@ export function buildNav(me: Me): { home: NavItem; groups: NavGroup[] } {
     home: { to: '/', label: 'Home', icon: 'House' },
     groups: NAV_GROUPS.filter((g) => items[g.key]?.length).map((g) => ({ key: g.key, label: g.label, items: items[g.key] })),
   };
+}
+
+/**
+ * Which dashboard someone has: HR (Reports and approves attendance) or management (Reports, read only). Where it shows is the
+ * business rule dashboardPlace: on Home, or on its own Dashboard page.
+ */
+export function dashboardOf(me: Me): 'hr' | 'boss' | null {
+  if (me.role === 'platform_owner' || !can(me, 'reports')) return null;
+  return hasRight(me, 'attendance.approve') ? 'hr' : 'boss';
 }
 
 /** A page tied to a company setting shows only when the setting has that value. */

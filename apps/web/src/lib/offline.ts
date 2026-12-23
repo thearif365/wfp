@@ -137,9 +137,14 @@ export function mayEnterOffline(pack: Pick<OfflinePack, 'afterSignIn'> | undefin
 // ---- The kept sheets ----
 
 export async function keepPack(p: OfflinePack) { packs.set(p.userId, p); await write(`pack:${p.userId}`, p); tell(); }
-export const packOf = (user: string) => packs.get(user);
+/** Business rule offlineMode: only with 'full' does the phone keep days to enter without internet, and send marks later. */
+export type OfflineMode = 'full' | 'typing' | 'online';
+let mode: OfflineMode = 'full';
+export const offlineMode = () => mode;
+export function setOfflineMode(m: OfflineMode) { mode = m; }
+export const packOf = (user: string) => (mode === 'full' ? packs.get(user) : undefined);
 export function keptSheet(user: string, siteId: string, date: string, category: string): Sheet | undefined {
-  return packs.get(user)?.sheets.find((s) => s.site.id === siteId && s.date === date && s.category === category);
+  return packOf(user)?.sheets.find((s) => s.site.id === siteId && s.date === date && s.category === category);
 }
 /** A sheet the server just sent: the kept copy becomes the same (without wages), so later marks start from what the server has. */
 export async function refreshKept(user: string, s: Sheet) {

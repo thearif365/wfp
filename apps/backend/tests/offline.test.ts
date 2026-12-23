@@ -108,6 +108,14 @@ describe('what the phone keeps', () => {
     expect((await pack(keeper)).afterSignIn).toBe(false);
   });
 
+  it('none at all where the company does not keep days on phones', async () => {
+    for (const mode of ['typing', 'online']) {
+      await setting('offlineMode', mode);
+      const r = await keeper.get('/attendance/offline');
+      expect([r.status, r.body.error.code]).toEqual([409, 'offline_off']);
+    }
+  });
+
   it('nothing for someone who only looks, or for another company', async () => {
     expect((await boss.get('/attendance/offline')).status).toBe(403);
     const theirs = (await stranger.get('/attendance/offline')).body.data as OfflinePack;

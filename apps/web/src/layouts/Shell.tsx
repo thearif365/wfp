@@ -15,7 +15,7 @@ import { useBrand } from '@/lib/brand';
 import { useAuth } from '@/lib/auth';
 import { favoriteItems, useFavorites } from '@/lib/favorites';
 import { allNavItems, buildNav, itemIn, navIn, type NavItem } from '@/lib/nav';
-import { useLanguage, type Language } from '@/lib/language';
+import { useLanguage, useUrduAllowed, type Language } from '@/lib/language';
 import { SHELL_WORDS, type ShellWords } from '@/lib/words';
 
 const COLLAPSED_KEY = 'wfp.navCollapsed';
@@ -54,6 +54,7 @@ function Item({ item, favs, drag, w }: { item: NavItem; favs?: Favs; drag?: { dr
 export function Shell() {
   const { me, logout } = useAuth();
   const [lang, setLang] = useLanguage(), w = SHELL_WORDS[lang], ur = lang === 'ur';
+  const urdu = useUrduAllowed();
   /** The menu, the user menu and the top bar speak the language of this device; right to left in Urdu. */
   const say = { lang, dir: ur ? 'rtl' : undefined } as const;
   const brand = useBrand();
@@ -95,7 +96,7 @@ export function Shell() {
         <span className="muted small">{role}</span>
         <span className="small" dir="ltr">{me.user.loginId}</span>
       </div>
-      {me.role !== 'platform_owner' && <div className="popover-lang"><Segmented<Language> label={w.language} value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} /></div>}
+      {me.role !== 'platform_owner' && urdu && <div className="popover-lang"><Segmented<Language> label={w.language} value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} /></div>}
       <button type="button" className="popover-item" onClick={() => navigate('/profile')}><Icon name="UserRound" size={16} />{w.profile}</button>
       {me.company && me.role !== 'platform_owner' && <button type="button" className="popover-item" onClick={() => navigate('/notifications')}><Icon name="Bell" size={16} />{w.notifications}</button>}
       <button type="button" className="popover-item" onClick={() => navigate('/help')}><Icon name="CircleHelp" size={16} />{w.manual}</button>

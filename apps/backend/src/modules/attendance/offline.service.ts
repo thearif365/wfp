@@ -26,6 +26,8 @@ const KEEP_SENDS_DAYS = 30;
 export async function offlinePack(tx: Tx, ctx: AuthCtx): Promise<OfflinePack> {
   const c = await context(tx, ctx);
   assertCan(c.access, 'attendance', 'edit');
+  // Business rule offlineMode: only 'full' keeps days on the phone. Marks that already wait on a phone are still taken (sendFromPhone).
+  if (String(c.settings.offlineMode ?? 'full') !== 'full') throw new AppError(409, 'offline_off', 'This company does not keep attendance on phones for days without internet.');
   const how = String(c.settings.offlineDays ?? 'open');
   const sites = (await tx.site.findMany({ where: { isActive: true }, include: { project: true }, orderBy: [{ kind: 'desc' }, { code: 'asc' }] })).filter((s) => enters(c, s.id));
   const sheets: Sheet[] = [];

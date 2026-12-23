@@ -159,6 +159,17 @@ describe('the steps of a payroll', () => {
     run = detail(await cashier.post(`/payroll/runs/${run.id}/paid`, { all: true, date: '2026-03-17' }));
     expect(run.status).toBe('paid');
   });
+
+  it('payMarking = run: only the whole payroll is marked paid, and the mark comes off everybody together', async () => {
+    await admin.companySetting.create({ data: { tenantId, key: 'payMarking', value: 'run' } });
+    try {
+      run = detail(await cashier.post(`/payroll/runs/${run.id}/unpaid`, { itemIds: [item(run, w1).id] }));
+      expect([run.status, item(run, w1).paidOn, item(run, w2).paidOn]).toEqual(['finalized', null, null]);
+      expect(message(await cashier.post(`/payroll/runs/${run.id}/paid`, { itemIds: [item(run, w1).id], date: '2026-03-17' }))).toContain('whole payroll');
+      run = detail(await cashier.post(`/payroll/runs/${run.id}/paid`, { all: true, date: '2026-03-17' }));
+      expect(run.status).toBe('paid');
+    } finally { await admin.companySetting.deleteMany({ where: { tenantId, key: 'payMarking' } }); }
+  });
 });
 
 describe('after a payroll has paid a day (acceptance test 9)', () => {

@@ -910,3 +910,12 @@ Corrections and Medical Leave, in English or Urdu.
 | The side-by-side check reads the old sheet in the browser and stores nothing | It is used a few times before go-live; old pay sheets hold real pay of people who may never be in the program, so they never reach the server. Matching and reasons are one pure function (`comparePay`), tested on its own |
 | Optional phone code uses an authenticator app | Works without SMS cost or an outside service |
 | Reports worked out on request; PDF through the browser's print | Nothing stored can go stale, and no PDF engine to look after on the server |
+| Answers given while building are business rules | The owner picked an option for questions such as notification opt-out, slip language, how pay is marked, where dashboards sit, Urdu screens and attendance without internet. Each is a company setting in `SETTINGS` (group `rules`) with every option built and tested; the answer is only the default, changed on Company, Business rules |
+
+### Answers as business rules
+
+The API enforces what it can: `notify()` ignores personal choices when `notifyOptOut` is no, and saving them is refused; `payMarking = run` refuses
+marking single people; `offlineMode` other than `full` refuses the phone's day pack (marks already queued are still accepted, so nothing typed is lost).
+The web follows the rest: `slipRule` and `say()` print slips in one or both languages, `setUrduAllowed` hides the pickers and shows English, `dashboardOf`
+moves the dashboards to `/dashboard`, and with `offlineMode = typing` the register keeps typed marks in the browser's storage until they are sent
+(removed at sign-out).

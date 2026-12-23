@@ -5,8 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
 import { Badge, ListHeader, Pager, Segmented, TableState } from '@/components/ui';
 import { get } from '@/lib/api';
-import { NOTIFICATIONS, useMarkRead, useNotificationWords, useWhen, type NotificationPage } from '@/lib/notifications';
-import { Speaks, useLanguage, type Language } from '@/lib/language';
+import { NOTIFICATIONS, useMarkRead, useMayOptOut, useNotificationWords, useWhen, type NotificationPage } from '@/lib/notifications';
+import { Speaks, useLanguage, useUrduAllowed, type Language } from '@/lib/language';
 import { NOTE_WORDS, UI_WORDS } from '@/lib/words';
 import { useWholeList } from '@/lib/wholeList';
 
@@ -15,10 +15,12 @@ type Show = 'all' | 'unread';
 /** Everything the bell has shown: unread first to the eye, read ones kept until the company's keeping time is over. */
 export function NotificationsPage() {
   const navigate = useNavigate();
+  const mayChoose = useMayOptOut();
   const [show, setShow] = useState<Show>('all');
   const [typed, setTyped] = useState('');
   const [page, setPage] = useState(1);
   const [lang, setLang] = useLanguage(), t = NOTE_WORDS[lang], ui = UI_WORDS[lang];
+  const urdu = useUrduAllowed();
   const { words } = useNotificationWords();
   const when = useWhen();
   const mark = useMarkRead();
@@ -47,8 +49,8 @@ export function NotificationsPage() {
         </>}
         filters={<>
           <Segmented<Show> label={t.show} value={show} onChange={setShow} options={[{ value: 'all', label: t.all }, { value: 'unread', label: t.unreadOnly }]} />
-          <Segmented<Language> label="Language / زبان" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />
-          <Link className="btn small" to="/profile#notifications">{t.choose}</Link>
+          {urdu && <Segmented<Language> label="Language / زبان" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} />}
+          {mayChoose && <Link className="btn small" to="/profile#notifications">{t.choose}</Link>}
         </>} />
       <PrintHead title={t.title} details={[show === 'unread' ? t.printUnread : t.printAll, q && ui.filtered(typed.trim()), !complete && ui.pageOf(page, pages)]} />
       <div className="table-wrap table-scroll">

@@ -210,6 +210,18 @@ describe('a person\'s own notifications', () => {
     expect([(await mine(keeper)).total, (await mine(hr)).total]).toEqual([0, 1]);
   });
 
+  it('a company that does not let people opt out: choices are refused and earlier ones are not used', async () => {
+    await keeper('put', '/notifications/preferences', { off: ['attendance.overdue'] });
+    await setting('notifyOptOut', 'no');
+    const refused = await keeper('put', '/notifications/preferences', { off: [] });
+    expect([refused.status, refused.body.error.code]).toEqual([409, 'not_allowed']);
+    const a = await person();
+    await dueAtOnce();
+    await sheet(day(-1), [a]);
+    await sweep();
+    expect([(await mine(keeper)).total, (await mine(hr)).total]).toEqual([1, 1]); // the keeper's earlier "off" does not count
+  });
+
   it('the platform owner and people of no company have no bell', async () => {
     const owner = await signIn(app, 'platform', process.env.PLATFORM_TEST_PASSWORD ?? '').catch(() => null);
     if (owner) expect((await request(app).get('/api/v1/notifications').set('Authorization', owner)).status).toBe(403);

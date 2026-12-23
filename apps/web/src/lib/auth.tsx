@@ -3,8 +3,9 @@ import type { Me } from '@wfp/shared';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { PHONE_CODE_EVENT, SIGNED_OUT_EVENT, api, get, getToken, post, setToken } from './api';
 import { askConfirm } from './confirm';
-import { forgetPerson, keepMe, keptMe, noConnection, ready, sendWaiting, tokenInfo, unsentCount } from './offline';
-import { deviceLanguage, WORDS } from './register';
+import { forgetPerson, keepMe, keptMe, noConnection, ready, sendWaiting, setOfflineMode, tokenInfo, unsentCount, type OfflineMode } from './offline';
+import { deviceLanguage, forgetTyped, setKeepTyping, WORDS } from './register';
+import { setUrduAllowed } from './language';
 import { applyTheme, rememberTheme } from './theme';
 import { applySize, applyView } from './view';
 import type { ThemeTokens } from '@wfp/shared';
@@ -50,11 +51,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (meQuery.data) applySize(meQuery.data.user.screenSize); }, [meQuery.data?.user.screenSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The company's view (Classic or Modern, a company setting).
+  // Business rule urduScreens: a company that keeps every screen in English hides the language pickers.
+  const urdu = !meQuery.data || meQuery.data.settings?.urduScreens !== 'english';
+  useEffect(() => { setUrduAllowed(urdu); }, [urdu]);
+  // Business rule offlineMode: what the phone keeps when there is no internet.
+  const offline = String(meQuery.data?.settings?.offlineMode ?? 'full') as OfflineMode;
+  if (meQuery.data) setOfflineMode(offline); // before the pages below read the phone's copy
+  useEffect(() => { if (meQuery.data) setKeepTyping(offline === 'typing'); }, [offline, !!meQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (meQuery.data) applyView(String(meQuery.data.settings?.viewStyle ?? 'modern')); }, [meQuery.data?.settings?.viewStyle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // Signed out by the server (the sign-in ended, or was ended): the phone keeps only the marks that wait, as at sign-out.
-    const onOut = () => { const who = tokenInfo(token); if (who) void forgetPerson(who.user); setTok(null); qc.clear(); };
+    const onOut = () => { const who = tokenInfo(token); if (who) { void forgetPerson(who.user); forgetTyped(who.user); } setTok(null); qc.clear(); };
     const onPhoneCode = () => void qc.invalidateQueries({ queryKey: ['me'] });
     window.addEventListener(SIGNED_OUT_EVENT, onOut);
     window.addEventListener(PHONE_CODE_EVENT, onPhoneCode);
@@ -79,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (left && !(await askConfirm({ text, ok: w.signOutYes, cancel: w.stay }))) return;
     }
     try { await api('/api/v1/auth/logout', { method: 'POST' }); } catch { /* already signed out */ }
-    if (who) await forgetPerson(who.user);
+    if (who) { await forgetPerson(who.user); forgetTyped(who.user); }
     setToken(null); setTok(null); qc.clear();
   }, [qc]);
 

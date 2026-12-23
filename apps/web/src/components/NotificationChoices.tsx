@@ -3,11 +3,12 @@ import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ErrorText, FormSection, Toggle } from '@/components/ui';
 import { put } from '@/lib/api';
-import { NOTIFICATIONS, useHasBell, usePreferences, type NotificationPref } from '@/lib/notifications';
+import { NOTIFICATIONS, useHasBell, useMayOptOut, usePreferences, type NotificationPref } from '@/lib/notifications';
 
 /** Profile: the kinds of notifications this person could get, each on or off. The company decides who gets what; this only turns things down. */
 export function NotificationChoices() {
-  const has = useHasBell();
+  const bell = useHasBell(), mayOptOut = useMayOptOut();
+  const has = bell && mayOptOut;
   const prefs = usePreferences();
   const qc = useQueryClient();
   const here = useRef<HTMLDivElement>(null);

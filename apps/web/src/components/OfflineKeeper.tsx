@@ -17,6 +17,8 @@ export function OfflineKeeper() {
   const qc = useQueryClient();
   const user = me?.user.id;
   const enters = !!me && can(me, 'attendance', 'edit');
+  // Business rule offlineMode: the open days are kept only with 'full'; marks that already wait are always sent.
+  const keepsDays = String(me?.settings.offlineMode ?? 'full') === 'full';
 
   useEffect(() => onSentSheet((s) => {
     qc.setQueryData(sheetKey(s.site.id, s.date, s.category), s);
@@ -27,7 +29,7 @@ export function OfflineKeeper() {
   useEffect(() => {
     if (!user || !enters) return;
     let stop = false;
-    const pack = async () => { try { const p = await get<OfflinePack>('/api/v1/attendance/offline'); if (!stop) await keepPack(p); } catch { /* no connection: keep the last one */ } };
+    const pack = async () => { if (!keepsDays) return; try { const p = await get<OfflinePack>('/api/v1/attendance/offline'); if (!stop) await keepPack(p); } catch { /* no connection: keep the last one */ } };
     const send = async () => { await ready(); if (outboxOf(user).some((w) => w.state === 'waiting')) await sendWaiting(user); };
     // The signal is back: what was shown from the phone's copy is loaded again from the server.
     const back = () => { void send().then(pack); void qc.invalidateQueries({ queryKey: ['attendance'] }); void qc.invalidateQueries({ queryKey: ['me'] }); };
@@ -35,6 +37,6 @@ export function OfflineKeeper() {
     const a = window.setInterval(() => void pack(), PACK_EVERY), b = window.setInterval(() => void send(), SEND_EVERY);
     window.addEventListener('online', back);
     return () => { stop = true; window.clearInterval(a); window.clearInterval(b); window.removeEventListener('online', back); };
-  }, [user, enters, qc]);
+  }, [user, enters, keepsDays, qc]);
   return null;
 }

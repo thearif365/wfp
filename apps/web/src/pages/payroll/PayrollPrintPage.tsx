@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { RUN_WORDS, type EmployeeCategory, type PayrollPrint, type PayrollPrintItem } from '@wfp/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '@/components/BrandMark';
 import { Icon } from '@/components/Icon';
 import { ExportButtons, PrintHead } from '@/components/PrintPage';
-import { Badge, PageHeader, TableState } from '@/components/ui';
+import { Badge, PageHeader, Segmented, TableState } from '@/components/ui';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFormat } from '@/lib/format';
@@ -20,11 +20,16 @@ export const printsFor = (category: EmployeeCategory): Record<PrintKind, { title
   const w = PAY[category];
   return {
     register: { title: w.register, icon: 'Table', about: `Every ${w.one} with days, pay and a box to sign.` },
-    slips: { title: w.slips, icon: 'Receipt', about: `One ${w.slip.toLowerCase()} a ${w.one}, English and Urdu, two to a page.` },
+    slips: { title: w.slips, icon: 'Receipt', about: `One ${w.slip.toLowerCase()} a ${w.one}, two to a page.` },
     payments: { title: 'Payment register', icon: 'Banknote', about: `What each ${w.one} is paid, how, and when.` },
   };
 };
 const DONE = ['finalized', 'paid'];
+/** The language of a slip: both side by side, English only or Urdu only (right to left). */
+export type SlipLanguage = 'both' | 'en' | 'ur';
+/** Business rules wageSlipLanguage (labor) and payslipLanguage (staff): both, choose (picked when printing) or en. */
+export const slipRule = (settings: Record<string, unknown> | undefined, category: EmployeeCategory) =>
+  String(settings?.[category === 'labor' ? 'wageSlipLanguage' : 'payslipLanguage'] ?? 'both') as 'both' | 'choose' | 'en';
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
 /** Payroll → a payroll → Print: the wage register, the wage slips or the payment register, ready for paper, PDF and Excel. */
@@ -33,7 +38,11 @@ export function PayrollPrintPage() {
   const [params] = useSearchParams();
   const only = params.get('item');
   const fmt = useFormat();
+  const { me } = useAuth();
   const cat = useCategory(), w = PAY[cat], PRINTS = printsFor(cat);
+  const rule = slipRule(me?.settings, cat);
+  const [picked, setPicked] = useState<'en' | 'ur'>('en');
+  const slipLang: SlipLanguage = rule === 'choose' ? picked : rule;
   const q = useQuery({ queryKey: ['payroll', 'run', id, 'print'], queryFn: () => get<PayrollPrint>(`${PAYROLL_RUNS}/${id}/print`) });
   const what = (kind in PRINTS ? kind : 'register') as PrintKind;
   const p = q.data;
@@ -114,7 +123,8 @@ export function PayrollPrintPage() {
         <Signatures run={p.run} />
       </div>}
 
-      {what === 'slips' && <div className="slip-sheet">{items.map((i) => <Slip key={i.id} i={i} p={p} draft={draft} category={cat} />)}</div>}
+      {what === 'slips' && rule === 'choose' && <div className="no-print slip-language"><Segmented<'en' | 'ur'> label="Language of the slips" value={picked} onChange={setPicked} options={[{ value: 'en', label: 'English' }, { value: 'ur', label: 'اردو' }]} /></div>}
+      {what === 'slips' && <div className="slip-sheet">{items.map((i) => <Slip key={i.id} i={i} p={p} draft={draft} category={cat} lang={slipLang} />)}</div>}
       <TableState empty={!items.length} emptyText="Nobody is paid in this payroll." />
     </div>
   );
@@ -132,23 +142,26 @@ function Signatures({ run }: { run: PayrollPrint['run'] }) {
   </div>;
 }
 
-/** Both languages in one box: "Name / نام". */
-const Both = ({ w }: { w: readonly [string, string] }) => <>{w[0]} <span lang="ur" dir="rtl">{w[1]}</span></>;
+/** A label in the slip's language; with both: "Name / نام" in one box. */
+export const say = (w: readonly [string, string], lang: SlipLanguage): ReactNode =>
+  lang === 'en' ? w[0] : lang === 'ur' ? w[1] : <>{w[0]} <span lang="ur" dir="rtl">{w[1]}</span></>;
 
-function Slip({ i, p, draft, category }: { i: PayrollPrintItem; p: PayrollPrint; draft: boolean; category: EmployeeCategory }) {
+function Slip({ i, p, draft, category, lang }: { i: PayrollPrintItem; p: PayrollPrint; draft: boolean; category: EmployeeCategory; lang: SlipLanguage }) {
   const SLIP = slipWords(category);
+  const lineLabel = (l: PayrollPrintItem['lines'][number]) => (lang === 'ur' ? LINE_UR[l.code] ?? l.label : lang === 'en' ? l.label
+    : <>{l.label} <span lang="ur" dir="rtl" className="muted">{LINE_UR[l.code] ?? ''}</span></>);
   const fmt = useFormat();
   const { me } = useAuth();
   const sign = (k: string) => (k === 'deduction' || k === 'advance' ? '−' : '');
-  const row = (w: readonly [string, string], v: ReactNode) => <div><dt><Both w={w} /></dt><dd>{v}</dd></div>;
+  const row = (w: readonly [string, string], v: ReactNode) => <div><dt>{say(w, lang)}</dt><dd>{v}</dd></div>;
   return (
-    <article className="slip" aria-label={`${SLIP.title[0]} ${i.employee.name}`}>
+    <article className="slip" aria-label={`${SLIP.title[0]} ${i.employee.name}`} {...(lang === 'ur' ? { lang: 'ur', dir: 'rtl' } : {})}>
       <header className="slip-head">
         <BrandMark size={20} />
-        <div><div className="slip-company">{me?.company?.name}</div><div className="slip-title"><Both w={SLIP.title} /></div></div>
-        <div className="slip-number">{i.slipNumber ? <><Both w={SLIP.number} /><strong>{i.slipNumber}</strong></> : <strong className="text-danger"><Both w={SLIP.draft} /></strong>}</div>
+        <div><div className="slip-company">{me?.company?.name}</div><div className="slip-title">{say(SLIP.title, lang)}</div></div>
+        <div className="slip-number">{i.slipNumber ? <>{say(SLIP.number, lang)}<strong>{i.slipNumber}</strong></> : <strong className="text-danger">{say(SLIP.draft, lang)}</strong>}</div>
       </header>
-      {p.run.status === 'reversed' && <p className="text-danger slip-note"><Both w={SLIP.reversed} /></p>}
+      {p.run.status === 'reversed' && <p className="text-danger slip-note">{say(SLIP.reversed, lang)}</p>}
       <dl className="slip-facts">
         {row(SLIP.name, <strong>{i.employee.name}</strong>)}
         {row(SLIP.father, i.fatherName ?? '')}
@@ -160,18 +173,18 @@ function Slip({ i, p, draft, category }: { i: PayrollPrintItem; p: PayrollPrint;
         {row(SLIP.daysPaid, `${num(i.daysPaid)}${i.overtimeHours ? ` · ${num(i.overtimeHours)} OT h` : ''}`)}
       </dl>
       <table className="grid slip-lines">
-        <thead><tr><th><Both w={SLIP.line} /></th><th className="num"><Both w={SLIP.quantity} /></th><th className="num"><Both w={SLIP.rate} /></th><th className="num"><Both w={SLIP.amount} /></th></tr></thead>
+        <thead><tr><th>{say(SLIP.line, lang)}</th><th className="num">{say(SLIP.quantity, lang)}</th><th className="num">{say(SLIP.rate, lang)}</th><th className="num">{say(SLIP.amount, lang)}</th></tr></thead>
         <tbody>
-          {i.lines.map((l, k) => <tr key={k}><td>{l.label} <span lang="ur" dir="rtl" className="muted">{LINE_UR[l.code] ?? ''}</span></td>
+          {i.lines.map((l, k) => <tr key={k}><td>{lineLabel(l)}</td>
             <td className="num">{l.quantity == null ? '' : num(l.quantity)}</td><td className="num nowrap">{l.rate == null ? '' : fmt.money(l.rate)}</td>
             <td className="num nowrap">{sign(l.kind)}{fmt.money(Math.abs(l.amount))}</td></tr>)}
-          <tr><th scope="row" colSpan={3}><Both w={SLIP.gross} /></th><td className="num nowrap">{fmt.money(i.gross)}</td></tr>
-          <tr className="slip-net"><th scope="row" colSpan={3}><Both w={SLIP.net} /></th><td className="num nowrap"><strong>{fmt.money(i.net)}</strong></td></tr>
+          <tr><th scope="row" colSpan={3}>{say(SLIP.gross, lang)}</th><td className="num nowrap">{fmt.money(i.gross)}</td></tr>
+          <tr className="slip-net"><th scope="row" colSpan={3}>{say(SLIP.net, lang)}</th><td className="num nowrap"><strong>{fmt.money(i.net)}</strong></td></tr>
         </tbody>
       </table>
       <footer className="slip-foot">
-        <div className="slip-paid"><span className="muted"><Both w={SLIP.paidOn} /></span><strong>{i.paidOn ? fmt.date(i.paidOn) : <Both w={SLIP.notPaid} />}</strong></div>
-        <div className="slip-sign"><Both w={SLIP.sign} /></div>
+        <div className="slip-paid"><span className="muted">{say(SLIP.paidOn, lang)}</span><strong>{i.paidOn ? fmt.date(i.paidOn) : say(SLIP.notPaid, lang)}</strong></div>
+        <div className="slip-sign">{say(SLIP.sign, lang)}</div>
       </footer>
       {draft && <div className="slip-watermark" aria-hidden>DRAFT</div>}
     </article>

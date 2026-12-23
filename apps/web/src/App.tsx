@@ -11,6 +11,7 @@ import { NotReadyPage } from './pages/NotReadyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { HelpPage } from './pages/HelpPage';
+import { DashboardPage } from './pages/home/DashboardPage';
 import { EmployeePage } from './pages/employees/EmployeePage';
 import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { ImportPage } from './pages/employees/ImportPage';
@@ -90,6 +91,7 @@ export function App() {
         <Route path="profile" element={<ProfilePage />} />
         <Route path="notifications" element={me?.company && me.role !== 'platform_owner' ? <NotificationsPage /> : <Navigate to="/" replace />} />
         <Route path="help" element={<HelpPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="platform/companies" element={<Only roles={['platform_owner']}><CompaniesPage /></Only>} />
         <Route path="platform/settings" element={<Only roles={['platform_owner']}><PlatformSettingsPage /></Only>} />
         <Route path="platform/themes" element={<Only roles={['platform_owner']}><ThemesPage /></Only>} />

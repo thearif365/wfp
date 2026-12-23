@@ -6,7 +6,8 @@ import { getSettings } from './settings';
 
 /**
  * Notifications (Phase 4). One row per person; the app shows them under the bell.
- *  - notify() leaves out whoever did it, whoever switched that kind off, and whoever cannot see the site it is about.
+ *  - notify() leaves out whoever did it, whoever switched that kind off (unless the company setting notifyOptOut says no),
+ *    and whoever cannot see the site it is about.
  *  - A `key` makes it once only: the same key for the same person is skipped (e.g. an overdue day, checked every few minutes).
  *  - Other channels: addChannel({ key, wants, send }). Each notification the channel wants gets a delivery row, sent by
  *    sendDeliveries() from the scheduler, with up to MAX_TRIES tries. No channel is added yet: in the app needs none.
@@ -47,8 +48,9 @@ export async function keepersAt(tx: Tx, all: Member[], siteId: string, today: st
 
 /** Sends one notification to each of `to`. `except`: who did it. Returns the number made. */
 export async function notify(tx: Tx, tenantId: string, to: Member[], n: Notice, except?: string): Promise<number> {
+  const optOut = to.length > 0 && String((await getSettings(tx, tenantId)).notifyOptOut ?? 'yes') !== 'no';
   const people = [...new Map(to.map((m) => [m.id, m])).values()].filter((m) =>
-    m.id !== except && !m.notificationsOff.includes(n.kind) && (!n.siteId || can(m.access, 'attendance', 'view', n.siteId)));
+    m.id !== except && !(optOut && m.notificationsOff.includes(n.kind)) && (!n.siteId || can(m.access, 'attendance', 'view', n.siteId)));
   if (!people.length) return 0;
   const rows = people.map((m) => ({ tenantId, userId: m.id, kind: n.kind, data: n.data as object, link: n.link ?? null, siteId: n.siteId ?? null, key: n.key ?? null }));
   if (!channels.length) return (await tx.notification.createMany({ data: rows, skipDuplicates: true })).count;
