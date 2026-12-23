@@ -2,7 +2,12 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 
 // The API only ever connects as the restricted application role (wfp_app, no BYPASSRLS).
-export const prisma = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } } });
+export const prisma = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } }, ...(slowMs() ? { log: [{ emit: 'event' as const, level: 'query' as const }] } : {}) });
+// SLOW_QUERY_MS=<ms>: every database query slower than that is written to the log, with how long it took (for finding what is slow).
+function slowMs() { return Number(process.env.SLOW_QUERY_MS) || 0; }
+if (slowMs()) (prisma as unknown as { $on: (e: 'query', cb: (q: Prisma.QueryEvent) => void) => void }).$on('query', (q) => {
+  if (q.duration >= slowMs()) process.stderr.write(`slow query ${q.duration} ms: ${q.query.slice(0, 2000)}\n`);
+});
 export type Tx = Prisma.TransactionClient;
 
 /** Who is acting. tenantId is empty for the platform owner outside a company. */

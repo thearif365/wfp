@@ -12,14 +12,32 @@ import { iso, toDate } from '../employees/employees.service';
  * given: that day's rules and wage, not today's. Run when a payroll of these people is calculated, and when a correction is approved.
  */
 
-type EntryRow = Prisma.AttendanceEntryGetPayload<{ include: { status: true; day: { select: { status: true } }; medical: { select: { dates: true } } } }>;
+/** An attendance entry with only what pay reads: its sheet state, status, hours, overtime and the dates of its medical leave. */
+export interface EntryRow { employeeId: string; date: string; sheet: string; code: string; meaning: string; hours: number; overtime: number; overtimeStatus: string; medical: MedicalDate[] | null }
+
+/**
+ * The entries of these people from `from` to `to`, keyed "employeeId date". One SQL read with the joins in the database: Prisma
+ * reading 60,000 entries with their status, sheet and medical leave took five seconds (the speed test), this takes a fraction.
+ * It runs inside withContext like every other read, so row-level security keeps it to the company.
+ */
+export async function entriesOf(tx: Tx, ids: string[], from: string, to: string): Promise<Map<string, EntryRow>> {
+  if (!ids.length) return new Map();
+  const rows = await tx.$queryRaw<(Omit<EntryRow, 'hours' | 'overtime'> & { hours: Prisma.Decimal; overtime: Prisma.Decimal })[]>`
+    SELECT e.employee_id::text AS "employeeId", to_char(e.date, 'YYYY-MM-DD') AS "date", d.status AS "sheet", s.code, s.meaning,
+           e.hours, e.overtime, e.overtime_status AS "overtimeStatus", m.dates AS "medical"
+      FROM attendance_entries e
+      JOIN attendance_days d ON d.tenant_id = e.tenant_id AND d.id = e.day_id AND d.date = e.date
+      JOIN attendance_statuses s ON s.tenant_id = e.tenant_id AND s.id = e.status_id
+      LEFT JOIN medical_leaves m ON m.tenant_id = e.tenant_id AND m.id = e.medical_id
+     WHERE e.employee_id = ANY(${ids}::uuid[]) AND e.date BETWEEN ${from}::date AND ${to}::date`;
+  return new Map(rows.map((x) => [`${x.employeeId} ${x.date}`, { ...x, hours: Number(x.hours), overtime: Number(x.overtime) }]));
+}
 
 /** An attendance entry as laborPay reads it. */
 export function entryFor(x: EntryRow | undefined): PayDayIn['entry'] {
   if (!x) return null;
-  const date = iso(x.date);
-  const medicalPaid = !!x.medical && (x.medical.dates as unknown as MedicalDate[]).some((m) => m.date === date && m.paid);
-  return { state: x.day.status === 'submitted' ? 'submitted' : 'draft', code: x.status.code, meaning: x.status.meaning as StatusMeaning, hours: Number(x.hours), overtime: Number(x.overtime), overtimeStatus: x.overtimeStatus as OvertimeStatus, medicalPaid };
+  const medicalPaid = !!x.medical && x.medical.some((m) => m.date === x.date && m.paid);
+  return { state: x.sheet === 'submitted' ? 'submitted' : 'draft', code: x.code, meaning: x.meaning as StatusMeaning, hours: x.hours, overtime: x.overtime, overtimeStatus: x.overtimeStatus as OvertimeStatus, medicalPaid };
 }
 
 /** What of an entry counts for pay, in a fixed order: the stored copy went through JSON and may differ in key order or empty fields. */
@@ -42,11 +60,7 @@ export async function followUpCorrections(tx: Tx, ctx: AuthCtx, employeeIds: str
   if (!usable.length) return 0;
   const from = usable.reduce((m, x) => (x.periodFrom < m ? x.periodFrom : m), usable[0]!.periodFrom);
   const to = usable.reduce((m, x) => (x.periodTo > m ? x.periodTo : m), usable[0]!.periodTo);
-  const entries = await tx.attendanceEntry.findMany({
-    where: { employeeId: { in: usable.map((x) => x.employeeId) }, date: { gte: from, lte: to } },
-    include: { status: true, day: { select: { status: true } }, medical: { select: { dates: true } } },
-  });
-  const entryOf = new Map(entries.map((x) => [`${x.employeeId} ${iso(x.date)}`, x]));
+  const entryOf = await entriesOf(tx, [...new Set(usable.map((x) => x.employeeId))], iso(from), iso(to));
   const earlier = await tx.payrollAdjustment.findMany({ where: { correctsItemId: { in: usable.map((x) => x.id) } } });
   const format = String((await getSettings(tx, ctx.tenantId!)).dateFormat ?? 'DD/MM/YYYY');
   let changes = 0;

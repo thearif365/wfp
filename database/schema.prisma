@@ -696,6 +696,8 @@ model AttendanceEntry {
   @@index([tenantId, statusId])
   @@index([tenantId, leaveId])
   @@index([tenantId, medicalId])
+  /// Overtime waiting for approval is found without reading every mark (the dashboard and the approval list ask for it).
+  @@index([tenantId, overtimeStatus])
   @@map("attendance_entries")
 }
 

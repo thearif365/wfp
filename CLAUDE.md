@@ -73,6 +73,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 | `pnpm --filter @wfp/backend test` | API tests (real PostgreSQL, `_test` database from `.env.test`) |
 | `pnpm --filter @wfp/web test` | Web tests |
 | `pnpm build`, then `pnpm --filter @wfp/backend test:e2e` | Click-through tests in Edge or Chrome (`E2E_SHOTS=<folder>` saves pictures) |
+| `pnpm --filter @wfp/backend perf` | Speed test: 2,000 people, a year of attendance, in the test database (`--keep`, `SLOW_QUERY_MS=200`) |
 | `pnpm db:test:prepare` | Create or refresh the test database |
 | `pnpm db:seed` | Themes, defaults, platform owner, demo company |
 

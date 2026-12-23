@@ -69,6 +69,41 @@ What is checked, and where. Each line is a test that fails when a later change b
 Found and closed in this check: someone who could only *see* a project (through one of its sites) could add a site to it. Not checked here:
 known weaknesses in the libraries used (`pnpm audit` sends the list of libraries to the npm registry, so it is left for the owner to run).
 
+### Speed check (Phase 10)
+
+`pnpm --filter @wfp/backend perf` (`tests-perf/perf.ts`) fills the test database with a company of 12 sites in 4 projects,
+2,000 people (1,700 labor, 300 staff) and a year of attendance (626,000 marks; every 20th person changes site half-way). It then
+times the heavy screens and payrolls through the API, as the browser asks for them. A read is asked twice: the first answer also
+pays for warming up. Each step has a budget, and the run fails when a step is over it. `--keep` leaves the company there to look
+at. `SLOW_QUERY_MS=200` (on the API or the speed test) writes every database query slower than that to the log.
+
+Results on the development PC (first answer, then the second):
+
+| Step | Budget | Time |
+|---|---:|---:|
+| Timekeeper home; daily register of one site (170 people); saving it | 0.5–2 s | 0.03–0.15 s |
+| HR dashboard, 12 sites | 2 s | 2.2 s, then 1.7 s |
+| Lists, search, history, pending sheets, leave balances | 1–3 s | under 0.35 s |
+| Leave register, a whole year | 4 s | 2.6 s |
+| Labor payroll of one site / the whole company (1,700) / staff (300) | 5 / 30 / 15 s | 1.1 / 7.0 / 2.4 s |
+| Open the company payroll; calculate it again | 2 / 30 s | 1.9 / 7.6 s |
+| Daily cost of a month; site comparison of 12 months | 4 / 6 s | 2.7 / 2.2 s |
+| Absent employees and overtime register, a year (20,000 rows each) | 5 s | 2.7–2.8 s |
+
+What the first run found, and what changed:
+
+| Found | Change |
+|---|---|
+| Reading 60,000 attendance marks with their status, sheet and medical leave through Prisma took 5 s | One SQL read with the joins in the database (`entriesOf`, `payroll/follow-up.ts`), still inside `withContext` |
+| Writing a company payroll (1,700 people, 25,500 days) with `createMany` took 6.5 s for the people and ran out of time on the days | `insertRows` (`db/bulk.ts`): the rows go as one JSON parameter, `jsonb_populate_recordset` makes them rows |
+| Calculating it again a minute later took 39 s: the planner still thought the payroll tables were empty, so each of the 1,700 cascaded deletes read the whole day table | A payroll of 300 or more people measures its tables again (`ANALYZE`), allowed by `database/policies/005_maintain.sql` (PostgreSQL 17 and later) |
+| The dashboard worked out the cost of the day and of the month separately | The day is taken out of the month |
+| The pending sheets counted the marks of every sheet of the company, all years, to show a week | The marks are counted for the sheets shown only |
+| Overtime waiting for approval was found by reading every mark | An index on the overtime status |
+| Opening a payroll read every person's copy of their days, which the page does not show | Left out (`omit: { input: true }`) |
+| A whole-company payroll could pass the 15 s a request may take | Making and calculating payroll may take 60 s (`LONG`, `utils/http.ts`) |
+| Smaller: the leave balance read for everybody, rules searched by key for every person and day | The balance only for people with paid leave in those months; rules grouped by key; `dayKind` given only its rules (`DAY_KIND_KEYS`) |
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.

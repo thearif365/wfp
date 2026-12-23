@@ -116,20 +116,23 @@ function monthsOf(c: Pick<View, 'rules'>, e: Person, f: Facts, upTo: string, les
  * For payroll: the days of paid leave on the register, from..to, that are above the balance of their month when leave.extra does not
  * take them from next month. They are the last days of paid leave of that month. Keys are "employeeId date".
  */
-export async function leaveAbove(tx: Tx, ids: string[], from: string, to: string, rules: DatedRule[]): Promise<Set<string>> {
+export async function leaveAbove(tx: Tx, people: Person[], from: string, to: string, rules: DatedRule[]): Promise<Set<string>> {
   const out = new Set<string>();
-  if (!ids.length) return out;
-  const people = await tx.employee.findMany({ where: { id: { in: ids } }, include: WITH_SITES }) as Person[];
-  const facts = await factsOf(tx, ids, monthOf(to));
+  if (!people.length) return out;
   const marks = await tx.attendanceEntry.findMany({
-    where: { employeeId: { in: ids }, date: { gte: toDate(`${monthOf(from)}-01`), lte: toDate(monthEnd(monthOf(to))) }, status: { meaning: 'paid_leave' } },
+    where: { employeeId: { in: people.map((e) => e.id) }, date: { gte: toDate(`${monthOf(from)}-01`), lte: toDate(monthEnd(monthOf(to))) }, status: { meaning: 'paid_leave' } },
     select: { employeeId: true, date: true }, orderBy: { date: 'asc' },
   });
-  for (const e of people) {
+  const marksOf = new Map<string, string[]>();
+  for (const x of marks) { const d = iso(x.date), k = `${x.employeeId} ${monthOf(d)}`; (marksOf.get(k) ?? marksOf.set(k, []).get(k)!).push(d); }
+  // Only somebody with paid leave on the register in these months can be above the balance: the balance is read for them alone.
+  const some = new Set(marks.map((x) => x.employeeId)), mine = people.filter((e) => some.has(e.id));
+  const facts = await factsOf(tx, mine.map((e) => e.id), monthOf(to));
+  for (const e of mine) {
     for (let m = monthOf(from); m <= monthOf(to); m = nextMonth(m)) {
       const months = monthsOf({ rules }, e, facts.get(e.id)!, m), last = leaveMonths(months).at(-1), here = months.at(-1);
       if (!last || last.month !== m || last.left >= 0 || here?.extra === 'next') continue;
-      const dates = marks.filter((x) => x.employeeId === e.id && monthOf(iso(x.date)) === m).map((x) => iso(x.date));
+      const dates = marksOf.get(`${e.id} ${m}`) ?? [];
       for (const d of dates.slice(Math.max(0, dates.length - Math.ceil(-last.left - 1e-9)))) out.add(`${e.id} ${d}`);
     }
   }

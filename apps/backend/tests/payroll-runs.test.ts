@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MODULE_KEYS, rolePermissions, type PayrollItemDetail, type PayrollRunDetail, type PayrollRunPage } from '@wfp/shared';
 import { createApp } from '../src/app';
+import { insertRows } from '../src/db/bulk';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
 
@@ -172,6 +173,9 @@ describe('nobody is paid twice; a moved worker is paid where they were on their 
     const item = await admin.payrollItem.findFirstOrThrow({ where: { runId: run.id } });
     const copy = { tenantId, runId: run.id, employeeId: w, siteId: A, periodFrom: new Date('2026-03-10'), periodTo: new Date('2026-03-20'), employeeNumber: 'x', employeeName: 'x', designation: 'x', siteName: 'x' };
     await expect(admin.payrollItem.create({ data: copy })).rejects.toThrow(/payroll_items_once/);
+    // The way calculate writes items (insertRows) gets the same refusal, by name, so it can say it in plain words.
+    const row = { tenant_id: tenantId, run_id: run.id, employee_id: w, site_id: A, period_from: '2026-03-10', period_to: '2026-03-20', employee_number: 'x', employee_name: 'x', designation: 'x', site_name: 'x' };
+    await expect(admin.$transaction((tx) => insertRows(tx, 'payroll_items', [row]))).rejects.toThrow(/payroll_items_once/);
     await admin.payrollItem.update({ where: { id: item.id }, data: { active: false } });
     await expect(admin.payrollItem.create({ data: copy })).resolves.toBeTruthy();
   });

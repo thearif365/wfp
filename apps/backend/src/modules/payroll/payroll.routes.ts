@@ -2,7 +2,7 @@ import { ADVANCE_STATES, RUN_STATUSES } from '@wfp/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
-import { h, inCtx } from '../../utils/http';
+import { h, inCtx, LONG } from '../../utils/http';
 import * as adv from './advances.service';
 import * as items from './pay-items.service';
 import * as runs from './runs.service';
@@ -91,13 +91,13 @@ payrollRouter.get('/payroll/runs', h(async (req, res) => {
 }));
 payrollRouter.post('/payroll/runs', h(async (req, res) => {
   const body = z.object({ category, date: day, scope: z.enum(['site', 'project', 'company']), siteId: uuid.nullish(), projectId: uuid.nullish() }).parse(req.body);
-  res.status(201).json({ data: await inCtx(req, (tx) => runs.createRun(tx, req.ctx!, body)) });
+  res.status(201).json({ data: await inCtx(req, (tx) => runs.createRun(tx, req.ctx!, body), LONG) });
 }));
 payrollRouter.get('/payroll/runs/:id', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => runs.getRun(tx, req.ctx!, uuid.parse(req.params.id))) });
 }));
 payrollRouter.post('/payroll/runs/:id/calculate', h(async (req, res) => {
-  res.json({ data: await inCtx(req, (tx) => runs.recalculateRun(tx, req.ctx!, uuid.parse(req.params.id))) });
+  res.json({ data: await inCtx(req, (tx) => runs.recalculateRun(tx, req.ctx!, uuid.parse(req.params.id)), LONG) });
 }));
 payrollRouter.get('/payroll/runs/:id/items/:itemId', h(async (req, res) => {
   res.json({ data: await inCtx(req, (tx) => runs.getItem(tx, req.ctx!, uuid.parse(req.params.id), uuid.parse(req.params.itemId))) });

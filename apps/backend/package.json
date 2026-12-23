@@ -14,7 +14,8 @@
     "db:seed": "dotenv -e ../../.env -- tsx src/db/seed.ts",
     "db:seed:test": "dotenv -e ../../.env.test -- tsx src/db/seed.ts",
     "phone-code:off": "dotenv -e ../../.env -- tsx src/db/phone-code-off.ts",
-    "test:e2e": "vitest run -c vitest.e2e.config.ts"
+    "test:e2e": "vitest run -c vitest.e2e.config.ts",
+    "perf": "dotenv -e ../../.env.test -v NODE_ENV=test -- tsx tests-perf/perf.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",

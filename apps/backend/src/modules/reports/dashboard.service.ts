@@ -51,9 +51,9 @@ export async function hrDashboard(tx: Tx, ctx: AuthCtx, q: { date?: string }): P
   const medical = group(await tx.medicalLeave.findMany({ where: { siteId: at, status: 'pending' }, select: { siteId: true } }));
   const overtime = group((await tx.attendanceEntry.findMany({ where: { overtimeStatus: 'pending', day: { siteId: at } }, select: { day: { select: { siteId: true } } } })).map((e) => ({ siteId: e.day.siteId })));
 
-  // The estimate: the day, and the month up to it.
-  const today = await dailyCost(tx, ctx, { from: date, to: date });
+  // The estimate: the month up to the day, and the day out of it (a day costs the same whichever days are asked with it).
   const month = await dailyCost(tx, ctx, { from: monthStart(date), to: date });
+  const today = { ...month, from: date, rows: month.rows.filter((r) => r.date === date) };
   const costAt = (siteId: string) => fromCents(today.rows.filter((r) => r.site.id === siteId).reduce((s, r) => s + toCents(r.cost), 0));
   const cents = (rows: { cost: number; basic: number; overtime: number; category: string }[], k: 'cost' | 'basic' | 'overtime', cat?: string) => fromCents(rows.filter((r) => !cat || r.category === cat).reduce((s, r) => s + toCents(r[k]), 0));
 

@@ -60,6 +60,13 @@ pnpm build
 
 The API tests only run on a database whose name ends in `_test`.
 
+Speed with a large company (12 sites, 2,000 people, a year of attendance), on the test database only; it takes about four minutes
+and removes the company again afterwards:
+
+```powershell
+pnpm --filter @wfp/backend perf
+```
+
 ## Phones without internet
 
 The built app (`pnpm build`, served by the API) installs on a phone and opens without a signal. Browsers allow this only over

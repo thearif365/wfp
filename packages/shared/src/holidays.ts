@@ -28,6 +28,8 @@ export type DayKind = { kind: 'work' } | {
 };
 
 /** Is this date a working day for somebody, the weekly holiday or a public one, and is it paid? Attendance and payroll both ask here. */
+/** Every rule dayKind reads. Payroll gives it only these, as it asks for every person and day: add a key here when dayKind reads one more. */
+export const DAY_KIND_KEYS = ['week.holidays', 'week.both', 'labor.publicHoliday', 'staff.holidays', 'labor.weeklyHoliday'];
 export function dayKind(rules: DatedRule[], holidays: Holiday[], who: RuleWho, date: string): DayKind {
   const rule = (key: string) => ruleFor(rules, key, who, date).value;
   const weekly = (rule('week.holidays').days as number[]).includes(new Date(`${date}T00:00:00Z`).getUTCDay());

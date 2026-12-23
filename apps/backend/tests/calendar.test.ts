@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { addDays, dayKind, DEFAULT_STATUSES, holidaySuggestions, MODULE_KEYS, missingMeanings, rolePermissions, STATUS_MEANINGS, todayIn, type DatedRule, type Holiday, type RuleValue } from '@wfp/shared';
+import { addDays, DAY_KIND_KEYS, dayKind, DEFAULT_STATUSES, holidaySuggestions, MODULE_KEYS, missingMeanings, rolePermissions, STATUS_MEANINGS, todayIn, ruleDef, type DatedRule, type Holiday, type RuleValue } from '@wfp/shared';
 import { createApp } from '../src/app';
 import { provisionCompany } from '../src/services/company-setup';
 import { admin, dropCompany, makeCompany, makeUser, signIn } from './helpers';
@@ -30,6 +30,12 @@ describe('what kind of day it is', () => {
     expect(dayKind([rule('labor.publicHoliday', { yes: false })], [off(MONDAY)], labor, MONDAY)).toMatchObject({ kind: 'public', paid: false });
     expect(dayKind([rule('week.holidays', { days: [1] }, { siteId: 's' })], [], labor, MONDAY)).toMatchObject({ kind: 'weekly' });
     expect(dayKind([rule('week.holidays', { days: [] })], [], labor, SUNDAY)).toEqual({ kind: 'work' });
+  });
+  it('payroll may give it only the rules it reads (DAY_KIND_KEYS)', () => {
+    for (const k of DAY_KIND_KEYS) expect(ruleDef(k)).toBeDefined();
+    const all = [rule('labor.weeklyHoliday', { how: 'paid' }), rule('staff.holidays', { weekly: false, public: false }), rule('week.both', { how: 'weekly' }), rule('hours.standard', { hours: 9 })];
+    const only = all.filter((r) => DAY_KIND_KEYS.includes(r.key));
+    for (const who of [labor, staff]) for (const d of [SUNDAY, MONDAY]) expect(dayKind(only, [off(SUNDAY)], who, d)).toEqual(dayKind(all, [off(SUNDAY)], who, d));
   });
   it('a holiday can be paid, unpaid or a working day whatever the rules say', () => {
     const h = off(MONDAY, { labor: 'unpaid', staff: 'none' });

@@ -131,7 +131,10 @@ export async function findPending(tx: Tx, o: { siteIds: string[]; from: string; 
   });
   const siteId = { in: sites.map((s) => s.id) };
   const stays = await tx.assignment.findMany({ where: { siteId, ...during(range.gte, range.lte) }, include: { employee: { select: { category: true } } } });
-  const sheets = new Map((await tx.attendanceDay.findMany({ where: { siteId, date: range }, include: { _count: { select: { entries: true } } } })).map((d) => [`${d.siteId} ${iso(d.date)} ${d.category}`, d]));
+  // The marks of each sheet counted for these sheets only (Prisma's _count counted every sheet of the company first: the speed test).
+  const days = await tx.attendanceDay.findMany({ where: { siteId, date: range } });
+  const marked = new Map((await tx.attendanceEntry.groupBy({ by: ['dayId'], where: { dayId: { in: days.map((d) => d.id) } }, _count: { _all: true } })).map((x) => [x.dayId, x._count._all]));
+  const sheets = new Map(days.map((d) => [`${d.siteId} ${iso(d.date)} ${d.category}`, { ...d, _count: { entries: marked.get(d.id) ?? 0 } }]));
   const rules = await loadRules(tx), holidays = await loadHolidays(tx), now = nowIn(o.timezone);
 
   const all: PendingRow[] = [];

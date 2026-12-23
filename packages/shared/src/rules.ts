@@ -210,7 +210,9 @@ export const RULES: RuleDef[] = [
 ];
 function monthSay(v: RuleValue) { return Number(v.startDay) === 1 ? 'Every calendar month' : `Every month, from day ${n(v.startDay)}`; }
 
-export const ruleDef = (key: string) => RULES.find((r) => r.key === key);
+const RULE_BY_KEY = new Map(RULES.map((r) => [r.key, r]));
+/** Payroll asks this for every person, day and rule: a lookup, not a search. */
+export const ruleDef = (key: string) => RULE_BY_KEY.get(key);
 export const RULE_SECTIONS = [...new Set(RULES.map((r) => r.section))];
 /** The value while nobody has set one. */
 export const startValue = (d: RuleDef, category: EmployeeCategory): RuleValue =>

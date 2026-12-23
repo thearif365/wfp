@@ -6,7 +6,9 @@ export const h = (fn: (req: Request, res: Response) => Promise<unknown>): Reques
   (req, res, next) => { fn(req, res).catch(next); };
 
 /** Runs fn in one transaction as the signed-in user (row-level security applies). */
-export const inCtx = <T>(req: Request, fn: (tx: Tx) => Promise<T>) => withContext(req.ctx!, fn);
+export const inCtx = <T>(req: Request, fn: (tx: Tx) => Promise<T>, opts?: { timeout?: number }) => withContext(req.ctx!, fn, opts);
+/** For the few heavy writes (a payroll of the whole company): a minute instead of 15 seconds before the transaction gives up. */
+export const LONG = { timeout: 60000 };
 
 /** Search text from ?q=, trimmed; undefined when empty. */
 export const searchOf = (req: Request) => {
