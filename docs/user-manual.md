@@ -517,6 +517,22 @@ with All), each project's total, the labor and staff totals, and the grand total
 - Allowances, one-off amounts, deductions, advances and rounding count at the site that **paid** the worker.
 - The lines add up to the payrolls' totals. Reversed payrolls are not counted. You see only the sites you may see payroll for.
 
+## Compare with the old sheet
+
+Before the program pays people for real, run one labor period and one staff month **both ways**: the old way, and here. Then open the
+payroll here and press **Compare with the old sheet** (under the prints). Pick the old wage or salary sheet of the same people and period, as an
+Excel file (.xlsx). Nothing is saved: the sheet is read on your computer and only shown beside the payroll.
+
+- The sheet needs a row of headings with the **net pay** and the **employee number**, **CNIC** or **name**. Headings like *Emp No*, *Worker
+  Name* and *Net Payable* are understood. When it also has **days**, **overtime hours**, **gross**, **deductions** or **advances**, they are
+  used to say why a person differs. Rows with a person but no net pay are listed, and a Total row is passed over.
+- People are matched by employee number, then CNIC, then name (a name only when it is on each side once).
+- Each person gets **Same**, **Different**, **Not on the old sheet** or **Not in this payroll**, the old and new net, the difference (this payroll less
+  the old sheet) and the reason: days paid, overtime hours, a different rate with the same days, deductions, advance recovery, or rounding.
+- **Same up to** counts a small difference as the same (1 rupee to start with, as old sheets are often rounded to rupees). Make it 0 to see every paisa.
+- **Different** and **On one side** show only what needs explaining. Print, PDF, Excel and Email keep the result with the payroll papers.
+- Explain every difference before paying: correct the attendance or the rules and press **Calculate again**, or write down why the old sheet was wrong.
+
 ## Reports
 
 **Reports** in the menu lists every report in one place, under Attendance, Payroll and Management. You see only the reports you may

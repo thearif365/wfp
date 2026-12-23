@@ -108,6 +108,7 @@ export function PayrollRunPage() {
       {r.items.length > 0 && <div className="print-links no-print" role="group" aria-label="Prints">
         <span className="muted">Print:</span>
         {(Object.keys(PRINTS) as PrintKind[]).map((k) => <Link key={k} className="btn" to={`${runPath(cat, r.id)}/print/${k}`}><Icon name={PRINTS[k].icon} size={16} />{PRINTS[k].title}</Link>)}
+        <Link className="btn" to={`${runPath(cat, r.id)}/compare`}><Icon name="Scale" size={16} />Compare with the old sheet</Link>
       </div>}
       <dl className="month-sums">
         <div><dt>People</dt><dd>{r.people}</dd></div>

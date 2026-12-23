@@ -26,3 +26,4 @@ export * from './payroll-calc';
 export * from './cost';
 export * from './dashboard';
 export * from './report-lines';
+export * from './payroll-compare';

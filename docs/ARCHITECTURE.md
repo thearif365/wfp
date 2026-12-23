@@ -704,5 +704,6 @@ Corrections and Medical Leave, in English or Urdu.
 | A worker is paid in the run of their last-day site | One payroll per person and period, wherever they moved; the cost of each day still goes to the site worked |
 | Nobody paid twice is a database constraint | Two people making payroll for overlapping places at once cannot both pay the same worker |
 | No ledger | The owner chose payroll only, with an Excel summary for the accountant |
+| The side-by-side check reads the old sheet in the browser and stores nothing | It is used a few times before go-live; old pay sheets hold real pay of people who may never be in the program, so they never reach the server. Matching and reasons are one pure function (`comparePay`), tested on its own |
 | Optional phone code uses an authenticator app | Works without SMS cost or an outside service |
 | Reports worked out on request; PDF through the browser's print | Nothing stored can go stale, and no PDF engine to look after on the server |
