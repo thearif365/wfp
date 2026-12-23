@@ -686,6 +686,22 @@ For the Super Administrator, under **Settings**:
   shows how it went when you open it again. Ask everyone to stop working until it ends. If it fails, nothing is changed.
 - **Audit log:** who changed what, and when.
 
+## The desktop version
+
+The program also comes as a Windows app. Install it, then on the first start choose where the data is kept:
+
+- **On the head-office server.** Type the server's address (ask whoever looks after it) and press **Test**. Nothing is kept on this
+  computer; you sign in as on the web.
+- **On this computer.** This computer keeps the data. Choose the data folder, the backup folder and, best, a **second backup folder**
+  on another disk or a USB disk. Then fill in the **platform owner** (who looks after the installation), the **company** name and code
+  (Tab fills a suggestion) and its **Super Administrator** (the company's first user). Press **Start**: the first start takes about a
+  minute. Sign in as the Super Administrator and set up sites, people and rules; the company starts empty.
+
+With **Let other computers on the network connect** on, other computers open the address shown in **Help → About** in a browser.
+Closing the window keeps the program running in the tray, so they can keep working; right-click the tray icon to quit.
+**File → Desktop settings** changes the folders or switches to the server later. To move to a server, back up the company here
+and restore it on the server.
+
 ## Backups of the whole installation
 
 For the platform owner, under **Platform → Backups**:

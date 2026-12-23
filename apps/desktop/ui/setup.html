@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+  <title>Set up</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header class="brand">
+      <img id="brandLogo" alt="" hidden>
+      <div><strong id="brandName"></strong><span class="muted" id="brandTagline"></span></div>
+    </header>
+    <h1 id="title">Set up</h1>
+    <p class="muted" id="intro">Choose where this computer finds the data. You can change this later in Desktop settings.</p>
+
+    <h2>Where is the data kept?</h2>
+    <div class="choices">
+      <button type="button" class="choice" data-mode="remote" aria-pressed="false">
+        <strong>On the head-office server</strong>
+        <span class="muted">Type the server's address. This computer keeps no data of its own.</span>
+      </button>
+      <button type="button" class="choice" data-mode="local" aria-pressed="true">
+        <strong>On this computer</strong>
+        <span class="muted">This computer keeps the data. Other computers on the network can open it in a browser.</span>
+      </button>
+    </div>
+
+    <section id="local">
+      <p class="muted" id="existing" hidden>This folder already has data. It opens as it is: sign in with a User ID that already exists there.</p>
+
+      <h2>Folders</h2>
+      <div class="grid">
+        <label class="field full"><span>Data folder</span>
+          <div class="row"><input type="text" id="dataDir" spellcheck="false"><button type="button" data-pick="dataDir">Choose…</button></div>
+          <div class="hint">The database, photos and documents live here. Pick a folder that already has data to open it.</div></label>
+        <label class="field full"><span>Backup folder</span>
+          <div class="row"><input type="text" id="backupDir" spellcheck="false"><button type="button" data-pick="backupDir">Choose…</button></div>
+          <div class="hint">A backup is saved here every day.</div></label>
+        <label class="field full"><span>Second backup folder (optional)</span>
+          <div class="row"><input type="text" id="backupCopyDir" spellcheck="false" placeholder="For example E:\Backups"><button type="button" data-pick="backupCopyDir">Choose…</button></div>
+          <div class="hint">Each daily backup is also copied here. A USB disk, another disk or a OneDrive folder keeps the data safe if this computer fails.</div></label>
+      </div>
+
+      <div id="firstRun" hidden>
+        <h2>Platform owner</h2>
+        <p class="muted">The person who looks after this installation: branding, backups, companies. Not a company user.</p>
+        <div class="grid">
+          <label class="field"><span>User ID</span><input type="text" id="platformLogin" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Password</span><input type="password" id="platformPassword" autocomplete="new-password">
+            <div class="hint">At least 8 characters.</div></label>
+        </div>
+
+        <h2>Company</h2>
+        <div class="grid">
+          <label class="field"><span>Company name</span><input type="text" id="companyName" autocomplete="off"></label>
+          <label class="field"><span>Company code</span><input type="text" id="companyCode" autocomplete="off" spellcheck="false" maxlength="10">
+            <div class="hint">2 to 10 letters or digits. Tab fills a suggestion.</div></label>
+        </div>
+        <p class="muted">The company starts empty: add sites, people and rules after signing in.</p>
+
+        <h2>Super Administrator</h2>
+        <p class="muted">The company's first user, with every right. They add the other users.</p>
+        <div class="grid">
+          <label class="field full"><span>Name</span><input type="text" id="ownerName" autocomplete="off"></label>
+          <label class="field"><span>User ID</span><input type="text" id="ownerLogin" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Password</span><input type="password" id="ownerPassword" autocomplete="new-password">
+            <div class="hint">At least 8 characters.</div></label>
+        </div>
+      </div>
+
+      <h2>Network</h2>
+      <div class="grid">
+        <label class="toggle full"><input type="checkbox" id="allowNetwork"> Let other computers on the network connect</label>
+      </div>
+    </section>
+
+    <section id="remote" hidden>
+      <h2>Server address</h2>
+      <div class="grid">
+        <label class="field full"><span>Address</span>
+          <div class="row"><input type="text" id="serverUrl" placeholder="http://192.168.1.10:4320" spellcheck="false"><button type="button" id="test">Test</button></div>
+          <div class="hint">Ask whoever looks after the server. A computer that keeps the data shows its address in Help, About.</div></label>
+      </div>
+    </section>
+
+    <h2>Windows</h2>
+    <div class="grid">
+      <label class="toggle full"><input type="checkbox" id="startWithWindows"> Start with Windows (in the tray)</label>
+    </div>
+
+    <details id="advanced">
+      <summary>Ports (change only if another program uses them)</summary>
+      <div class="grid spaced">
+        <label class="field"><span>Program port</span><input type="number" id="apiPort" min="1024" max="65535">
+          <div class="hint">Other computers use this port.</div></label>
+        <label class="field"><span>Database port</span><input type="number" id="dbPort" min="1024" max="65535">
+          <div class="hint">Used on this computer only.</div></label>
+      </div>
+    </details>
+
+    <p class="message" id="message" role="status"></p>
+  </main>
+  <div class="footer">
+    <p class="support muted" id="support"></p>
+    <button type="button" id="cancel">Cancel</button>
+    <button type="button" class="primary" id="save">Start</button>
+  </div>
+  <script src="brand.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>

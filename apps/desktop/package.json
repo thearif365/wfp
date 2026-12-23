@@ -1,0 +1,25 @@
+{
+  "name": "@wfp/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Windows app: opens the head-office server, or keeps the data on this computer with its own PostgreSQL.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build:main": "node scripts/build-main.mjs",
+    "start": "node scripts/build-main.mjs && electron .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "@types/pg": "^8.11.10",
+    "@wfp/shared": "workspace:*",
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.24.0",
+    "pg": "^8.13.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  }
+}

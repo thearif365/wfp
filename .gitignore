@@ -9,6 +9,9 @@ dist
 /files/
 apps/desktop/.stage/
 apps/desktop/release/
+# made by apps/desktop/scripts/package.mjs from the branding
+apps/desktop/build/*.bmp
+apps/desktop/build/installer.nsh
 apps/server/.cache/
 apps/server/release/
 

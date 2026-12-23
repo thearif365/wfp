@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+  <title>Starting</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="center">
+    <img id="brandLogo" class="start-logo" alt="" hidden>
+    <h1 id="brandName"></h1>
+    <p class="muted" id="brandTagline" hidden></p>
+    <div class="spinner" id="spinner"></div>
+    <p class="muted" id="status">Starting…</p>
+    <p class="error-box" id="error" hidden></p>
+    <p class="support muted" id="support"></p>
+  </div>
+  <script src="brand.js"></script>
+  <script src="starting.js"></script>
+</body>
+</html>

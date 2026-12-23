@@ -49,6 +49,21 @@ the password is `MIGRATOR_PASSWORD` in `config\database.env`, photos and documen
 `WFPAPI` service, and step 4 is running `update.cmd` from the unzipped kit of the installed version (it makes a backup, applies the
 updates and policies, and starts the program again).
 
+## The desktop version (Windows installer)
+
+`pnpm desktop:package` makes `apps/desktop/release/<Product> Setup <version>.exe` (product name from the Branding default): the Windows
+app with the program, the web app, the database updates and policies, and PostgreSQL's program files from this PC (`PG_HOME` or
+Program Files). It stops if any `.env` or key file would go in. The installer and `apps/desktop/.stage` are never committed.
+On the first start the person chooses: **on the head-office server** (type its address) or **on this computer** (its own database;
+other computers on the network open `http://<this computer>:4330` in a browser). For data on this computer it asks for the platform
+owner, the company and its Super Administrator; the company starts empty.
+
+From source: `pnpm build`, then `pnpm --filter @wfp/desktop start` (uses the PostgreSQL installed on this PC; its settings go to
+`%APPDATA%\<Product>`, so set `WFP_DESKTOP_HOME` to a scratch folder when trying it). Tests: `pnpm --filter @wfp/desktop test`
+(after `pnpm build`) run a real start in the temp folder with a database named `wfp_desktop_test`. A smoke check of the packed app,
+without installing it: `WFP_DESKTOP_HOME=<empty folder> WFP_DESKTOP_SMOKE=1 apps/desktop/release/win-unpacked/<Product>.exe` writes
+`smoke.json` there and quits.
+
 ## Restore the whole database
 
 The platform owner's **Backups** page makes the copies (`.dump` files in `backups/database`). Putting one back replaces

@@ -199,6 +199,33 @@ not on a web page, so nobody can make the server write to a path from a browser)
 daily copies older than the days kept, so a wrong or empty backups folder can never empty the copy. Platform → Backups shows the
 folder and, after each run, how many files went or why it failed.
 
+### Desktop version (Phase 10)
+
+`apps/desktop` is an Electron app for Windows, one installer with two ways to work, chosen on the first start (and changed later
+in **File → Desktop settings**):
+
+- **On the head-office server:** the app opens the server's address. Nothing is kept on the computer.
+- **On this computer:** the app runs its own PostgreSQL (`pg_ctl`, started and stopped with the app, 127.0.0.1 port 54333) and the
+  same API as a server (`apps/backend/dist/server.js`, run with Electron's own Node.js, port 4330), which also serves the screens.
+  Other computers on the network open it in a browser. Closing the window keeps it running in the tray.
+
+Decisions:
+
+- **Same code as the server kit.** Creating the cluster, the two roles, the updates (recorded in `_prisma_migrations`) and the
+  policies are `apps/server/src/database.ts`, so a desktop's data has the same shape as a server's and moves to one by backup.
+- **First start as on a server:** the platform owner (made by the seed, `SEED_DEMO=false`), then the company and its Super
+  Administrator, made through `POST /platform/companies` signed in as that platform owner, every module on. The company starts
+  empty. The form's passwords stay in memory only. A `setup-pending` file in the data folder marks a first start that has not
+  finished, so the setup screen asks again instead of opening half-made data.
+- **Secrets:** random database passwords and sign-in key, kept in `desktop.json` (encrypted with Windows when available) and in
+  `keys.json` in the data folder, so a reinstall or another Windows user can open data that is already there.
+- **Updates:** after an app update the database updates, policies and starting data run once on the next start
+  (`appliedVersion`), with `SEED_PLATFORM_OWNER=false`.
+- **Backups:** the API's daily backups go to the chosen folder, and a copy to an optional second folder (`BACKUP_COPY_DIR`).
+- **Packing:** `scripts/package.mjs` stages the API like the server kit and takes PostgreSQL's program files from this PC, adds the
+  Visual C++ runtime, draws the installer pictures from the branding, makes the NSIS installer and then checks the packed app for
+  private files and needed parts. The product name comes from the Branding default, never from code.
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.
