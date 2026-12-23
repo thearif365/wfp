@@ -16,7 +16,7 @@ import { useOpenParam } from '@/lib/useOpenParam';
 
 interface Project {
   id: string; code: string; name: string; status: { id: string; name: string }; startDate: string | null; endDate: string | null;
-  description: string | null; siteCount: number; mayChange: boolean; mayDelete: boolean;
+  description: string | null; siteCount: number; mayChange: boolean; mayAddSite: boolean; mayDelete: boolean;
 }
 interface Person {
   id: string; role: SitePersonRole; userId: string | null; name: string; phone: string | null; fromDate: string; toDate: string | null;
@@ -159,7 +159,7 @@ export function ProjectsPage() {
                 </tr>
                 {own.map(siteLine)}
                 {!p.siteCount && (
-                  <tr><td colSpan={6} className="card-title indent-1 muted">No sites yet. {mayAdd && <button type="button" className="link-btn no-print" onClick={() => addSite(p.id)}>Add the first site</button>}</td></tr>
+                  <tr><td colSpan={6} className="card-title indent-1 muted">No sites yet. {mayAdd && p.mayAddSite && <button type="button" className="link-btn no-print" onClick={() => addSite(p.id)}>Add the first site</button>}</td></tr>
                 )}
               </Fragment>
             ))}
@@ -211,7 +211,7 @@ export function ProjectsPage() {
                   <Field label="Project" needed>
                     <select value={site.projectId} onChange={(e) => setSite({ ...site, projectId: e.target.value })}>
                       <option value="">Pick a project…</option>
-                      {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {projects.data?.filter((p) => p.mayAddSite || p.id === openSite?.projectId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                   </Field>
                 )}

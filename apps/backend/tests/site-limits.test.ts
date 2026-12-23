@@ -242,7 +242,7 @@ const send = (auth: string, method: string, path: string, body?: object | Buffer
   return method === 'get' || method === 'delete' ? r : r.send(body ?? {});
 };
 
-let one = '', both = '', none = '';
+let one = '', both = '', none = '', adder = '';
 let tenantId = '', oneId = '';
 const hiddenNow = async () => ({
   site: await admin.site.findUnique({ where: { id: w.hidden } }), project: await admin.project.findUnique({ where: { id: w.hiddenProject } }),
@@ -356,6 +356,9 @@ beforeAll(async () => {
   w.notice = (await admin.notification.create({ data: { tenantId, userId: oneId, kind: 'correction.asked', siteId: w.hidden, data: { site: MARK, employee: MARK, by: MARK }, link: `/attendance/corrections?q=${MARK}` } })).id;
   await user('t_lim_both', [[w.mine, every], [w.hidden, rolePermissions('management', MODULE_KEYS)]]);
   await user('t_lim_none', []);
+  // May look and add at the hidden site, but not change or delete what is there.
+  await user('t_lim_adder', [[w.mine, every], [w.hidden, every.filter((k) => k.endsWith(".view") || k.endsWith(".edit"))]]);
+  adder = await signIn(app, 't_lim_adder', PW);
   [one, both, none] = await Promise.all(['one', 'both', 'none'].map((u) => signIn(app, `t_lim_${u}`, PW)));
 });
 afterAll(async () => { await dropCompany('T_LIM'); await admin.$disconnect(); });
@@ -387,6 +390,44 @@ describe('site limits on every route', () => {
     expect(wrong).toEqual([]);
     expect(await hiddenNow()).toEqual(before);
     expect((await admin.site.findUniqueOrThrow({ where: { id: w.mine } })).projectId).toBe(w.mineProject);
+  });
+
+  it("seeing a site is not changing it: every change aimed at it is refused to someone who may only look", async () => {
+    // t_lim_both may only look at the hidden site (Management: view, and see wages). Every change aimed at it must fail. Not changes:
+    const notChanges: Record<string, string> = {
+      "post /employees/import": "checks the rows and refuses each one it may not add (answers 200 with the problems)",
+      "post /leave/preview": "works out the days, saves nothing", "post /medical-leave/preview": "works out the days, saves nothing",
+      "post /notifications/read": "their own notifications", "post /attendance/offline": "the probe that succeeds is aimed at their own site",
+    };
+    const before = await hiddenNow();
+    const done: string[] = [];
+    for (const [name, probes] of Object.entries(SITE)) {
+      const method = name.split(" ")[0]!;
+      if (method === "get" || notChanges[name]) continue;
+      for (const p of probes) {
+        const res = await send(both, method, p.path(), p.body?.());
+        if (res.status < 300) done.push(`${name} ${p.path()} → ${res.status}`);
+      }
+    }
+    expect(done).toEqual([]);
+    expect(await hiddenNow()).toEqual(before);
+  });
+
+  it("adding is not changing: changes and deletes at a site where one may only look and add are refused", async () => {
+    // Not changes of what is there: moving their own site (into a project where they may add), and the sheet of a new day (adding).
+    const adds: Record<string, string> = { "put /attendance/register": "a day with no sheet yet: entering it is adding" };
+    const before = await hiddenNow();
+    const done: string[] = [];
+    for (const [name, probes] of Object.entries(SITE)) {
+      const method = name.split(" ")[0]!;
+      if ((method !== "put" && method !== "delete") || adds[name]) continue;
+      for (const p of probes.filter((x) => !x.path().includes(w.mine))) {
+        const res = await send(adder, method, p.path(), p.body?.());
+        if (res.status < 300) done.push(`${name} ${p.path()} → ${res.status}`);
+      }
+    }
+    expect(done).toEqual([]);
+    expect(await hiddenNow()).toEqual(before);
   });
 
   it('no answer contains anything from another site', async () => {

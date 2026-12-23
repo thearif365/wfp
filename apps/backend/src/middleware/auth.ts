@@ -15,7 +15,7 @@ export interface AuthCtx extends DbCtx {
 export interface TokenPayload { sub: string; tv: number }
 
 export const signToken = (userId: string, tokenVersion: number) =>
-  jwt.sign({ sub: userId, tv: tokenVersion } satisfies TokenPayload, env.JWT_SECRET, { expiresIn: env.JWT_TTL as jwt.SignOptions['expiresIn'] });
+  jwt.sign({ sub: userId, tv: tokenVersion } satisfies TokenPayload, env.JWT_SECRET, { algorithm: 'HS256', expiresIn: env.JWT_TTL as jwt.SignOptions['expiresIn'] });
 
 const signedOut = () => new AppError(401, 'signed_out', 'Please sign in again.');
 
@@ -29,7 +29,7 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) throw signedOut();
     let payload: TokenPayload;
-    try { payload = jwt.verify(token, env.JWT_SECRET) as unknown as TokenPayload; } catch { throw signedOut(); }
+    try { payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as unknown as TokenPayload; } catch { throw signedOut(); }
 
     const found = await withContext({ userId: payload.sub }, async (tx) => {
       const user = await tx.user.findUnique({ where: { id: payload.sub } });

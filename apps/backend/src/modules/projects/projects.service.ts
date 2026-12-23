@@ -60,6 +60,7 @@ export async function listProjects(tx: Tx, ctx: AuthCtx, q?: string) {
     ...projectRow(p),
     siteCount: v.sites.filter((s) => s.projectId === p.id).length,
     mayChange: v.mayProject('change', p.id),
+    /** May add a site to it, or move one into it. */ mayAddSite: v.mayProject('edit', p.id),
     mayDelete: !v.used.has(p.id) && v.mayProject('delete', p.id),
   }));
 }
@@ -169,7 +170,12 @@ async function checkSite(tx: Tx, ctx: AuthCtx, input: SiteInput, existing?: Site
   if (await tx.site.findFirst({ where: { code: input.code, id: { not: existing?.id } } })) throw badRequest(`Site code ${input.code} is already used.`);
   if (existing?.kind === 'head_office') return null;
   if (!input.projectId) throw badRequest('Pick the project this site belongs to.');
-  if (input.projectId !== existing?.projectId && !(await visible(tx, ctx)).projects.some((p) => p.id === input.projectId)) throw badRequest('Pick a project from the list.');
+  if (input.projectId !== existing?.projectId) {
+    const v = await visible(tx, ctx);
+    if (!v.projects.some((p) => p.id === input.projectId)) throw badRequest('Pick a project from the list.');
+    // A site added to a project, or moved into one, changes that project: it needs the right to change every site of it.
+    if (!v.mayProject('edit', input.projectId)) throw forbidden('You may only look at that project. Pick a project you may change.');
+  }
   return input.projectId;
 }
 

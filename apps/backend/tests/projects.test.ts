@@ -138,6 +138,11 @@ describe('projects and sites', () => {
     expect((await hr.put(`/sites/${siteB}`, siteBody('B'))).status).toBe(404);
     expect((await hr.del(`/sites/${siteB}`)).status).toBe(404);
     expect((await hr.put(`/projects/${project}`, { code: 'CANAL', name: 'Renamed', statusId: status })).status).toBe(403);
+    // Seeing a project through one of its sites is not the right to add a site to it (Phase 10 security check).
+    expect((await hr.get('/projects')).body.data[0]).toMatchObject({ mayAddSite: false });
+    const added = await hr.post('/sites', siteBody('NEW'));
+    expect(added.status).toBe(403);
+    expect(added.body.error.message).toMatch(/only look at that project/);
     expect((await hr.get('/search?q=site')).body.data.map((h: { id: string }) => h.id)).toEqual([siteA]);
   });
 

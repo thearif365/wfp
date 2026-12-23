@@ -88,7 +88,8 @@ several sites. Workers, timekeepers and attendance belong to a site; costs add u
 Under **Workforce > Projects and Sites** you see the Head Office first, then each project with its sites. Click a line to open it.
 
 1. Choose **Add project**: a name, a short code, dates and a status.
-2. Choose **Add site**, pick the project, and fill in the code, name and location.
+2. Choose **Add site**, pick the project, and fill in the code, name and location. Only projects where you may add at every one of its sites
+   are offered: seeing a project through one of its sites is not the right to add a site to it.
 3. Under **Who runs it**, add the project manager, site supervisor and timekeepers. A manager or supervisor can be typed in.
    A timekeeper must be a user who can sign in.
 

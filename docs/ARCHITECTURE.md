@@ -48,6 +48,27 @@ Three walls, from the outside in:
   a project with none of their sites gives an empty list, never another site's rows. The probes in `site-limits.test.ts` build their addresses
   only when they run, so a hidden site or project is really asked for.
 
+### Security check (Phase 10)
+
+What is checked, and where. Each line is a test that fails when a later change breaks it.
+
+| Area | What holds | Test |
+|---|---|---|
+| Company | RLS forced on every table; the API role cannot bypass it; one company cannot read or write another | `security.audit`, `rls` |
+| Signing in | Every route but sign-in and what the sign-in page shows says 401 without a token; tokens are HS256 only, and end with sign-out and a new password | `routes-security`, `auth` |
+| Password | At least 8 characters; 5 wrong in a row lock the account for 15 minutes (company settings, never under 8); 20 tries a minute per address | `auth` |
+| Platform owner | A Super Administrator cannot use any platform route; the platform owner's log is hidden from companies | `routes-security`, `rls` |
+| Site | Every route is listed with a request aimed at a hidden site; nothing changes and nothing of it shows | `site-limits` |
+| Level | Looking is not changing: every change aimed at a site one may only see is refused. Adding is not changing: put and delete at a site where one may only add are refused | `site-limits` |
+| Project | Adding a site to a project, or moving one into it, needs the right to add at every site of it | `projects` |
+| Files | Type read from the content, size limits, sign-in checked before the file is read; sent with `no-store` and a sandbox so nothing in a file runs | `documents`, `medical` |
+| Exports | CSV cells starting with = + - @ get an apostrophe; Excel text cells are text, never formulas | `csv` and `xlsx` (web) |
+| Logs | The Authorization header and cookies are blanked in the log | setting in `utils/logger.ts` |
+| Headers | Helmet with a content security policy; https and HSTS when reached through Caddy or the tunnel | `web-serve` |
+
+Found and closed in this check: someone who could only *see* a project (through one of its sites) could add a site to it. Not checked here:
+known weaknesses in the libraries used (`pnpm audit` sends the list of libraries to the npm registry, so it is left for the owner to run).
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.
