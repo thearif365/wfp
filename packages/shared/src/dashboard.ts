@@ -30,7 +30,7 @@ export interface HrDashboard {
     projects: number; sites: number; labor: number; staff: number; present: number; absent: number; leave: number;
     sheetsDue: number; sheetsOverdue: number; corrections: number; overtime: number; medical: number; payrollWaiting: number;
   };
-  /** The estimate for the day, and for the month up to it. */
+  /** The estimate for the day, and for the month up to it. labor and staff are pay without overtime: labor + staff + overtime = total. */
   cost: { labor: number; staff: number; overtime: number; total: number; monthOvertime: number; monthTotal: number };
   /** Null without Payroll "View" at any site. */
   payroll: { labor: DashboardPayroll | null; staff: DashboardPayroll | null; payable: number; paidThisMonth: number } | null;

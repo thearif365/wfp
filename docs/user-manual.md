@@ -46,7 +46,7 @@ still need setting up, under **Sites to set up**, and none once nothing is missi
 - **Today at your sites**: projects, sites, labor and staff, how many are present, absent and on leave, and how many attendance
   sheets are not sent yet (and how many of those are late). Pick another **Day** to look back; a later day cannot be picked.
 - **What waits**: corrections, overtime to approve, medical leave reports and payrolls waiting for approval. Click a line to open the list.
-- **Cost of the day**: labor, staff and overtime for the day, and the month so far. It is an **estimate** from the attendance entered,
+- **Cost of the day**: labor and staff pay, overtime, and the day's total (the three add up), and the month so far. It is an **estimate** from the attendance entered,
   worked out as in **Daily cost** below; it is not payroll.
 - **Payroll**: the last labor pay period and the last salary month, how much they pay and whether they are finalized; what is finalized
   but not yet paid; and what was paid this month. These come from payroll only.

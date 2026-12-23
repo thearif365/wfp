@@ -55,7 +55,7 @@ export async function hrDashboard(tx: Tx, ctx: AuthCtx, q: { date?: string }): P
   const today = await dailyCost(tx, ctx, { from: date, to: date });
   const month = await dailyCost(tx, ctx, { from: monthStart(date), to: date });
   const costAt = (siteId: string) => fromCents(today.rows.filter((r) => r.site.id === siteId).reduce((s, r) => s + toCents(r.cost), 0));
-  const cents = (rows: { cost: number; overtime: number; category: string }[], k: 'cost' | 'overtime', cat?: string) => fromCents(rows.filter((r) => !cat || r.category === cat).reduce((s, r) => s + toCents(r[k]), 0));
+  const cents = (rows: { cost: number; basic: number; overtime: number; category: string }[], k: 'cost' | 'basic' | 'overtime', cat?: string) => fromCents(rows.filter((r) => !cat || r.category === cat).reduce((s, r) => s + toCents(r[k]), 0));
 
   const list = sites.map((s): DashboardSite => {
     const team = stays.filter((a) => a.siteId === s.id), marks = entries.filter((e) => e.day.siteId === s.id);
@@ -87,7 +87,7 @@ export async function hrDashboard(tx: Tx, ctx: AuthCtx, q: { date?: string }): P
       payrollWaiting: await payrollWaiting(tx, c),
     },
     cost: {
-      labor: cents(today.rows, 'cost', 'labor'), staff: cents(today.rows, 'cost', 'staff'), overtime: cents(today.rows, 'overtime'), total: cents(today.rows, 'cost'),
+      labor: cents(today.rows, 'basic', 'labor'), staff: cents(today.rows, 'basic', 'staff'), overtime: cents(today.rows, 'overtime'), total: cents(today.rows, 'cost'),
       monthOvertime: cents(month.rows, 'overtime'), monthTotal: cents(month.rows, 'cost'),
     },
     payroll: await payrollFigures(tx, ctx, c, date),

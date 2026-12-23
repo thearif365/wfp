@@ -603,6 +603,9 @@ stateDiagram-v2
   *cost.days* = payroll (what payroll would pay: present, paid leave, paid holidays, paid medical) or present (days at work only);
   *cost.overtime* = approved, or waiting (overtime waiting for approval counts as approved; refused never). At most 92 days at a time;
   Reports "View" per site. Totals for payable and paid come only from finalized runs.
+  `tests/acceptance-cost.test.ts` runs acceptance test 10: timekeepers send today's sheets at three sites in two projects (labor and staff, a
+  half day, an absence, overtime); the cost of each site, project and the company is checked by hand, first without the overtime that
+  waits, then with it once HR approves, and the HR dashboard gives the same figures (its labor and staff are pay without overtime).
 - **HR dashboard on Home** (P9, `GET /reports/dashboard?date=`, `modules/reports/dashboard.service.ts`, `pages/home/HrDashboard.tsx`):
   one day at the active sites the reader may see in Reports, never a later day. Manpower comes from assignments on that day, present and
   absent from the entries, sheets from the same check as Pending Submissions (`findPending`, last 7 days for "late"), and what waits

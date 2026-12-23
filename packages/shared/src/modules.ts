@@ -78,16 +78,16 @@ export const MODULES = [
   {
     key: 'reports', name: 'Reports', phase: 9, group: 'reports', icon: 'ChartColumn',
     pages: [
-      { path: '/reports', label: 'Reports', icon: 'ChartColumn', need: 'view', keywords: 'register cost summary export print absent overtime deductions advances payslips', built: true },
-      { path: '/reports/daily-cost', label: 'Daily Cost', icon: 'Coins', need: 'view', keywords: 'daily cost expense workforce manpower estimate', built: true },
-      { path: '/reports/site-comparison', label: 'Site Comparison', icon: 'ChartColumn', need: 'view', keywords: 'site project monthly expense compare payroll cost', built: true },
-      { path: '/reports/monthly-expenses', label: 'Monthly Expenses', icon: 'ChartColumn', need: 'view', keywords: 'monthly workforce expenses staff salary total company payroll', built: true },
+      { path: '/reports', label: 'Reports', icon: 'ChartColumn', need: 'view', keywords: 'register cost summary export print absent overtime deductions advances payslips' },
+      { path: '/reports/daily-cost', label: 'Daily Cost', icon: 'Coins', need: 'view', keywords: 'daily cost expense workforce manpower estimate' },
+      { path: '/reports/site-comparison', label: 'Site Comparison', icon: 'ChartColumn', need: 'view', keywords: 'site project monthly expense compare payroll cost' },
+      { path: '/reports/monthly-expenses', label: 'Monthly Expenses', icon: 'ChartColumn', need: 'view', keywords: 'monthly workforce expenses staff salary total company payroll' },
     ],
   },
 ] as const satisfies readonly { key: string; name: string; phase: number; group: NavGroupKey; icon: string; pages?: readonly ModulePage[] }[];
 
 /** The last phase whose pages are finished. Modules of later phases show "P4" etc. in the menu. RAISE IT WHEN A PHASE IS DONE. */
-export const BUILT_PHASE: number = 8;
+export const BUILT_PHASE: number = 9;
 
 export type ModuleKey = (typeof MODULES)[number]['key'];
 export const MODULE_KEYS = MODULES.map((m) => m.key) as ModuleKey[];
