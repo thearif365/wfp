@@ -32,6 +32,7 @@ describe('Getting ready on Home', () => {
     data = make(GETTING_READY.map((i) => i.key));
     show();
     expect(await screen.findByRole('heading', { name: 'Ready to go' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go-live checklist' }).getAttribute('href')).toBe('/help?guide=golive');
   });
 
   it('Hide switches it off, and a hidden list shows nothing', async () => {

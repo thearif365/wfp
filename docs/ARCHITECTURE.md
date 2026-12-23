@@ -237,6 +237,20 @@ what it still needs before go-live; every line is worked out from the company's 
 `packages/shared/src/getting-ready.ts`), none is ticked by hand, so it cannot say done when it is not. The company setting
 `showGettingReady` hides it; a demo company never shows it.
 
+### Manual and guides on Help (Phase 10)
+
+The user manual and three short guides are Markdown files in `docs/`, built into the web app (`?raw` imports) and shown on Help by
+the same small reader (`lib/markdown.tsx`, React elements only, no HTML strings). Keeping them as files means one text for the
+repository, the screen and the printout, and a guide changes in the same commit as its screens.
+
+- **Who sees which** (`guidesFor` in `HelpPage.tsx`): everyone has the manual and the timekeeper guide; the HR guide is for the office
+  (more than a plain user, or approves attendance, or sees payroll); the go-live checklist for the Super Administrator and the platform owner.
+  A timekeeper (enters attendance, does not approve it) opens Help on their own guide. `?guide=` opens one; a guide someone may not see opens the manual.
+- **Urdu**: the timekeeper guide is a second file (`guide-timekeeper-ur.md`), not machine-made, using the words of the screens. It opens in the
+  language picked on the device and is shown right to left. Heading ids keep Urdu letters, so its contents list works.
+- **Checklist**: `- [ ]` lines become boxes to tick on screen or on paper. Nothing is saved: progress that the program can see itself is
+  **Getting ready** on Home, which links to the checklist.
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.

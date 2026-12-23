@@ -4,7 +4,8 @@ Attendance, payroll and HR for construction companies with many sites. First cus
 "Workforce & Payroll" is a working name, changeable on the platform branding page.
 To add a feature, use the `/wfp-feature` skill (`.claude/skills/wfp-feature/SKILL.md`).
 What to build: `docs/BRIEF.md` (decisions), `docs/PHASES.md` (order), `docs/REQUIREMENTS.md` (the owner's full request).
-Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md`.
+Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md`, with the guides beside it on Help
+(`docs/guide-timekeeper.md` and `-ur.md`, `docs/guide-hr.md`, `docs/go-live-checklist.md`): change a guide when its screens change.
 
 ## Layout (pnpm monorepo)
 

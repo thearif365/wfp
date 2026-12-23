@@ -83,5 +83,5 @@ export function splitByReady(groups: NavGroup[]) {
 /** Every page in the menu, for the search box's "Pages" section. */
 export const allNavItems = (me: Me) => {
   const { home, groups } = buildNav(me);
-  return [home, { to: '/profile', label: 'My profile', icon: 'UserRound', keywords: 'theme password' }, { to: '/help', label: 'User manual', icon: 'CircleHelp', keywords: 'help how to guide manual' }, ...groups.flatMap((g) => g.items)];
+  return [home, { to: '/profile', label: 'My profile', icon: 'UserRound', keywords: 'theme password' }, { to: '/help', label: 'User manual', icon: 'CircleHelp', keywords: 'help how to guide manual timekeeper guide hr guide go-live checklist' }, ...groups.flatMap((g) => g.items)];
 };

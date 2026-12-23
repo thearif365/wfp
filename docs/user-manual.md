@@ -1,6 +1,8 @@
 # User manual
 
-This manual grows with the system. Each phase adds its own chapter.
+Every page of the program, for everyone who uses it. You see only the pages your rights allow. Next to this manual, **Help** has short
+guides: the **Timekeeper guide** (English and اردو), the **HR guide** and, for the Super Administrator, the **Go-live checklist**.
+Open **User manual** in the menu, then pick one at the top. Print or save any of them as PDF.
 
 ## Signing in
 
@@ -32,12 +34,13 @@ Corrections, Notifications and the sign-in page. Pick the language once, in the 
 register or Notifications); the phone keeps it for every screen, also after signing out. Office screens (workers, rules, settings) stay
 in English, and so do Excel files, so the office can read them. Messages from the server, such as a refused password, are in English.
 
-The Urdu words are listed, beside the English, in **docs/urdu-words.md** for someone at the company to check.
+The Urdu words are listed, beside the English, in **docs/urdu-words.md** for someone at the company to check. The Urdu timekeeper guide
+(**docs/guide-timekeeper-ur.md**, on Help) needs the same check.
 
 ## Home
 
 Home shows a board for each of your sites: the project, the place and who runs it. A yellow line says what a site still needs,
-such as a timekeeper. Click a board to open the site. Pages that are not ready yet are under **Still being built**.
+such as a timekeeper. Click a board to open the site.
 A timekeeper starts on **Daily Attendance** instead.
 
 **HR sees its dashboard on Home** (anyone who may see Reports and approve attendance). The boards then show only the sites that
@@ -58,7 +61,7 @@ You see only the sites you are allowed to see. Timekeepers keep the simple Home.
 **Getting ready** (Super Administrator, in a new company): a list of what the company still needs before people start using it —
 company profile (address and phone), a project, a site besides the Head Office, a timekeeper at every open site, users, employees,
 this year's public holidays and a first backup. Each line ticks itself once it is done; click a line to open its page. **Hide this
-list** puts it away; **Company → Show "Getting ready" on Home** brings it back.
+list** puts it away; **Company → Show "Getting ready" on Home** brings it back. **Go-live checklist** opens the longer list, up to the first real payroll.
 
 **Management sees a read-only Home** (anyone who may see Reports but not approve attendance): the same day at the sites, the cost
 estimate, payroll figures and site rows as HR, without the lines that lead to decisions. Below them, **Payroll by site, last six months**
@@ -715,6 +718,19 @@ With **Let other computers on the network connect** on, other computers open the
 Closing the window keeps the program running in the tray, so they can keep working; right-click the tray icon to quit.
 **File → Desktop settings** changes the folders or switches to the server later. To move to a server, back up the company here
 and restore it on the server.
+
+## For the platform owner
+
+The platform owner looks after the installation, not a company's work. Their account, rights and log are their own: no company
+sees them, and where a company record needs the author it says **Platform support**.
+
+- **Platform → Companies:** **Add company** gives a company its name and code, its kind (**Live company** or **Demo company**),
+  the Head Office and the first Super Administrator, the modules it uses and its own settings (currency, time zone, limits).
+  **Suspended** stops everybody in it from signing in; nothing is deleted.
+- **Platform settings:** the defaults for companies, and what holds for the whole installation: the **product name**, tagline and
+  colour shown on every page and printout, the support phone, email and website, the footer on printouts, and the daily backup.
+- **Themes:** the colour themes people can pick on their profile. Check a new one on a phone and in daylight before people use it.
+- **Audit log:** everything the platform owner did, and every company's log.
 
 ## Backups of the whole installation
 

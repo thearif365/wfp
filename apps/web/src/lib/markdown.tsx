@@ -3,12 +3,13 @@ import { Fragment, type ReactNode } from 'react';
 /**
  * A small Markdown reader for the user manual (Help page). It builds React elements, never HTML strings,
  * so nothing in the text can run as code. Handles: # headings, paragraphs, - and 1. lists (nested by indent),
- * | tables |, **bold**, *italic*, `code` and [links](url).
+ * | tables |, **bold**, *italic*, `code`, [links](url) and "- [ ]" checklist items (a box to tick on screen or on paper; nothing is saved).
  */
 
 export interface Heading { id: string; text: string; level: number }
 
-export const slug = (s: string) => s.toLowerCase().replace(/[`*]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** A heading's id: lower case, words joined by dashes. Letters of any script stay, so Urdu headings get ids too. */
+export const slug = (s: string) => s.toLowerCase().replace(/[`*]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
 const INLINE = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
 
@@ -96,7 +97,11 @@ export const headings = (md: string): Heading[] =>
 
 function List({ items, ordered }: { items: Item[]; ordered: boolean }) {
   const Tag = ordered ? 'ol' : 'ul';
-  return <Tag>{items.map((it, k) => <li key={k}>{inline(it.text)}{it.children.length > 0 && <List items={it.children} ordered={it.children[0].ordered} />}</li>)}</Tag>;
+  return <Tag>{items.map((it, k) => {
+    const box = /^\[( |x)\]\s+(.*)$/i.exec(it.text);
+    const text = box ? <label><input type="checkbox" defaultChecked={box[1] !== ' '} /> <span>{inline(box[2])}</span></label> : inline(it.text);
+    return <li key={k} className={box ? 'check-item' : undefined}>{text}{it.children.length > 0 && <List items={it.children} ordered={it.children[0].ordered} />}</li>;
+  })}</Tag>;
 }
 
 export function Markdown({ source }: { source: string }) {

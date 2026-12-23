@@ -131,6 +131,7 @@ export function GettingReadyList() {
       </ol>
       <div className="actions">
         <button type="button" className="btn" onClick={() => hide.mutate()} disabled={hide.isPending}>Hide this list</button>
+        <Link className="btn ghost" to="/help?guide=golive">Go-live checklist</Link>
         {hide.error && <ErrorText error={hide.error} />}
       </div>
     </section>
