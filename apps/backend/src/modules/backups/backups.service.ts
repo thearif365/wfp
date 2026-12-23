@@ -310,10 +310,19 @@ async function bringUpToDate(tx: Tx, tenantId: string, older: boolean) {
   await tx.companySetting.deleteMany({ where: { tenantId, key: { in: [...old.keys()] } } });
 }
 
-/** Safety copy first, then the restore in one long transaction. */
-export async function restoreFromBytes(ctx: DbCtx, companyId: string, bytes: Buffer): Promise<RestoreResult> {
+/** Reads the file and checks it is a backup of this company (before anything changes). */
+export function checkRestore(companyId: string, bytes: Buffer): BackupFile {
   const f = decodeBackup(bytes);
   if (f.company.id !== companyId) throw badRequest(`This backup belongs to another company (${f.company.code}). Pick a backup of this company.`);
+  return f;
+}
+
+/** Safety copy first, then the restore in one long transaction. Routes run it through restore-jobs (in the background). */
+export async function restoreFromBytes(ctx: DbCtx, companyId: string, bytes: Buffer): Promise<RestoreResult> {
+  return restoreFile(ctx, companyId, checkRestore(companyId, bytes));
+}
+
+export async function restoreFile(ctx: DbCtx, companyId: string, f: BackupFile): Promise<RestoreResult> {
   const safety = await writeBackup(ctx, companyId, 'safety');
   const r = await withContext({ ...ctx, tenantId: companyId }, (tx) => restoreCompany(tx, ctx, companyId, f), { timeout: 600_000 });
   const filesMissing = await copyMissing(backupFiles(companyId), companyFiles(companyId), hashesIn(f));

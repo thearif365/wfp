@@ -269,7 +269,7 @@ describe('backups', () => {
     const made = await boss('post', '/backups');
     expect(made.status).toBe(201);
     await admin.user.update({ where: { id: U.keeper }, data: { notificationsOff: [] } });
-    expect((await boss('post', `/backups/${made.body.data.name}/restore`)).status).toBe(200);
+    expect((await boss('post', `/backups/${made.body.data.name}/restore?wait=true`)).status).toBe(200);
     expect(await admin.notification.count({ where: { tenantId } })).toBe(0);
     expect((await admin.user.findUniqueOrThrow({ where: { id: U.keeper } })).notificationsOff).toEqual(['attendance.reopened']);
   });

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../../middleware/auth';
@@ -9,7 +10,8 @@ import { auditQuery, blankToUndefined } from '../settings/settings.routes';
 import * as backups from '../backups/database-backups';
 import * as companyBackups from '../backups/backups.service';
 import { backupRoot } from '../backups/backups.service';
-import { rawBackup } from '../backups/backups.routes';
+import { rawBackup, sendRestore } from '../backups/backups.routes';
+import { restoreJob } from '../backups/restore-jobs';
 import { audit } from '../../services/audit';
 import { badRequest } from '../../utils/errors';
 import { saveLogo } from '../../services/brand';
@@ -114,7 +116,7 @@ platformRouter.get('/backups', h(async (req, res) => {
       folder: backupRoot(),
       lastRun: await backups.lastRun(req.ctx!.userId),
       running: backups.isRunning(),
-      schedule: { daily: settings.backupDaily, time: settings.backupTime, keepDays: settings.backupKeepDays, timezone: settings.timezone },
+      schedule: { daily: settings.backupDaily, time: settings.backupTime, keepDays: settings.backupKeepDays, timezone: settings.timezone, copyDir: backups.copyDir() ? path.resolve(backups.copyDir()) : null },
     },
   });
 }));
@@ -148,13 +150,16 @@ platformRouter.get('/backups/companies/:id/:name/download', h(async (req, res) =
   res.setHeader('Content-Disposition', `attachment; filename="${companyBackups.checkName(req.params.name)}"`);
   res.send(bytes);
 }));
+platformRouter.get('/backups/companies/:id/restore-status', h(async (req, res) => {
+  res.json({ data: restoreJob(companyOf(req)) });
+}));
 platformRouter.post('/backups/companies/:id/restore', rawBackup, h(async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) throw badRequest('Pick a backup file to restore.');
-  res.json({ data: await companyBackups.restoreFromBytes(asPlatform(req), companyOf(req), req.body) });
+  await sendRestore(req, res, asPlatform(req), companyOf(req), req.body);
 }));
 platformRouter.post('/backups/companies/:id/:name/restore', h(async (req, res) => {
   const bytes = await companyBackups.readBackupBytes(companyOf(req), req.params.name);
-  res.json({ data: await companyBackups.restoreFromBytes(asPlatform(req), companyOf(req), bytes) });
+  await sendRestore(req, res, asPlatform(req), companyOf(req), bytes);
 }));
 platformRouter.delete('/backups/companies/:id/:name', h(async (req, res) => {
   await companyBackups.deleteBackup(companyOf(req), req.params.name, true);

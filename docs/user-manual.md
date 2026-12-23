@@ -681,6 +681,20 @@ For the Super Administrator, under **Settings**:
   on another computer. **Restore** replaces today's records with the copy: type the company code to confirm. A safety copy of today is made
   first, everyone else signs in again, and users added after the copy are switched off. Photos and documents are not inside the file you
   download: they are kept in the backup folder on the server and come back from there.
-  A restore of a large company (2,000 people with a year of attendance) takes about two minutes: wait for the message, and keep the
-  page open until it comes.
+  The restore runs on the server: the page shows **Restoring…** until it ends, then what came back. A large company (2,000 people
+  with a year of attendance) takes about two minutes. You may leave the page or close the browser: the restore goes on, and the page
+  shows how it went when you open it again. Ask everyone to stop working until it ends. If it fails, nothing is changed.
 - **Audit log:** who changed what, and when.
+
+## Backups of the whole installation
+
+For the platform owner, under **Platform → Backups**:
+
+- Every day at the time set in **Platform settings** (02:00 to begin with) the program saves a backup of each company and a copy of
+  the whole database. Daily copies are kept for the days set there; copies made by hand stay until you delete them.
+- **A second folder.** On the server, setup asks for a second folder that gets a copy of the same files after each daily run: another
+  disk, a USB disk that stays plugged in, or a folder that OneDrive or Google Drive keeps in the cloud. Then a broken disk or a fire
+  does not take the backups too. The page says where the copies go and, after each run, whether the copy worked. To add or change the
+  folder, run the server setup again with the new folder (see the README in the server kit).
+- **Restore one company** here as on the company's own Backups page; all its users sign in again.
+- **The whole database** is put back by hand, on the server (README, "Restore the whole database").

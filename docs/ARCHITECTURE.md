@@ -156,6 +156,49 @@ the API alone are `tests/acceptance-*.test.ts`.
 Found by running them on a phone: the message after Save sat at the bottom of the screen for six seconds, over the Save and Cancel of
 the next form. On a phone it now shows at the top and taps go through it (`styles.css`, `.toasts`).
 
+### Windows server kit (Phase 10)
+
+`apps/server` makes a zip that turns one Windows computer at the head office into the server (`pnpm server:release`).
+It carries everything: Node.js, PostgreSQL (program files only), the built API and web app, the database updates and policies.
+Nothing is installed by hand and Docker is not used. The playbook's server kit, adapted.
+
+| Part | What it does |
+|---|---|
+| `setup.cmd` / `setup.ps1` | Asks the platform owner's User ID and password (8 or more, the program's own rule), how people reach it (office network, Cloudflare Tunnel, or own domain with Caddy) and a second backup folder. Then: settings, database cluster on 127.0.0.1, services, firewall. Safe to run again |
+| `update.cmd` | A whole-database backup (also to the second folder), the old program kept as `app.previous`, new files, database updates and starting data, a check that it answers |
+| `uninstall.cmd` | Removes the services and firewall rules; data, backups and settings stay |
+| `app\manage.js` | The part without admin rights (`src/manage.ts`, bundled): `init`, `db-setup`, `db-update`, `backup`, `wait`, `info`. One JSON line back, never a password |
+
+Each script has `-DryRun`, which shows the steps and changes nothing. Decisions:
+
+- **Services:** `WFPDB` (PostgreSQL as Network Service, from `pg_ctl register`), `WFPAPI` and `WFPCaddy` (WinSW, restart on failure),
+  `Cloudflared`. The API reads `config\server.env` through `WFP_ENV_FILE`; `config` is open only to administrators and Windows.
+- **Two passwords files:** `server.env` (what the API needs: the `wfp_app` and `wfp_migrator` addresses, `JWT_SECRET`, folders) and
+  `database.env` (the PostgreSQL superuser too, used only by setup and update). All are random, made at setup, never shown.
+- **Ports:** program 4320; database 54332 on 127.0.0.1 only, so an existing PostgreSQL on the server is left alone.
+- **Folders:** photos and documents in `data\files` (`FILES_DIR`), backups in `backups`, both kept by updates, which replace only
+  `app`, `runtime` and `tools`. PostgreSQL's program files are replaced only within the same major version.
+- **Starting data:** the seed with `SEED_DEMO=false`, so the live server has no demo company. On updates `SEED_PLATFORM_OWNER=false`:
+  there is no password to give, and the owner stays as they are.
+- **No product name in code:** the services and messages use `product` from the kit's `version.json` (set in `scripts/release.mjs`); the
+  program shows the platform branding.
+- **The release checks itself:** it stops if a `.env` file, a key or the owner's own files would go in, and if a needed part is missing.
+
+### Restore in the background, and the outside copy (Phase 10)
+
+A large company's restore took 112 s in the rehearsal, longer than Cloudflare Tunnel waits for one answer (about 100 s). So a restore
+now answers 202 at once after checking the file (another company's file or a broken one is refused there and then), and goes on in the
+API (`modules/backups/restore-jobs.ts`). `GET /backups/restore-status` (and the platform owner's per company) says running, done with
+the result, or failed with the reason; the Backups page asks every two seconds and shows **Restoring…**. One restore per company at a
+time (409). The state is kept in the API's memory: if the API stops part-way, the restore's single transaction rolls back and the
+company is as it was. `?wait=true` keeps the old answer at the end, for scripts and tests.
+
+The daily backups had one weakness: they lived on the server's own disk. `BACKUP_COPY_DIR` (chosen at setup, in the server settings,
+not on a web page, so nobody can make the server write to a path from a browser) gets a copy after each daily run
+(`modules/backups/outside-copy.ts`): our own files only, new and changed ones, to the same places. Nothing there is deleted except
+daily copies older than the days kept, so a wrong or empty backups folder can never empty the copy. Platform → Backups shows the
+folder and, after each run, how many files went or why it failed.
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.

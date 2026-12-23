@@ -71,7 +71,7 @@ async function main() {
     return say(r.body.data);
   }
   if (step === 'company-restore') {
-    const r = await request(app).post(`/api/v1/backups/${arg}/restore`).set('Authorization', owner);
+    const r = await request(app).post(`/api/v1/backups/${arg}/restore?wait=true`).set('Authorization', owner);
     if (r.status !== 200) throw new Error(`restore: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
     return say(r.body.data);
   }

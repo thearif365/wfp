@@ -24,7 +24,7 @@ const OWNER = [
   'get /company', 'put /company', 'get /users', 'post /users', 'put /users/:id', 'post /users/:id/phone-code/off', 'delete /users/:id',
   'post /lists/:kind', 'put /lists/:kind/:id', 'delete /lists/:kind/:id',
   'get /number-formats', 'put /number-formats/:code', 'get /audit',
-  'get /backups', 'post /backups', 'get /backups/:name/download', 'post /backups/:name/restore', 'post /backups/restore', 'delete /backups/:name',
+  'get /backups', 'post /backups', 'get /backups/restore-status', 'get /backups/:name/download', 'post /backups/:name/restore', 'post /backups/restore', 'delete /backups/:name',
   'post /sites/:id/people/:personId/rights',
 ];
 const NO_SITE: Record<string, string> = {

@@ -10,6 +10,7 @@ import { getPlatformSettings } from '../../services/settings';
 import { badRequest, notFound } from '../../utils/errors';
 import { logger } from '../../utils/logger';
 import { backupRoot, deleteBackup, listBackups, writeBackup } from './backups.service';
+import { copyOutside } from './outside-copy';
 
 /**
  * Platform backups (Phase 9): a full copy of the whole database with pg_dump (every company, users, themes,
@@ -98,7 +99,14 @@ export async function companySummaries(userId: string) {
   }));
 }
 
-export interface RunResult { at: string; companies: number; failed: string[]; database: string | null; databaseError: string | null; removed: number }
+export interface RunResult {
+  at: string; companies: number; failed: string[]; database: string | null; databaseError: string | null; removed: number;
+  /** The outside copy (BACKUP_COPY_DIR): where to, how many files, or why it failed. Absent when no second folder is set. */
+  copy?: { dir: string; copied: number; removed: number } | { dir: string; error: string };
+}
+
+/** Read on every call so tests can point it elsewhere. */
+export const copyDir = () => process.env.BACKUP_COPY_DIR || env.BACKUP_COPY_DIR || '';
 
 /** Deletes daily ('auto') copies older than keepDays. Hand-made and safety copies are never removed by themselves. */
 export async function prune(keepDays: number, companyIds: string[]) {
@@ -144,6 +152,10 @@ export async function runAll(userId: string, opts: { database?: boolean } = {}):
     const settings = await withContext(ctx, (tx) => getPlatformSettings(tx));
     const removed = await prune(Number(settings.backupKeepDays) || 0, companies.map((c) => c.id));
     const result: RunResult = { at, companies: companies.length - failed.length, failed, database, databaseError, removed };
+    if (copyDir()) {
+      try { result.copy = await copyOutside(backupRoot(), path.resolve(copyDir()), Number(settings.backupKeepDays) || 0); }
+      catch (e) { result.copy = { dir: path.resolve(copyDir()), error: (e as Error).message }; logger.error({ err: e }, 'outside copy failed'); }
+    }
     await withContext(ctx, async (tx) => {
       await tx.platformSetting.upsert({ where: { key: LAST_RUN_KEY }, create: { key: LAST_RUN_KEY, value: result as object }, update: { value: result as object } });
       await audit(tx, ctx, { action: 'backup', entity: 'platform', after: result });

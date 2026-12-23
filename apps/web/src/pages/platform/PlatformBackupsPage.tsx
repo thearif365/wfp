@@ -8,7 +8,10 @@ import { CompanyBackups, fileSize, whenText, type BackupInfo } from '../company/
 import { confirmDelete } from '@/lib/confirm';
 
 interface Dump { name: string; kind: 'manual' | 'auto'; createdAt: string; size: number }
-interface RunResult { at: string; companies: number; failed: string[]; database: string | null; databaseError: string | null; removed: number }
+interface RunResult {
+  at: string; companies: number; failed: string[]; database: string | null; databaseError: string | null; removed: number;
+  copy?: { dir: string; copied?: number; removed?: number; error?: string };
+}
 interface Data {
   companies: { id: string; code: string; name: string; status: string; count: number; last: BackupInfo | null }[];
   database: Dump[];
@@ -16,13 +19,14 @@ interface Data {
   folder: string;
   lastRun: RunResult | null;
   running: boolean;
-  schedule: { daily: boolean; time: string; keepDays: number; timezone: string };
+  schedule: { daily: boolean; time: string; keepDays: number; timezone: string; copyDir: string | null };
 }
 
 const runText = (r: RunResult, tz?: string) =>
   `${whenText(r.at, tz)}: ${r.companies} companies saved${r.failed.length ? `, failed: ${r.failed.join(', ')}` : ''}; `
   + `${r.database ? 'whole database copied' : r.databaseError ? `whole database NOT copied (${r.databaseError})` : 'whole database not copied'}`
-  + `${r.removed ? `; ${r.removed} old daily copies removed` : ''}.`;
+  + `${r.removed ? `; ${r.removed} old daily copies removed` : ''}`
+  + `${!r.copy ? '' : r.copy.error ? `; the outside copy FAILED (${r.copy.error})` : `; outside copy: ${r.copy.copied} new files`}.`;
 
 /**
  * Platform → Backups: the whole database (pg_dump), the daily schedule, and every company's own backups.
@@ -52,7 +56,10 @@ export function PlatformBackupsPage() {
         <>
           {d.schedule.daily ? `Every day at ${d.schedule.time} (${d.schedule.timezone}), while the program is running. Daily copies are kept ${d.schedule.keepDays} days.` : 'Switched off.'}
           {' '}Change this in <Link to="/platform/settings">Platform settings</Link>.
-          <br />Files are kept in <span className="code">{d.folder}</span>. Copy this folder to another disk or computer now and then.
+          <br />Files are kept in <span className="code">{d.folder}</span>.
+          {d.schedule.copyDir
+            ? <> After each daily run they are also copied to <span className="code">{d.schedule.copyDir}</span>.</>
+            : <> There is no second folder for an outside copy, so copy this folder to another disk now and then. To add one, run the server setup again with a backup copy folder.</>}
         </>
       )}>
         <div className="list-bar">

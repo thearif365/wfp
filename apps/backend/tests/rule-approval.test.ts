@@ -313,7 +313,7 @@ describe('a company backup', () => {
     const before = await what(), made = (await owner.post('/backups')).body.data;
     await admin.ruleRequest.deleteMany({ where: { tenantId } }); await admin.rule.deleteMany({ where: { tenantId } });
     await admin.attendanceStatus.deleteMany({ where: { tenantId } }); await admin.publicHoliday.deleteMany({ where: { tenantId } });
-    expect((await owner.post(`/backups/${made.name}/restore`)).status).toBe(200);
+    expect((await owner.post(`/backups/${made.name}/restore?wait=true`)).status).toBe(200);
     expect(await what()).toBe(before);
   });
 
@@ -323,7 +323,7 @@ describe('a company backup', () => {
     for (const t of ['rules', 'rule_requests', 'attendance_statuses', 'public_holidays']) { delete old.tables[t]; delete old.columns[t]; }
     old.columns.company_settings = ['tenant_id', 'key', 'value'];
     old.tables.company_settings = [{ tenant_id: tenantId, key: 'transferApproval', value: 'never' }, { tenant_id: tenantId, key: 'transferOwnApproval', value: 'other' }, { tenant_id: tenantId, key: 'decimals', value: 0 }];
-    const r = await owner.upload('/backups/restore', gzipSync(JSON.stringify(old)));
+    const r = await owner.upload('/backups/restore?wait=true', gzipSync(JSON.stringify(old)));
     expect(message(r)).toBeUndefined();
     expect(await admin.attendanceStatus.count({ where: { tenantId } })).toBeGreaterThan(5);
     expect((await active('transfer.approval')).map((x) => x.value)).toEqual([{ how: 'never' }]);

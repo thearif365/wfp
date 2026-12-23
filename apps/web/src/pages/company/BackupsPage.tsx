@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, ErrorText, Field, FormDialog, FormGrid, OkText, PageHeader, TableState } from '@/components/ui';
 import { del, downloadFile, get, post, uploadFile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -7,6 +7,13 @@ import { confirmDelete } from '@/lib/confirm';
 
 export interface BackupInfo { name: string; kind: 'manual' | 'auto' | 'safety'; createdAt: string; size: number }
 interface RestoreResult { rows: number; usersRestored: number; usersSwitchedOff: number; usersSkipped: string[]; safetyCopy: string | null; filesMissing: number }
+/** A restore runs in the background on the server; the page asks how it is going every two seconds. */
+interface RestoreJob { status: 'running' | 'done' | 'failed'; startedAt: string; finishedAt: string | null; result: RestoreResult | null; error: string | null }
+
+const restoredText = (r: RestoreResult) => {
+  const skipped = r.usersSkipped.length ? ` These User IDs are now used by someone else and were not brought back: ${r.usersSkipped.join(', ')}.` : '';
+  return `Restored: ${r.rows} records. ${r.usersRestored} users brought back, ${r.usersSwitchedOff} added later switched off. Everyone else must sign in again. A safety copy of the data before the restore is in the list.${skipped}${r.filesMissing ? ` ${r.filesMissing} photos or documents were not found, neither here nor in the backup folder.` : ''}`;
+};
 
 const KIND: Record<BackupInfo['kind'], { label: string; tone: 'ok' | 'neutral' | 'warn' }> = {
   manual: { label: 'Made by hand', tone: 'neutral' },
@@ -34,6 +41,14 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
   const [restore, setRestore] = useState<{ backup?: BackupInfo; file?: File | null } | null>(null);
   const [typed, setTyped] = useState('');
   const [dlError, setDlError] = useState<unknown>(null);
+  const [watching, setWatching] = useState(false);
+  const [failed, setFailed] = useState('');
+  const status = useQuery({
+    queryKey: ['restore-status', base], queryFn: () => get<RestoreJob | null>(`${base}/restore-status`),
+    refetchInterval: (q) => (q.state.data?.status === 'running' ? 2000 : false),
+  });
+  const job = status.data ?? null;
+  const busy = job?.status === 'running';
   const refresh = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['platform-backups'] }); };
 
   const make = useMutation({
@@ -43,16 +58,25 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
   const remove = useMutation({ mutationFn: (b: BackupInfo) => del(`${base}/${encodeURIComponent(b.name)}`), onSuccess: refresh });
   const run = useMutation({
     mutationFn: () => (restore?.file
-      ? uploadFile<RestoreResult>(`${base}/restore`, restore.file)
-      : post<RestoreResult>(`${base}/${encodeURIComponent(restore!.backup!.name)}/restore`, {})),
-    onSuccess: (r) => {
-      setRestore(null); setTyped('');
-      const skipped = r.usersSkipped.length ? ` These User IDs are now used by someone else and were not brought back: ${r.usersSkipped.join(', ')}.` : '';
-      setDone(`Restored: ${r.rows} records. ${r.usersRestored} users brought back, ${r.usersSwitchedOff} added later switched off. Everyone else must sign in again. A safety copy of the data before the restore is in the list.${skipped}${r.filesMissing ? ` ${r.filesMissing} photos or documents were not found, neither here nor in the backup folder.` : ''}`);
-      refresh();
-      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'backups' });
+      ? uploadFile<RestoreJob>(`${base}/restore`, restore.file)
+      : post<RestoreJob>(`${base}/${encodeURIComponent(restore!.backup!.name)}/restore`, {})),
+    onSuccess: (j) => {
+      setRestore(null); setTyped(''); setWatching(true);
+      qc.setQueryData(['restore-status', base], j);
     },
   });
+  // Someone may have started a restore earlier (another tab, before a reload): follow it too.
+  useEffect(() => { if (busy) setWatching(true); }, [busy]);
+  useEffect(() => {
+    if (!watching || !job || job.status === 'running') return;
+    setWatching(false);
+    if (job.status === 'failed') setFailed(job.error ?? 'The restore did not finish.');
+    if (job.status === 'done' && job.result) {
+      setDone(restoredText(job.result));
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'restore-status' });
+    }
+    refresh();
+  }, [watching, job]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { setRestore(null); setTyped(''); run.reset(); };
   const download = (b: BackupInfo) => { setDlError(null); downloadFile(`${base}/${encodeURIComponent(b.name)}/download`, b.name).catch(setDlError); };
   const rows = list.data ?? [];
@@ -61,9 +85,14 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
     <div>
       <div className="list-bar">
         <button type="button" className="btn primary" disabled={make.isPending} onClick={() => { setDone(''); make.mutate(); }}>{make.isPending ? 'Backing up…' : 'Back up now'}</button>
-        <button type="button" className="btn" onClick={() => { setDone(''); setRestore({ file: null }); }}>Restore from a file…</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => { setDone(''); setFailed(''); setRestore({ file: null }); }}>Restore from a file…</button>
       </div>
       <ErrorText error={make.error ?? remove.error ?? dlError} />
+      {busy && (
+        <div className="alert warn" role="status"><div><strong>Restoring…</strong>
+          <p>Started {whenText(job!.startedAt, tz)}. A large company takes a few minutes. You can leave this page: the restore goes on. Ask everyone to stop working until it ends.</p></div></div>
+      )}
+      {failed && <div className="alert danger" role="alert"><div><strong>The restore did not finish</strong><p>{failed}</p></div></div>}
       {done && <OkText>{done}</OkText>}
       <div className="table-wrap">
         <table className="grid phone-cards">
@@ -76,7 +105,7 @@ export function CompanyBackups({ base, companyCode, canDeleteAuto = false }: { b
                 <td className="num" data-label="Size">{fileSize(b.size)}</td>
                 <td className="num nowrap row-buttons">
                   <button type="button" className="btn small ghost" onClick={() => download(b)}>Download</button>
-                  <button type="button" className="btn small ghost" onClick={() => { setDone(''); setRestore({ backup: b }); }}>Restore</button>
+                  <button type="button" className="btn small ghost" disabled={busy} onClick={() => { setDone(''); setFailed(''); setRestore({ backup: b }); }}>Restore</button>
                   {(b.kind !== 'auto' || canDeleteAuto) && (
                     <button type="button" className="btn small ghost danger" disabled={remove.isPending}
                       onClick={() => void confirmDelete(`Delete the backup made ${whenText(b.createdAt, tz)}? This cannot be undone.`, () => remove.mutateAsync(b))}>Delete</button>

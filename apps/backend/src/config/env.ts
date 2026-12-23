@@ -20,6 +20,8 @@ const schema = z.object({
   DATABASE_URL_ADMIN: z.string().url().optional(),
   /** Where backup files are kept. Default: the backups folder at the repository root. */
   BACKUP_DIR: z.string().optional(),
+  /** A second folder for a copy of every daily backup (another disk, USB, network or cloud-synced folder). Optional. */
+  BACKUP_COPY_DIR: z.string().optional(),
   /** Where employee photos and documents are kept. Default: the files folder at the repository root. */
   FILES_DIR: z.string().optional(),
   /** Full path of pg_dump.exe when it is not found by itself. */

@@ -1,7 +1,7 @@
 /**
  * Starting data. Safe to re-run: it adds what is missing and never overwrites what users changed.
  *   - colour themes, platform default settings, the default logo
- *   - the first platform owner (SEED_PLATFORM_LOGIN / SEED_PLATFORM_PASSWORD)
+ *   - the first platform owner (SEED_PLATFORM_LOGIN / SEED_PLATFORM_PASSWORD; skipped with SEED_PLATFORM_OWNER=false)
  *   - starting lists and number series for every company that misses some
  *   - with SEED_DEMO=true: "Demo Construction", with made-up people only. Never on the live server.
  * Runs as the table owner (DATABASE_URL_ADMIN), which bypasses row-level security.
@@ -67,7 +67,10 @@ async function main() {
   }
 
   // 3. Platform owner
-  await ensureUser({ loginId: process.env.SEED_PLATFORM_LOGIN || 'admin', name: 'Platform Owner', password: needPassword('SEED_PLATFORM_PASSWORD'), role: 'platform_owner' });
+  // (SEED_PLATFORM_OWNER=false: a server update, which has no password to give and keeps the owner as it is)
+  if (process.env.SEED_PLATFORM_OWNER !== 'false') {
+    await ensureUser({ loginId: process.env.SEED_PLATFORM_LOGIN || 'admin', name: 'Platform Owner', password: needPassword('SEED_PLATFORM_PASSWORD'), role: 'platform_owner' });
+  }
 
   // 4. Every company gets the lists and number series that later phases added
   for (const c of await db.company.findMany()) await db.$transaction((tx) => provisionCompany(tx, c.id));

@@ -12,6 +12,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 |---|---|
 | `apps/backend` | Express + Prisma API (`src/modules/<area>/*.routes.ts` and `*.service.ts`, `src/services/*`, `src/db/seed.ts`) |
 | `apps/web` | React + Vite app for every role (`src/pages/<area>`, routes in `src/App.tsx`, menu in `src/lib/nav.ts`) |
+| `apps/server` | Windows server kit: `src/manage.ts` (bundled to `app\manage.js`), `kit/*.ps1` (setup, update, uninstall), `scripts/release.mjs` |
 | `packages/shared` | Registries and helpers used by both sides: `MODULES`, rights, `SETTINGS`, `LIST_KINDS`, `DOC_SERIES`, money, dates |
 | `database/schema.prisma` | The schema; migrations in `database/migrations` |
 | `database/policies/*.sql` | Row-level security, grants, guards; applied in order; safe to re-run |
@@ -75,6 +76,7 @@ Design and reasons: `docs/ARCHITECTURE.md`. What users see: `docs/user-manual.md
 | `pnpm build`, then `pnpm --filter @wfp/backend test:e2e` | Click-through tests in Edge or Chrome (`E2E_SHOTS=<folder>` saves pictures); `tests-e2e/acceptance.e2e.ts` is the ten acceptance tests on a computer and a phone |
 | `pnpm --filter @wfp/backend perf` | Speed test: 2,000 people, a year of attendance, in the test database (`--keep`, `SLOW_QUERY_MS=200`) |
 | `pnpm --filter @wfp/backend rehearse` | Backup and restore rehearsal on scratch test databases (`--big`, `--keep`) |
+| `pnpm server:release` | The server zip (`apps/server/release`, never committed). Never run its setup on this PC. Kit tests: `pnpm --filter @wfp/server test` after `pnpm build` |
 | `pnpm db:test:prepare` | Create or refresh the test database |
 | `pnpm db:seed` | Themes, defaults, platform owner, demo company |
 

@@ -32,6 +32,23 @@ Phone codes are locked with `JWT_SECRET`: after changing it, people use a recove
 
 Sign in with `SEED_PLATFORM_LOGIN`, or with `demo.admin`, `demo.hr`, `demo.officer`, `demo.manager`, `demo.keeper1` or `demo.keeper2` and your demo password.
 
+## The server kit (a Windows server)
+
+`pnpm server:release` makes `apps/server/release/workforce-payroll-server-<version>.zip`: the program, the web app, the database
+updates and policies, Node.js and PostgreSQL from this PC, and three tools downloaded once into `apps/server/.cache` (WinSW for
+the Windows services, Caddy for HTTPS, cloudflared for Cloudflare Tunnel). It stops if any `.env` or key file would go in.
+The zip and the cache are never committed. On the server, unzip it and run `setup.cmd`; its `README.txt` says the rest
+(`setup`, `update` and `uninstall`, each with `-DryRun`). The live server starts with no demo company.
+
+Tests: `pnpm --filter @wfp/server test` (after `pnpm build` and `node scripts/build.mjs` in `apps/server`) sets up a server in
+the temp folder with its own PostgreSQL and a database named `wfp_kit_test`. With `WFP_KIT_RELEASE=<unzipped folder>` the same
+test runs on the release's own files.
+
+On a kit server the next section changes like this: `C:\WorkforcePayroll\runtime\pgsql\bin\pg_restore.exe` with `-h 127.0.0.1 -p 54332`,
+the password is `MIGRATOR_PASSWORD` in `config\database.env`, photos and documents go to `data\files`, step 1 is stopping the
+`WFPAPI` service, and step 4 is running `update.cmd` from the unzipped kit of the installed version (it makes a backup, applies the
+updates and policies, and starts the program again).
+
 ## Restore the whole database
 
 The platform owner's **Backups** page makes the copies (`.dump` files in `backups/database`). Putting one back replaces

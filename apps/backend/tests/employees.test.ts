@@ -300,7 +300,7 @@ describe('deleting and records in use', () => {
     const before = await count();
     const b = (await boss.post('/backups')).body.data;
     await admin.employee.deleteMany({ where: { tenantId } });
-    expect((await boss.post(`/backups/${b.name}/restore`, { code: 'T_EMP', confirm: 'T_EMP' })).status).toBe(200);
+    expect((await boss.post(`/backups/${b.name}/restore?wait=true`, { code: 'T_EMP', confirm: 'T_EMP' })).status).toBe(200);
     expect(await count()).toEqual(before);
     expect((await boss.get(`/employees/${ali}`)).body.data).toMatchObject({ pay: { amount: 1500 } });
   });

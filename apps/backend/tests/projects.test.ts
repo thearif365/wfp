@@ -168,7 +168,7 @@ describe('projects and sites', () => {
     expect(made.status).toBe(201);
     await boss.put(`/sites/${siteA}`, siteBody('A', { name: 'Changed after the backup', people: [] }));
     await boss.post('/projects', { code: 'LATER', name: 'Later', statusId: status });
-    expect((await boss.post(`/backups/${made.body.data.name}/restore`)).status).toBe(200);
+    expect((await boss.post(`/backups/${made.body.data.name}/restore?wait=true`)).status).toBe(200);
     expect(await all()).toEqual(before);
     expect((await admin.user.findUniqueOrThrow({ where: { id: hrId } })).newSites).toBe(true);
   });

@@ -184,7 +184,7 @@ describe('backup', () => {
     const doc = (await call(hr, 'get', `/employees/${sara}`)).body.data.documents[0];
     await call(hr, 'delete', `/employees/${sara}/documents/${doc.id}`);
     fs.rmSync(companyFiles(tenantId), { recursive: true });
-    const back = await call(boss, 'post', `/backups/${made.body.data.name}/restore`);
+    const back = await call(boss, 'post', `/backups/${made.body.data.name}/restore?wait=true`);
     expect(back.body.data).toMatchObject({ filesMissing: 0 });
     hr = await signIn(app, 't_doc_hr', PW); // a restore signs everyone else out
     expect(Buffer.compare((await call(hr, 'get', `/employees/${sara}/documents/${doc.id}/file`)).body, PNG(3))).toBe(0);
