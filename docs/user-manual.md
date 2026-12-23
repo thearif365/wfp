@@ -681,4 +681,6 @@ For the Super Administrator, under **Settings**:
   on another computer. **Restore** replaces today's records with the copy: type the company code to confirm. A safety copy of today is made
   first, everyone else signs in again, and users added after the copy are switched off. Photos and documents are not inside the file you
   download: they are kept in the backup folder on the server and come back from there.
+  A restore of a large company (2,000 people with a year of attendance) takes about two minutes: wait for the message, and keep the
+  page open until it comes.
 - **Audit log:** who changed what, and when.

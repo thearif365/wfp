@@ -142,6 +142,14 @@ describe('asking for leave and deciding', () => {
     expect((await ask(hr, await person(), '2026-03-08', '2026-03-08')).body.data.days).toBe(1);
   });
 
+  it('across the end of a month, for somebody who never had leave: each month gives its own days', async () => {
+    const p = await person();
+    const pre = (await hr.post('/leave/preview', { employeeId: p, statusId: S.PL, from: '2026-03-30', to: '2026-04-02' })).body.data as LeavePreview;
+    expect([pre.counted, pre.paid, pre.unpaid, pre.left, pre.problem]).toEqual([4, 4, 0, 4, null]);
+    expect((await ask(hr, p, '2026-03-30', '2026-04-02')).status).toBe(201);
+    expect(await marks(p)).toEqual(['2026-03-30 PL leave', '2026-03-31 PL leave', '2026-04-01 PL leave', '2026-04-02 PL leave']);
+  });
+
   it('only holidays: nothing to take', async () => {
     const p = await person();
     const r = await ask(hr, p, '2026-03-08', '2026-03-08');

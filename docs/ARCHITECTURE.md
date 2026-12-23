@@ -104,6 +104,40 @@ What the first run found, and what changed:
 | A whole-company payroll could pass the 15 s a request may take | Making and calculating payroll may take 60 s (`LONG`, `utils/http.ts`) |
 | Smaller: the leave balance read for everybody, rules searched by key for every person and day | The balance only for people with paid leave in those months; rules grouped by key; `dayKind` given only its rules (`DAY_KIND_KEYS`) |
 
+### Backup and restore rehearsal (Phase 10)
+
+`pnpm --filter @wfp/backend rehearse` (`tests-ops/rehearse.ts`) does the README's "Restore the whole database" for real, on two
+scratch databases it makes and removes (names ending in `_test`) and folders in the temp folder. `--big` adds the speed test's
+company; `--keep` leaves everything to look at.
+
+1. **The old server:** a new database, migrations, policies, the demo company; then the daily backup run as the scheduler makes it
+   (a file per company, then `pg_dump` of the whole database).
+2. **The new computer:** an empty database with the rights `pnpm db:setup` gives, and only the backups folder, as if brought from
+   the copy kept elsewhere. Then the README's steps 2 to 4 as written: `pg_restore`, the files folders, `db:deploy`, `db:policies`.
+3. **Compared:** every table, row by row (an md5 of each row), and every stored file by its SHA-256. The only rows not in the copy
+   are the two the backup run writes after it (when it ran, and its log line).
+4. **Used:** the program on the copy: sign-in, nine main screens, every document and certificate sent byte for byte; the API role
+   still sees no company without signing in and cannot change the audit log.
+5. **One company:** its owner makes a backup on the Backups page; sites and people are renamed, attendance changed, notifications
+   deleted and a document file lost; the owner puts the backup back. Every company table is as it was, except what the design
+   says: the audit log is only added to, notifications are emptied, users are merged (everybody signs in again) and the company
+   keeps its status and modules. The same people keep the same roles, and the lost file comes back.
+
+Results on the development PC:
+
+| | Demo company | With the speed test's company |
+|---|---:|---:|
+| Rows in the database | 1,948 | 641,630 |
+| Daily backup run (every company and the database copy) | 2 s | 22 s |
+| Database copy | 386 KB | 31 MB |
+| Put back on the new computer (`pg_restore`, then `db:deploy` and policies) | 3 s | 19 s |
+| A company backup from the Backups page | 1.6 s | 29 s (639,681 rows) |
+| Putting it back (a safety copy first) | 2 s | 112 s |
+
+Found and fixed by the rehearsal: the demo company could not be made in a new database. Someone with no paid leave before, asking
+for leave across the end of a month, got an error, because their leave balance started at the last month of the leave
+(`monthsOf` now starts no later than its first month; test in `leave.test.ts`).
+
 ### Phone code at sign-in
 
 - Standard authenticator-app codes (RFC 6238), made with Node's own crypto (`services/phone-code.ts`). No SMS: no cost, no outside service, works offline.

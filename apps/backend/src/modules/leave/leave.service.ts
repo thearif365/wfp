@@ -90,9 +90,10 @@ async function factsOf(tx: Tx, ids: string[], upTo: string): Promise<Map<string,
  * Someone's months, from the month the balance starts to `upTo`. It starts at the last opening balance HR set, else when there is
  * something to count (the first day of paid leave or adjustment), but never before the joining month.
  */
-function monthsOf(c: Pick<View, 'rules'>, e: Person, f: Facts, upTo: string, less: Map<string, number> = new Map()): LeaveMonthIn[] {
+function monthsOf(c: Pick<View, 'rules'>, e: Person, f: Facts, upTo: string, less: Map<string, number> = new Map(), since?: string): LeaveMonthIn[] {
   const opening = f.adjustments.filter((a) => a.kind === 'opening' && monthOf(iso(a.month)) <= upTo).at(-1);
-  const seen = [...f.used.keys(), ...f.adjustments.map((a) => monthOf(iso(a.month))), upTo].sort();
+  // since: the first month of a leave being planned, which counts from then on (it may start in the month before upTo).
+  const seen = [...f.used.keys(), ...f.adjustments.map((a) => monthOf(iso(a.month))), upTo, ...(since ? [since] : [])].sort();
   const joined = monthOf(iso(e.joiningDate));
   let m = opening ? monthOf(iso(opening.month)) : seen[0]! < joined ? joined : seen[0]!;
   if (m > upTo) return [];
@@ -187,7 +188,7 @@ async function plan(tx: Tx, c: View, e: Person, status: AttendanceStatus, from: 
   const less = new Map<string, number>();
   for (const [d, m] of out.marks) if (m.meaning === 'paid_leave') less.set(monthOf(d), (less.get(monthOf(d)) ?? 0) + 1);
   const upTo = monthOf(to), facts = (await factsOf(tx, [e.id], upTo)).get(e.id)!;
-  const months = monthsOf(c, e, facts, upTo, less);
+  const months = monthsOf(c, e, facts, upTo, less, monthOf(from));
   out.left = leaveMonths(months).find((m) => m.month === monthOf(from))?.left ?? null;
   const next = (m: string) => Number(ruleFor(c.rules, 'leave.monthly', homeWho(e, `${nextMonth(m)}-01`), `${nextMonth(m)}-01`).value.days);
   const p = planPaidLeave(months, out.counted, next);

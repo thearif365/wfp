@@ -50,6 +50,10 @@ The platform owner's **Backups** page makes the copies (`.dump` files in `backup
 Keep `.env` safe as well, outside the database copy: without the same `JWT_SECRET`, phone codes stop working. One company's data is
 restored inside the program, on its **Backups** page.
 
+These steps are rehearsed by `pnpm --filter @wfp/backend rehearse` (add `--big` for a company of 2,000 people with a year of
+attendance, `--keep` to look at what it made). It uses scratch test databases and the temp folder only. With the big company the
+copy is about 31 MB and putting it back takes about 15 s, plus about 4 s for step 4.
+
 ## Checks
 
 ```powershell
